@@ -23,7 +23,7 @@ if (PHP_VERSION_ID < 80300) {
 
 global $wp_version;
 
-if (!isset($wp_version) || version_compare($wp_version, '6.9', '<')) {
+if (!is_string($wp_version) || version_compare($wp_version, '6.9', '<')) {
     return;
 }
 

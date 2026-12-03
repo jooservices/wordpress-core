@@ -2,7 +2,7 @@
 
 precheck: validate lint test
 
-verify: validate lint test
+verify: validate lint coverage-check
 
 validate:
 	composer validate --strict
@@ -13,8 +13,11 @@ lint:
 test:
 	vendor/bin/phpunit --testsuite Unit --no-coverage
 
+# Branch coverage needs a driver with path-coverage support. pcov measures lines
+# only, so the run is refused rather than silently reporting line coverage alone.
 test-coverage:
-	XDEBUG_MODE=coverage vendor/bin/phpunit --testsuite Unit --coverage-text --coverage-clover=.phpunit.cache/coverage.xml --path-coverage
+	@php -r 'if (!extension_loaded("xdebug")) { fwrite(STDERR, "make: branch coverage needs Xdebug; pcov cannot produce path coverage. Run this target in the project PHP image, which installs Xdebug.\n"); exit(1); }'
+	XDEBUG_MODE=coverage php -d memory_limit=1G vendor/bin/phpunit --testsuite Unit --coverage-text --coverage-clover=.phpunit.cache/coverage.xml --path-coverage
 
 coverage-check: test-coverage
-	php -r '$$coverage = simplexml_load_file(".phpunit.cache/coverage.xml"); if ($$coverage === false) { fwrite(STDERR, "Coverage report is missing.\n"); exit(1); } $$files = $$coverage->xpath("//file"); if ($$files === false || count($$files) === 0) { fwrite(STDERR, "Coverage report has no source files.\n"); exit(1); } foreach ($$files as $$file) { $$metrics = $$file->metrics; $$name = (string) $$file["name"]; if ((int) $$metrics["statements"] !== (int) $$metrics["coveredstatements"] || (int) $$metrics["conditionals"] !== (int) $$metrics["coveredconditionals"]) { fwrite(STDERR, "Coverage below 100%: " . $$name . "\n"); exit(1); } } echo "100% line and branch coverage for " . count($$files) . " source file(s).\n";'
+	php tools/check-coverage.php .phpunit.cache/coverage.xml

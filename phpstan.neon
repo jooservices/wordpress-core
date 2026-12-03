@@ -1,5 +1,15 @@
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon
+
 parameters:
     level: max
+    # The bootstrap file is loaded by whatever PHP the site runs, which may be older
+    # than the floor this package requires; its guards exist for exactly that case,
+    # so the analysis must not assume the Composer platform version.
+    phpVersion:
+        min: 80000
+        max: 80599
     paths:
         - src
         - tests
+        - jooservices-core.php
