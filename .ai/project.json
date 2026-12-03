@@ -1,0 +1,104 @@
+{
+  "identity": {
+    "name": "Viet Vu",
+    "email": "jooservices@gmail.com",
+    "forbiddenTraces": [
+      "(?i)co-authored-by:.*(claude|anthropic|codex|openai|chatgpt|gpt|copilot|gemini|grok|opencode|deepseek|cursor)",
+      "(?i)generated (with|by)\\s+(?:claude|anthropic|codex|openai|chatgpt|gpt|copilot|gemini|grok|opencode|deepseek|cursor)\\b",
+      "🤖",
+      "(?i)\\bclaude code\\b"
+    ],
+    "sshKey": "~/.ssh/github_ed25519",
+    "githubUser": "soulevilx"
+  },
+  "setup": [
+    {"name": "deps", "cmd": "composer install --no-interaction --prefer-dist", "cwd": "."}
+  ],
+  "stages": [
+    {
+      "name": "lint",
+      "group": "static",
+      "order": 1,
+      "cmd": "make lint",
+      "cwd": ".",
+      "when": [],
+      "parallel": "static",
+      "expectedSeconds": 60,
+      "requiresServices": []
+    },
+    {
+      "name": "boundary",
+      "group": "static",
+      "order": 2,
+      "cmd": "make boundary",
+      "cwd": ".",
+      "when": ["src/**/*.php", "modules/**/*.php"],
+      "parallel": "static",
+      "expectedSeconds": 60,
+      "requiresServices": []
+    },
+    {
+      "name": "unit",
+      "group": "test",
+      "order": 3,
+      "cmd": "make test",
+      "cwd": ".",
+      "when": ["src/**/*.php", "modules/**/*.php", "tests/Unit/**/*.php"],
+      "parallel": "",
+      "expectedSeconds": 60,
+      "requiresServices": []
+    },
+    {
+      "name": "contract",
+      "group": "test",
+      "order": 4,
+      "cmd": "make test-contract",
+      "cwd": ".",
+      "when": ["src/Port/**", "src/Adapter/**", "tests/Contract/**/*.php"],
+      "parallel": "",
+      "expectedSeconds": 120,
+      "requiresServices": []
+    },
+    {
+      "name": "integration",
+      "group": "test",
+      "order": 5,
+      "cmd": "make test-integration",
+      "cwd": ".",
+      "when": ["src/**/*.php", "modules/**/*.php", "tests/Integration/**/*.php"],
+      "parallel": "",
+      "expectedSeconds": 300,
+      "requiresServices": []
+    },
+    {
+      "name": "smoke",
+      "group": "test",
+      "order": 6,
+      "cmd": "make smoke",
+      "cwd": ".",
+      "when": [],
+      "parallel": "",
+      "expectedSeconds": 180,
+      "requiresServices": []
+    }
+  ],
+  "testGlobs": ["tests/**/*.php"],
+  "testNamePatterns": ["function (test[A-Za-z0-9_]+)"],
+  "commitMessage": {
+    "regex": "^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)\\([^()\\r\\n]+\\): [A-Z].*[^.] \\(JOOWP-[0-9]+\\)$",
+    "rules": {"requireTicketKeyMatch": true}
+  },
+  "protectedBranches": ["develop", "main"],
+  "ticketKeyRegex": "JOOWP-[0-9]+",
+  "forbiddenPatterns": ["@phpstan-ignore", "//\\s*NOSONAR", "//\\s*nolint", "@codingStandardsIgnore"],
+  "mechanicalPaths": ["**/*.md", "docs/**"],
+  "touchPoints": ["src/**", "modules/**", "tests/**", "tools/**", "contracts/**", "docs/**", ".github/**", "js/**"],
+  "skills": ["engineering-principles", "wordpress-development", "php-architecture"],
+  "environment": {
+    "runtimes": {"php": ">=8.3"},
+    "services": [],
+    "envFiles": [],
+    "databaseComment": "wordpress-core-disposable-docker",
+    "baselineStages": ["lint"]
+  }
+}

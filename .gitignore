@@ -1,0 +1,10 @@
+/vendor/
+/node_modules/
+/build/
+/.phpunit.cache/
+/.worktrees/
+/.tmp/
+.env
+.env.test
+.phpunit.result.cache
+composer.phar
