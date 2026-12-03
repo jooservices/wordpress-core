@@ -5,12 +5,15 @@ ARG PHP_VERSION=8.5
 FROM php:${PHP_VERSION}-cli-trixie
 
 # mbstring and ctype are already present in the official php:8.3, 8.4 and 8.5 cli
-# images, so only the coverage driver has to be added. pcov is installed on every
-# supported version because the per-file coverage gate runs on all of them.
+# images, so only the coverage driver has to be added. Xdebug is used rather than
+# pcov because the coverage gate requires branch coverage, which needs path
+# coverage, and pcov measures lines only. It stays off unless a run sets
+# XDEBUG_MODE, so ordinary test runs keep full speed.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends git make python3 unzip \
-    && pecl install pcov-1.0.12 \
-    && docker-php-ext-enable pcov \
+    && pecl install xdebug \
+    && docker-php-ext-enable xdebug \
+    && printf 'xdebug.mode=off\n' > /usr/local/etc/php/conf.d/zz-xdebug-mode.ini \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
