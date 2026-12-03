@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# build-wordpress-fixture - build a WordPress image for one reviewed maintenance release
+# and prove that a running site reports exactly that version.
+#
+# Usage:
+#   tools/build-wordpress-fixture <version>     one of: 7.1.5, 7.0.9, 6.9.12
+#
+# Builds joos-core-wordpress:<version> (7.1.5 uses the official image), starts a
+# disposable site from it on a free loopback port, fails when the site reports any
+# other version, then removes the site. Changes state: builds a Docker image and
+# briefly starts and removes a stack.
+set -Eeuo pipefail
+
+usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
+die() { echo "build-wordpress-fixture: $*" >&2; exit "${2:-1}"; }
+
+cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
+
+version="${1:-}"
+checksum=''
+case "$version" in
+  7.1.5) image='wordpress:7.1.5-php8.5-apache' ;;
+  7.0.9)
+    image="joos-core-wordpress:$version"
+    checksum=786bf2fc7b2dfa0e2cc5d7833b1e360bfec304d56bae841626b5bb9863e5ac8c
+    ;;
+  6.9.12)
+    image="joos-core-wordpress:$version"
+    checksum=9a3c0b04cb05186f6b2cad955bd6b0d709ea21985476c8ace425ffd336fcb513
+    ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage; die 'Use a reviewed WordPress fixture version: 7.1.5, 7.0.9 or 6.9.12.' 2 ;;
+esac
+
+if [[ -n "$checksum" ]]; then
+  docker build \
+    --build-arg "WORDPRESS_VERSION=$version" \
+    --build-arg "WORDPRESS_SHA256=$checksum" \
+    --file docker/wordpress/Dockerfile \
+    --tag "$image" \
+    .
+fi
+
+# Verify with a running site on a throw-away project, env file and port.
+workdir="$(mktemp -d)"
+port="${WP_FIXTURE_PORT:-18490}"
+export WP_TEST_ENV_FILE="$workdir/env"
+export WP_TEST_PROJECT="joos-core-fixture-${version//./-}"
+export WP_TEST_PORT="$port"
+export WP_TEST_WORDPRESS_IMAGE="$image"
+export WP_TEST_EXPECT_VERSION="$version"
+cleanup() { tools/test-wordpress down >/dev/null 2>&1 || true; rm -rf "$workdir"; }
+trap cleanup EXIT
+
+tools/test-wordpress up
+echo "Fixture $image verified: the running site reports WordPress $version."

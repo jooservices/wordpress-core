@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# test-wordpress - start or remove the disposable WordPress test stack.
+#
+# Usage:
+#   tools/test-wordpress up       start the stack, install WordPress, write .env.test
+#   tools/test-wordpress down     remove containers and volumes, delete .env.test
+#   tools/test-wordpress version  print the WordPress version of the running site
+#
+# Environment (all optional, see .env.test.example):
+#   WP_TEST_PROJECT, WP_TEST_PORT, WP_TEST_WORDPRESS_IMAGE, WP_TEST_PERMALINK_STYLE,
+#   WP_TEST_EXPECT_VERSION, WP_TEST_READY_TIMEOUT, WP_TEST_ENV_FILE
+# Changes state: starts Docker containers and volumes, writes the ignored .env.test.
+# Everything binds to 127.0.0.1 only.
+set -Eeuo pipefail
+
+usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
+die() { echo "test-wordpress: $*" >&2; exit "${2:-1}"; }
+
+project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "$project_root"
+
+test_env_file="${WP_TEST_ENV_FILE:-.env.test}"
+default_project=joos-core-test
+default_port=18486
+default_image=wordpress:php8.5-apache
+compose=()
+
+create_test_env() {
+  [[ -f "$test_env_file" ]] && return
+  local port="${WP_TEST_PORT:-$default_port}"
+  local image="${WP_TEST_WORDPRESS_IMAGE:-$default_image}"
+  local style="${WP_TEST_PERMALINK_STYLE:-pretty}"
+  local project="${WP_TEST_PROJECT:-$default_project}"
+  [[ "$port" =~ ^[0-9]+$ ]] || die 'WP_TEST_PORT must be a number.' 2
+  [[ "$style" == pretty || "$style" == plain ]] || die 'WP_TEST_PERMALINK_STYLE must be pretty or plain.' 2
+  [[ "$image" == wordpress:* || "$image" == joos-core-wordpress:* ]] || die 'WP_TEST_WORDPRESS_IMAGE must be wordpress:* or joos-core-wordpress:*.' 2
+  [[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || die 'WP_TEST_PROJECT is not a valid compose project name.' 2
+
+  umask 077
+  python3 - "$test_env_file" "$project" "$port" "$image" "$style" <<'PY'
+from pathlib import Path
+from secrets import token_urlsafe
+import sys
+
+path, project, port, image, style = sys.argv[1:]
+Path(path).write_text(
+    f'WP_TEST_PROJECT={project}\n'
+    f'WP_TEST_PORT={port}\n'
+    f'WP_TEST_WORDPRESS_IMAGE={image}\n'
+    f'WP_TEST_PERMALINK_STYLE={style}\n'
+    'WP_TEST_ADMIN_USER=joos_core_admin\n'
+    f'WP_TEST_ADMIN_PASSWORD="{token_urlsafe(32)}"\n'
+    f'WP_TEST_DB_PASSWORD="{token_urlsafe(32)}"\n'
+    f'WP_TEST_DB_ROOT_PASSWORD="{token_urlsafe(32)}"\n'
+)
+PY
+}
+
+load_test_env() {
+  # Keep the caller's expected version: the file never stores it.
+  local expect="${WP_TEST_EXPECT_VERSION:-}" timeout="${WP_TEST_READY_TIMEOUT:-120}"
+  set -a
+  # shellcheck disable=SC1090
+  source "$test_env_file"
+  set +a
+  WP_TEST_EXPECT_VERSION="$expect"
+  WP_TEST_READY_TIMEOUT="$timeout"
+  [[ -n "${WP_TEST_PROJECT:-}" ]] || die "$test_env_file has no WP_TEST_PROJECT; run down and up again." 2
+  [[ "$WP_TEST_READY_TIMEOUT" =~ ^[0-9]+$ ]] || die 'WP_TEST_READY_TIMEOUT must be a number of seconds.' 2
+  compose=(docker compose --project-name "$WP_TEST_PROJECT" --env-file "$test_env_file" -f compose.test.yaml)
+}
+
+wait_ready() {
+  local url="http://127.0.0.1:${WP_TEST_PORT}/" deadline=$((SECONDS + WP_TEST_READY_TIMEOUT))
+  while ((SECONDS < deadline)); do
+    if curl --silent --fail --location --max-time 5 --output /dev/null "$url"; then
+      return 0
+    fi
+    sleep 2
+  done
+  die "WordPress did not become ready at $url within ${WP_TEST_READY_TIMEOUT}s."
+}
+
+start_site() {
+  local requested="${WP_TEST_PROJECT:-$default_project}" wp_version app_password
+  create_test_env
+  load_test_env
+  [[ "$WP_TEST_PROJECT" == "$requested" ]] || die 'WP_TEST_PROJECT differs from the existing test environment. Use a separate WP_TEST_ENV_FILE.' 2
+
+  "${compose[@]}" up -d db wordpress
+  wait_ready
+
+  if ! "${compose[@]}" run --rm wpcli wp core is-installed --quiet; then
+    "${compose[@]}" run --rm wpcli wp core install \
+      --url="http://127.0.0.1:${WP_TEST_PORT}" \
+      --title='Core Integration Test' \
+      --admin_user="$WP_TEST_ADMIN_USER" \
+      --admin_password="$WP_TEST_ADMIN_PASSWORD" \
+      --admin_email='core-test@example.invalid' \
+      --skip-email --quiet
+  fi
+
+  if [[ "${WP_TEST_PERMALINK_STYLE:-pretty}" == pretty ]]; then
+    "${compose[@]}" run --rm wpcli wp rewrite structure '/%postname%/' --hard --quiet
+  else
+    "${compose[@]}" run --rm wpcli wp rewrite structure '' --hard --quiet
+  fi
+  "${compose[@]}" run --rm wpcli wp rewrite flush --hard --quiet
+
+  if ! grep -q '^WP_TEST_APP_PASSWORD=' "$test_env_file"; then
+    app_password="$("${compose[@]}" run --rm wpcli wp user application-password create \
+      "$WP_TEST_ADMIN_USER" 'Core integration' --porcelain)"
+    printf 'WP_TEST_APP_PASSWORD="%s"\n' "$app_password" >> "$test_env_file"
+  fi
+
+  wp_version="$("${compose[@]}" run --rm wpcli wp core version | tr -d '\r\n')"
+  if [[ -n "$WP_TEST_EXPECT_VERSION" && "$wp_version" != "$WP_TEST_EXPECT_VERSION" ]]; then
+    die "WordPress fixture version mismatch: expected $WP_TEST_EXPECT_VERSION, got $wp_version."
+  fi
+  sed -i '/^WP_TEST_WP_VERSION=/d' "$test_env_file"
+  printf 'WP_TEST_WP_VERSION="%s"\n' "$wp_version" >> "$test_env_file"
+
+  local status
+  status="$(curl --silent --location --max-time 10 --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${WP_TEST_PORT}/")"
+  echo "WordPress version: $wp_version"
+  echo "HTTP status of site root: $status"
+  echo "Site URL: http://127.0.0.1:${WP_TEST_PORT}/"
+  echo "Environment file: $test_env_file"
+}
+
+stop_site() {
+  if [[ -f "$test_env_file" ]]; then
+    load_test_env
+  else
+    # Nothing to read: placeholders only satisfy compose interpolation, they are not secrets.
+    export WP_TEST_DB_PASSWORD=unused WP_TEST_DB_ROOT_PASSWORD=unused
+    WP_TEST_PROJECT="${WP_TEST_PROJECT:-$default_project}"
+    compose=(docker compose --project-name "$WP_TEST_PROJECT" -f compose.test.yaml)
+  fi
+  "${compose[@]}" --profile tools down --volumes --remove-orphans
+  rm -f "$test_env_file"
+}
+
+case "${1:-}" in
+  up) start_site ;;
+  down) stop_site ;;
+  version)
+    [[ -f "$test_env_file" ]] || die "No $test_env_file; run tools/test-wordpress up first." 2
+    load_test_env
+    "${compose[@]}" run --rm wpcli wp core version
+    ;;
+  -h|--help) usage ;;
+  *) usage; exit 2 ;;
+esac

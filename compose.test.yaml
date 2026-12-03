@@ -1,0 +1,56 @@
+# Disposable WordPress test stack for JOOservices Core.
+# Start and stop it with tools/test-wordpress; every secret comes from the
+# ignored .env.test file that tool writes. Nothing here binds a public interface.
+name: ${WP_TEST_PROJECT:-joos-core-test}
+
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: joos_core_test
+      MARIADB_USER: joos_core_test
+      MARIADB_PASSWORD: ${WP_TEST_DB_PASSWORD:?Create .env.test with tools/test-wordpress up}
+      MARIADB_ROOT_PASSWORD: ${WP_TEST_DB_ROOT_PASSWORD:?Create .env.test with tools/test-wordpress up}
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - db_data:/var/lib/mysql
+
+  wordpress:
+    image: ${WP_TEST_WORDPRESS_IMAGE:-wordpress:php8.5-apache}
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: joos_core_test
+      WORDPRESS_DB_USER: joos_core_test
+      WORDPRESS_DB_PASSWORD: ${WP_TEST_DB_PASSWORD:?Create .env.test with tools/test-wordpress up}
+      WORDPRESS_CONFIG_EXTRA: "define('WP_ENVIRONMENT_TYPE', 'local');"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WP_TEST_PORT:-18486}:80"
+    volumes:
+      - wordpress_data:/var/www/html
+
+  wpcli:
+    image: wordpress:cli-php8.5
+    profiles: [tools]
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: joos_core_test
+      WORDPRESS_DB_USER: joos_core_test
+      WORDPRESS_DB_PASSWORD: ${WP_TEST_DB_PASSWORD:?Create .env.test with tools/test-wordpress up}
+    depends_on:
+      db:
+        condition: service_healthy
+      wordpress:
+        condition: service_started
+    volumes:
+      - wordpress_data:/var/www/html
+
+volumes:
+  db_data:
+  wordpress_data:
