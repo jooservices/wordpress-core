@@ -1,0 +1,13 @@
+{
+    "key": "joos/core",
+    "version": "0.1.0",
+    "core": "^0.1",
+    "requires": {
+        "php": "^8.3"
+    },
+    "owns": {
+        "tables": []
+    },
+    "capabilities": [],
+    "ports": []
+}

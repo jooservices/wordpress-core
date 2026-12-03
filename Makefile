@@ -1,0 +1,23 @@
+.PHONY: precheck verify validate lint test test-coverage coverage-check
+
+precheck: validate lint test
+
+verify: validate lint coverage-check
+
+validate:
+	composer validate --strict
+
+lint:
+	composer lint
+
+test:
+	vendor/bin/phpunit --testsuite Unit --no-coverage
+
+# Branch coverage needs a driver with path-coverage support. pcov measures lines
+# only, so the run is refused rather than silently reporting line coverage alone.
+test-coverage:
+	@php -r 'if (!extension_loaded("xdebug")) { fwrite(STDERR, "make: branch coverage needs Xdebug; pcov cannot produce path coverage. Run this target in the project PHP image, which installs Xdebug.\n"); exit(1); }'
+	XDEBUG_MODE=coverage php -d memory_limit=1G vendor/bin/phpunit --testsuite Unit --coverage-text --coverage-clover=.phpunit.cache/coverage.xml --path-coverage
+
+coverage-check: test-coverage
+	php tools/check-coverage.php .phpunit.cache/coverage.xml
