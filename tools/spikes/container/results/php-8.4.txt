@@ -1,0 +1,9 @@
+sha256:277fb1b04e222489f3bdf2ea13da65d8be4e10653696d9d332b954180014ba35
+PHP 8.4.28 (cli) (built: Nov 24 2026 04:23:07) (NTS)
+Copyright (c) The PHP Group
+Built by https://github.com/docker-library/php
+Zend Engine v4.4.28, Copyright (c) Zend Technologies
+    with Zend OPcache v8.4.28, Copyright (c), by Zend Technologies
+    with Xdebug v3.5.3, Copyright (c) 2002-2026, by Derick Rethans
+xdebug.mode=''
+opcache.enable_cli='0'
