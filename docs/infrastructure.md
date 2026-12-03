@@ -53,3 +53,32 @@ the requested version. Use the image with
 ```bash
 docker build --build-arg PHP_VERSION=8.3 -f docker/php/Dockerfile -t joos-core-php:8.3 .
 ```
+
+## PHP version of the fixture
+
+Core runs inside WordPress, so the PHP version that matters is the WordPress container's,
+not a separate CLI container. `tools/build-wordpress-fixture <version> [php-version]` builds
+`joos-core-wordpress:<version>-php<x.y>` by unpacking the release tarball onto
+`wordpress:php<x.y>-apache`, because combined tags such as `wordpress:7.0.9-php8.3-apache`
+do not exist on Docker Hub (checked 2026-12-04: HTTP 404, while `wordpress:php8.3-apache`,
+`php8.4-apache`, `php8.5-apache` and `wordpress:7.1.5-php8.5-apache` all return HTTP 200).
+The only combination that needs no build is 7.1.5 on PHP 8.5, which the official image already is.
+
+`docker/php/Dockerfile` is for the unit and contract suites, which run outside WordPress;
+it installs pcov on every supported version so the per-file coverage gate can run on each.
+
+## Tarball verification
+
+Every built fixture checks the downloaded tarball twice: against the sha256 pinned in
+`tools/build-wordpress-fixture` and against the sha1 wordpress.org publishes at
+`https://wordpress.org/wordpress-<version>.tar.gz.sha1`. Both checksums for 7.1.5, 7.0.9 and
+6.9.12 were produced on 2026-12-04 by downloading each release and comparing the computed sha1
+with that published file. wordpress.org serves no `.sha256` checksum file; a request for one
+returns the tarball itself.
+
+## Ports
+
+Nothing binds a public interface. The SDK harness uses 18485 and may hold further ports for its
+own fixtures, so Core defaults to 18486 and accepts `WP_TEST_PORT=auto`, which takes the first
+free port between `WP_TEST_PORT_RANGE_START` and `WP_TEST_PORT_RANGE_END`. `up` refuses an
+occupied port immediately and names the container holding it instead of waiting for a timeout.
