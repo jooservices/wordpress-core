@@ -1,0 +1,103 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Fail unless the compiled container satisfies the acceptance criteria that can be
+ * read without executing it.
+ *
+ * Usage: php tools/check-container-compile [manifest.json] [buildDir]
+ *
+ *   AC1  build/container-<hash>.php exists for the hash of the active module set;
+ *   AC2  the compiled file references psr/container and no Symfony namespace.
+ *
+ * Exits 0 and prints "container compile check: PASS", otherwise exits 1 and prints
+ * each problem to standard error.
+ */
+
+declare(strict_types=1);
+
+use JOOservices\Core\Container\ContainerHash;
+
+$root = dirname(__DIR__);
+$manifest = $argv[1] ?? $root . '/joos-modules.json';
+$buildDir = $argv[2] ?? $root . '/build';
+
+require $root . '/vendor/autoload.php';
+
+$modules = readModules($manifest);
+$hash = ContainerHash::compute($modules);
+$file = $buildDir . '/container-' . $hash . '.php';
+
+$problems = [];
+
+if (!is_file($file)) {
+    $problems[] = sprintf('no compiled container at %s; run `make container-compile`.', $file);
+}
+
+if (is_file($file)) {
+    $contents = file_get_contents($file);
+
+    if ($contents === false) {
+        $problems[] = sprintf('the compiled container at %s cannot be read.', $file);
+    } else {
+        if (!str_contains($contents, 'implements ContainerInterface')) {
+            $problems[] = sprintf('the compiled container at %s does not implement PSR-11.', $file);
+        }
+
+        if (str_contains($contents, 'Symfony\\')) {
+            $problems[] = sprintf('the compiled container at %s references a Symfony class.', $file);
+        }
+    }
+}
+
+if ($problems !== []) {
+    foreach ($problems as $problem) {
+        fwrite(STDERR, 'container compile check: ' . $problem . "\n");
+    }
+
+    fwrite(STDOUT, "container compile check: FAIL\n");
+    exit(1);
+}
+
+fwrite(STDOUT, "container compile check: PASS\n");
+exit(0);
+
+/**
+ * @return list<array{name: string, version: string}>
+ */
+function readModules(string $path): array
+{
+    $json = is_file($path) ? file_get_contents($path) : false;
+
+    if ($json === false) {
+        fail(sprintf('%s cannot be read.', $path));
+    }
+
+    try {
+        $declared = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
+    } catch (JsonException $e) {
+        fail(sprintf('%s is not valid JSON: %s', $path, $e->getMessage()));
+    }
+
+    if (!is_array($declared) || !is_array($declared['modules'] ?? null)) {
+        fail(sprintf('%s must declare a "modules" list.', $path));
+    }
+
+    $modules = [];
+
+    foreach (array_values($declared['modules']) as $entry) {
+        if (!is_array($entry) || !is_string($entry['name'] ?? null) || !is_string($entry['version'] ?? null)) {
+            fail(sprintf('%s has a malformed module entry.', $path));
+        }
+
+        $modules[] = ['name' => $entry['name'], 'version' => $entry['version']];
+    }
+
+    return $modules;
+}
+
+function fail(string $message): never
+{
+    fwrite(STDERR, 'container compile check: ' . $message . "\n");
+    exit(1);
+}
