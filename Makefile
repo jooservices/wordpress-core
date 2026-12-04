@@ -1,4 +1,4 @@
-.PHONY: precheck verify validate lint test test-integration test-coverage coverage-check assets assets-check smoke phase0
+.PHONY: precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0
 
 precheck: validate lint test
 
@@ -9,6 +9,12 @@ validate:
 
 lint:
 	composer lint
+
+# The WordPress boundary: the PHPStan rule on its own (level 0, so only the boundary is
+# judged) and the architecture tests. `make lint` runs the same rule inside the full analysis.
+boundary:
+	vendor/bin/phpstan analyse --no-progress --configuration=tools/phpstan/boundary.neon
+	vendor/bin/phpunit --testsuite Architecture --no-coverage
 
 test:
 	vendor/bin/phpunit --testsuite Unit --no-coverage

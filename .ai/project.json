@@ -32,9 +32,26 @@
       "requiresServices": []
     },
     {
+      "name": "boundary",
+      "group": "static",
+      "order": 2,
+      "cmd": "make boundary",
+      "changedCmd": "make boundary",
+      "cwd": ".",
+      "when": [
+        "src/**/*.php",
+        "modules/**/*.php",
+        "tests/Architecture/**/*.php",
+        "tools/phpstan/**"
+      ],
+      "parallel": "",
+      "expectedSeconds": 30,
+      "requiresServices": []
+    },
+    {
       "name": "unit",
       "group": "test",
-      "order": 2,
+      "order": 3,
       "cmd": "make test",
       "changedCmd": "make test",
       "cwd": ".",

@@ -1,5 +1,6 @@
 includes:
     - vendor/szepeviktor/phpstan-wordpress/extension.neon
+    - tools/phpstan/boundary.php
 
 parameters:
     level: max
@@ -13,3 +14,6 @@ parameters:
         - src
         - tests
         - jooservices-core.php
+    # Deliberately violating fixtures for the boundary rule's own tests.
+    excludePaths:
+        - tests/Unit/Tools/PHPStan/data

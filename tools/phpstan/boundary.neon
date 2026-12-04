@@ -1,0 +1,11 @@
+# Runs the boundary rule alone, at level 0, so `make boundary` judges only the
+# WordPress boundary. `make lint` runs the same rule inside the full analysis.
+includes:
+    - ../../vendor/szepeviktor/phpstan-wordpress/extension.neon
+    - boundary.php
+
+parameters:
+    level: 0
+    paths:
+        - ../../src
+        - ../../jooservices-core.php
