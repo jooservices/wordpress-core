@@ -1,0 +1,10 @@
+# zizmor policy for jooservices/wordpress-core workflows.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin # every action is pinned to a full commit sha, with the version in a comment
+    # .github/workflows/pr-guard.yml is synced from the workspace and must not be edited here;
+    # it pins actions/checkout by tag. Remove this ignore when the workspace copy is pinned.
+    ignore:
+      - pr-guard.yml
