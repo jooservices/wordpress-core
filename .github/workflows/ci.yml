@@ -47,6 +47,12 @@ jobs:
       - name: Validate the manifest and the lockfile
         run: make validate
 
+      # The error catalogue is generated from one declaration. This fails on a duplicate
+      # code and on a checked-in Catalogue.php that the declaration no longer generates,
+      # so neither can reach develop. The tool is plain PHP and needs no autoloader.
+      - name: Check the error catalogue
+        run: make error-catalogue-check
+
   lint:
     name: Lint (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
