@@ -1,0 +1,11 @@
+title = "gitleaks"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Lockfile hashes and binary assets"
+paths = [
+  '''(.*?)(png|jpg|gif|svg)$''',
+  '''^composer\.lock$''',
+]

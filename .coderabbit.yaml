@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Strict review for jooservices/wordpress-core, a PHP 8.3+ framework that runs inside WordPress.
+language: en-US
+early_access: false
+tone_instructions: "Direct and exact. Every finding names the file, the rule it breaks and the fix. No praise, no filler."
+
+reviews:
+  profile: assertive
+  request_changes_workflow: true
+  high_level_summary: true
+  review_status: true
+  poem: false
+  sequence_diagrams: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches: [develop, main]
+  path_filters:
+    - "!vendor/**"
+    - "!build/**"
+    - "!.phpunit.cache/**"
+    - "!.worktrees/**"
+    - "!composer.lock"
+  path_instructions:
+    - path: "src/**/*.php"
+      instructions: |
+        PHP 8.3+, PSR-12, declare(strict_types=1). Review these in order and report every violation:
+        1. Boundary rule: WordPress lives in one namespace. Outside Adapter\WordPress, no WP_* class, wp_* function, global WordPress hook or $wpdb may appear; code speaks to ports only.
+        2. No suppression comments of any kind, for PHPStan, PHPCS, Sonar or any other tool. Fix the cause instead.
+        3. Identifier prefix is `joos`, never `joo`: REST joos/v1, hooks joos_core/*, tables {prefix}joos_*, error codes joos.*, manifest joos-module.json.
+        4. Coverage: every new or changed branch must be covered, because the gate is per-file 100 percent line and branch.
+        5. SQL goes through $wpdb->prepare() in the adapter only; no secrets in logs, events or exceptions.
+    - path: "tests/**/*.php"
+      instructions: |
+        Every acceptance criterion of the linked Jira ticket must have at least one test that fails when the behaviour is wrong. Flag any criterion with no test, any test that asserts nothing meaningful, any test that depends on WordPress being loaded when it targets Domain or Application code, and any suppression comment.
+    - path: "jooservices-core.php"
+      instructions: |
+        The bootstrap loads on whatever PHP the site runs, possibly older than the supported floor. Its guards must stay free of syntax newer than PHP 8.0 and must not load WordPress internals beyond what activation needs.
+    - path: ".github/workflows/**"
+      instructions: |
+        Every action is pinned to a full commit sha with the version in a comment. Every job declares an explicit minimal `permissions` block. No secret is echoed or interpolated into a shell command; pass secrets through env. A gate that cannot run must be removed, not stubbed to pass. quality-gate must keep depending on every other ci.yml job. The .github/pull_request_template.md, pr_guard.py and pr-guard.yml files are synced from the workspace and must not be edited here.
+    - path: "composer.json"
+      instructions: |
+        The package requires php ^8.3. Flag any dependency that raises the floor, and any change not reflected in composer.lock.
+    - path: "docs/**/*.md"
+      instructions: |
+        Documentation must match the code and the workflows it describes. Flag claims about gates that do not exist yet.
+  finishing_touches:
+    docstrings:
+      enabled: false
+    unit_tests:
+      enabled: false
+  tools:
+    phpstan:
+      enabled: true
+      level: max
+    phpcs:
+      enabled: true
+    semgrep:
+      enabled: true
+    gitleaks:
+      enabled: true
+    actionlint:
+      enabled: true
+    markdownlint:
+      enabled: true
+
+chat:
+  auto_reply: true
