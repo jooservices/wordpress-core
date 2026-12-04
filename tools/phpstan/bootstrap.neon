@@ -1,0 +1,14 @@
+# The plugin bootstrap is loaded by whatever PHP the site runs, which may be older
+# than the floor this package requires: its guards exist for exactly that case, so this
+# analysis must not assume the Composer platform version. Everything else is analysed by
+# phpstan.neon at 8.3 and above, where native enums and readonly classes are valid.
+includes:
+    - ../../vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+    level: max
+    phpVersion:
+        min: 80000
+        max: 80599
+    paths:
+        - ../../jooservices-core.php
