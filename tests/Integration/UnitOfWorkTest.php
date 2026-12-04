@@ -53,7 +53,9 @@ final class UnitOfWorkTest extends TestCase
         {
             global $wpdb;
 
-            return (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE ID = %d', $wpdb->posts, $id)) === 1;
+            return (int) $wpdb->get_var(
+                $wpdb->prepare('SELECT COUNT(*) FROM %i WHERE ID = %d', $wpdb->posts, $id)
+            ) === 1;
         }
 
         function joos_has_row(string $marker): bool
@@ -240,7 +242,8 @@ final class UnitOfWorkTest extends TestCase
                 $out['reported'] = $database->tablesWithoutTransactions();
                 $out['checkMicroseconds'] = (int) ((hrtime(true) - $started) / 1000);
                 $out['tables'] = (int) $wpdb->get_var($wpdb->prepare(
-                    'SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE %s',
+                    'SELECT COUNT(*) FROM information_schema.TABLES'
+                    . ' WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE %s',
                     $wpdb->esc_like($wpdb->get_blog_prefix()) . '%'
                 ));
                 try {
@@ -263,18 +266,27 @@ final class UnitOfWorkTest extends TestCase
             joos_result($out + ['rowSeen' => joos_has_row($run . '-refused')]);
             PHP);
 
-        self::assertSame([$written['legacy']], $written['reported']);
+        $legacy = $written['legacy'];
+        $refusal = $written['refusal'];
+        $microseconds = $written['checkMicroseconds'];
+        $tables = $written['tables'];
+
+        self::assertIsString($legacy);
+        self::assertIsString($refusal);
+        self::assertIsInt($microseconds);
+        self::assertIsInt($tables);
+        self::assertSame([$legacy], $written['reported']);
         self::assertFalse($written['ran']);
-        self::assertStringContainsString($written['legacy'], (string) $written['refusal']);
-        self::assertStringContainsString('InnoDB', (string) $written['refusal']);
+        self::assertStringContainsString($legacy, $refusal);
+        self::assertStringContainsString('InnoDB', $refusal);
         self::assertFalse($written['rowSeen']);
         self::assertTrue($written['optionalRan']);
         self::assertSame('without a transaction', $written['optionalResult']);
 
         fwrite(STDERR, sprintf(
             "\nengine check: %d us over %d tables with the site prefix\n",
-            $written['checkMicroseconds'],
-            $written['tables'],
+            $microseconds,
+            $tables,
         ));
     }
 
