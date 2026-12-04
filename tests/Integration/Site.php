@@ -107,6 +107,46 @@ final class Site
     }
 
     /**
+     * Install the built prefixed tree (build/vendor-prefixed) as the plugin, entry
+     * and standalone autoloader included, so the plugin runs without Composer.
+     */
+    public static function installArtifact(): void
+    {
+        $root = self::root();
+        $id = self::$containerId;
+
+        self::must([
+            ['docker', 'exec', $id, 'rm', '-rf', self::PLUGIN_DIR],
+            ['docker', 'exec', $id, 'mkdir', '-p', self::PLUGIN_DIR],
+            ['docker', 'cp', $root . '/build/vendor-prefixed/.', $id . ':' . self::PLUGIN_DIR . '/'],
+            ['docker', 'exec', $id, 'chmod', '-R', 'a+rX', self::PLUGIN_DIR],
+        ]);
+    }
+
+    public static function activatePlugin(): void
+    {
+        $result = self::evaluate(
+            "if (!is_plugin_active(JOOS_PLUGIN)) {\n"
+            . "    \$activated = activate_plugin(JOOS_PLUGIN);\n"
+            . "    if (is_wp_error(\$activated)) {\n"
+            . "        fwrite(STDERR, \$activated->get_error_message() . PHP_EOL);\n"
+            . "        exit(1);\n"
+            . "    }\n"
+            . "}\n"
+            . "joos_result(['active' => is_plugin_active(JOOS_PLUGIN)]);",
+        );
+
+        if (($result['active'] ?? false) !== true) {
+            throw new RuntimeException('Activating the plugin failed.');
+        }
+    }
+
+    public static function deactivatePlugin(): void
+    {
+        self::evaluate("deactivate_plugins(JOOS_PLUGIN); joos_result([]);");
+    }
+
+    /**
      * Run a statement block in a fresh PHP process with WordPress loaded and
      * return what it passed to joos_result().
      *

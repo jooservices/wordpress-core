@@ -51,10 +51,26 @@ scratch, idempotently, and reports what it wrote:
 - `src/` — Core's own source with its `Opis\` references re-pointed at the prefixed namespace;
 - `autoload.php` — a small PSR-4 autoloader for the whole tree, so the prefixed code loads
   without Composer;
+- `jooservices-core.php` — the plugin entry, the repository's file with its autoloader path
+  re-pointed at the tree's standalone `autoload.php`;
 - `NOTICE` — states that the namespaces were prefixed and where the original notices live.
 
 `make vendor-prefix-check` (or `php tools/check-vendor-prefix`) then proves the acceptance
 criteria, and `tools/vendor-prefix` runs it as the last step of every build.
+
+## The plugin entry
+
+`build/vendor-prefixed/` is the installable plugin directory: `jooservices-core.php` sits at its
+root, and WordPress reads the same header, version and text domain it reads from the repository.
+The only difference is one line. The repository requires `__DIR__ . '/vendor/autoload.php'`, which
+is the development checkout; the tree requires `__DIR__ . '/autoload.php'`, the standalone
+autoloader shipped beside it.
+
+The rewrite is a step beside `tools/vendor-prefix`: `tools/vendor-prefix-entry` reads the
+repository entry and writes the tree's copy. It asserts it found the exact autoloader line, that
+it changed nothing else, and that the header is therefore unchanged — so a future edit to the
+entry's autoloader line fails the build instead of silently producing a plugin that activates and
+then does nothing at all.
 
 ## The acceptance criteria
 
@@ -68,5 +84,10 @@ criteria, and `tools/vendor-prefix` runs it as the last step of every build.
 - AC3 — the prefixer is a development dependency. The check fails if `vendor/humbug/php-scoper`
   appears in the tree, because the build scopes only `vendor/opis` and never copies the tool; the
   test covers the case where it is present.
+- The tree is an installable plugin. The check fails when the tree is missing `jooservices-core.php`,
+  and fails when that entry still requires `vendor/autoload.php`; `tests/Unit/Tools/CheckVendorPrefixTest`
+  covers both. `tests/Integration/InstallableArtifactTest` installs the emitted directory on the
+  disposable WordPress, activates it, and asserts inside that site that the kernel booted and a
+  capability resolved.
 
 `build/` is git-ignored build output; it is not committed.

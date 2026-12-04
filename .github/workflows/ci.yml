@@ -178,7 +178,7 @@ jobs:
         run: make assets-check
 
   vendor-prefix:
-    name: Vendor prefixing (no collision with another plugin)
+    name: Vendor prefixing and installable plugin artifact
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -199,7 +199,8 @@ jobs:
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress
 
-      # The build writes build/vendor-prefixed; the check reads it, and then runs it in
+      # The build writes build/vendor-prefixed as an installable plugin directory,
+      # entry file included; the check reads it and then runs the tree's autoloader in
       # a separate process, so a tree that greps clean but cannot load fails here.
       - name: Prefix the vendor namespaces and check the tree
         run: |
@@ -214,6 +215,20 @@ jobs:
           make vendor-prefix
           find build/vendor-prefixed -type f | sort | xargs sha256sum > /tmp/prefix-second.txt
           diff /tmp/prefix-first.txt /tmp/prefix-second.txt
+
+      # A clean tree is not enough: the artifact must install as a plugin, activate,
+      # boot the kernel and resolve a capability in a process on a real site, rather
+      # than by loading the tree's autoloader directly.
+      - name: Prove the emitted artifact installs, activates and boots
+        run: |
+          WP_TEST_WORDPRESS_IMAGE="wordpress:7.1.5-php8.5-apache" \
+            WP_TEST_PORT=auto \
+            tools/test-wordpress up
+          vendor/bin/phpunit --testsuite Integration --no-coverage --filter InstallableArtifactTest
+
+      - name: Tear the disposable site down
+        if: ${{ always() }}
+        run: tools/test-wordpress down
 
   container-compile:
     name: Container compilation (psr/container at runtime, no Symfony)
