@@ -116,4 +116,59 @@ final class WpdbDatabaseTest extends TestCase
 
         $this->database->execute('INSERT x %s', ['v']);
     }
+
+    public function testTheTransactionStatementsAreSentOnTheSharedConnection(): void
+    {
+        $this->database->begin();
+        $this->database->savepoint('joos_sp_1');
+        $this->database->releaseSavepoint('joos_sp_1');
+        $this->database->rollBackToSavepoint('joos_sp_2');
+        $this->database->commit();
+        $this->database->rollBack();
+
+        self::assertSame(
+            [
+                'START TRANSACTION', 'SAVEPOINT joos_sp_1', 'RELEASE SAVEPOINT joos_sp_1',
+                'ROLLBACK TO SAVEPOINT joos_sp_2', 'COMMIT', 'ROLLBACK',
+            ],
+            $this->wpdb->queries,
+        );
+    }
+
+    public function testASavepointNameThatIsNotAPlainIdentifierIsRefused(): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('A savepoint name must be letters, digits and underscores.');
+
+        $this->database->savepoint('x; DROP TABLE y');
+    }
+
+    public function testTablesWithoutTransactionsAreReadForTheNamedTablesOnly(): void
+    {
+        $this->wpdb->colResult = ['wp_legacy'];
+
+        self::assertSame(
+            ['wp_legacy'],
+            $this->database->tablesWithoutTransactions(['wp_joos_jobs', 'wp_legacy']),
+        );
+        self::assertCount(1, $this->wpdb->queries);
+        self::assertStringContainsString('information_schema.TABLES', $this->wpdb->queries[0]);
+        // The named tables are what the query asks about: no prefix wildcard, so a
+        // table nothing in the transaction writes is never examined.
+        self::assertStringNotContainsString('LIKE', $this->wpdb->queries[0]);
+        self::assertStringEndsWith('/* wp_joos_jobs|wp_legacy|InnoDB */', $this->wpdb->queries[0]);
+    }
+
+    public function testNoNamedTableMeansNoQuery(): void
+    {
+        self::assertSame([], $this->database->tablesWithoutTransactions([]));
+        self::assertSame([], $this->wpdb->queries);
+    }
+
+    public function testWordPressTablesComeFromWordPressItself(): void
+    {
+        $this->wpdb->tableMap = ['posts' => 'wp_7_posts', 'users' => 'wp_users'];
+
+        self::assertSame(['wp_7_posts', 'wp_users'], $this->database->wordPressTables());
+    }
 }

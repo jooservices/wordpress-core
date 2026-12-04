@@ -67,6 +67,72 @@ final class WpdbDatabase implements Database
         return (int) $affected;
     }
 
+    public function begin(): void
+    {
+        $this->execute('START TRANSACTION');
+    }
+
+    public function commit(): void
+    {
+        $this->execute('COMMIT');
+    }
+
+    public function rollBack(): void
+    {
+        $this->execute('ROLLBACK');
+    }
+
+    public function savepoint(string $name): void
+    {
+        $this->execute('SAVEPOINT ' . $this->savepointName($name));
+    }
+
+    public function releaseSavepoint(string $name): void
+    {
+        $this->execute('RELEASE SAVEPOINT ' . $this->savepointName($name));
+    }
+
+    public function rollBackToSavepoint(string $name): void
+    {
+        $this->execute('ROLLBACK TO SAVEPOINT ' . $this->savepointName($name));
+    }
+
+    public function tablesWithoutTransactions(array $tables): array
+    {
+        if ($tables === []) {
+            return [];
+        }
+
+        // One information_schema read over the named tables. ENGINE is NULL for a view,
+        // which a transaction does not concern, and for a table that does not exist,
+        // which cannot be written either.
+        $placeholders = implode(', ', array_fill(0, count($tables), '%s'));
+
+        return $this->column(
+            'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()'
+            . ' AND TABLE_NAME IN (' . $placeholders . ')'
+            . ' AND ENGINE IS NOT NULL AND ENGINE <> %s ORDER BY TABLE_NAME',
+            [...$tables, 'InnoDB'],
+        );
+    }
+
+    public function wordPressTables(): array
+    {
+        /** @var array<string, string> $tables */
+        $tables = $this->wpdb->tables('all');
+
+        return array_values($tables);
+    }
+
+    private function savepointName(string $name): string
+    {
+        if (preg_match('/^[A-Za-z0-9_]+$/', $name) !== 1) {
+            throw new DatabaseException('A savepoint name must be letters, digits and underscores.');
+        }
+
+        return $name;
+    }
+
     /**
      * @param list<int|string> $arguments
      */

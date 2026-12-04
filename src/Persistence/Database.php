@@ -45,4 +45,44 @@ interface Database
      * @param list<int|string> $arguments
      */
     public function execute(string $sql, array $arguments = []): int;
+
+    /**
+     * Start a transaction on the connection every other write on this site uses.
+     */
+    public function begin(): void;
+
+    public function commit(): void;
+
+    public function rollBack(): void;
+
+    /**
+     * Mark a point inside the open transaction that can be rolled back to alone.
+     * The name is a plain identifier: letters, digits and underscores.
+     */
+    public function savepoint(string $name): void;
+
+    public function releaseSavepoint(string $name): void;
+
+    public function rollBackToSavepoint(string $name): void;
+
+    /**
+     * Those of the given tables whose storage engine cannot take part in a
+     * transaction. Empty when a transaction would cover every one of them.
+     *
+     * The caller names the tables, because only the caller knows which ones its
+     * guarantee covers: refusing over a table nothing in this transaction writes
+     * would make the guarantee unusable rather than safe.
+     *
+     * @param list<string> $tables real table names, prefix included
+     * @return list<string>
+     */
+    public function tablesWithoutTransactions(array $tables): array;
+
+    /**
+     * The real names of the tables WordPress itself owns for the current site,
+     * global ones included, as WordPress reports them.
+     *
+     * @return list<string>
+     */
+    public function wordPressTables(): array;
 }
