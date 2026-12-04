@@ -1,4 +1,4 @@
-.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0
+.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 vendor-prefix vendor-prefix-check
 
 precheck: validate error-catalogue-check lint test
 
@@ -52,3 +52,17 @@ assets:
 
 assets-check:
 	tools/check-reproducible
+
+# Prefixes the runtime dependencies under JOOservices\Core\Vendor and proves the
+# three acceptance criteria (no original namespace, licence/notice retained, no
+# prefixing tool shipped).
+vendor-prefix:
+	php tools/vendor-prefix
+
+# Two checks of one tree. The first reads the files, which is what a fixture can
+# stand in for; the second loads the tree's own autoloader in a separate process and
+# makes it compile and validate, because a tree can pass every structural check and
+# still be unusable.
+vendor-prefix-check:
+	php tools/check-vendor-prefix build/vendor-prefixed
+	php tools/vendor-prefix-probe.php build/vendor-prefixed
