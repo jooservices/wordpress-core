@@ -167,6 +167,56 @@ final class BootstrapTest extends TestCase
         self::assertStringContainsString('Requires at least: ' . VersionGuard::MINIMUM_WORDPRESS, $source);
     }
 
+    public function testAMissingAutoloaderRegistersNoBootThatCouldNotLoad(): void
+    {
+        $directory = $this->copyPluginWithoutVendor();
+
+        try {
+            $result = $this->runSource(
+                "define('ABSPATH', '/tmp/');\n"
+                . "\$wp_version = '7.1.5';\n"
+                . $this->hookStubs()
+                . 'require ' . var_export($directory . '/jooservices-core.php', true) . ";\n"
+                . <<<'PHP'
+
+                // Every registered callback is called: a hook naming a class the absent
+                // autoloader cannot load fatals here, which is the failure under test.
+                foreach ($GLOBALS['joos_hooks'] ?? [] as $hook) {
+                    ($hook[1])();
+                }
+
+                echo json_encode(['hooks' => count($GLOBALS['joos_hooks'] ?? [])]);
+                PHP,
+            );
+
+            self::assertSame(['hooks' => 0], $this->decode($result));
+        } finally {
+            unlink($directory . '/jooservices-core.php');
+            rmdir($directory);
+        }
+    }
+
+    private function copyPluginWithoutVendor(): string
+    {
+        $directory = tempnam(sys_get_temp_dir(), 'joos-novendor-');
+
+        if (!is_string($directory)) {
+            throw new \RuntimeException('Could not create a temporary file.');
+        }
+
+        unlink($directory);
+
+        if (!mkdir($directory, 0700)) {
+            throw new \RuntimeException('Could not create a temporary directory.');
+        }
+
+        if (!copy($this->pluginFile(), $directory . '/jooservices-core.php')) {
+            throw new \RuntimeException('Could not copy the plugin file.');
+        }
+
+        return $directory;
+    }
+
     private function pluginFile(): string
     {
         return dirname(__DIR__, 4) . '/jooservices-core.php';
@@ -176,18 +226,26 @@ final class BootstrapTest extends TestCase
     {
         return "define('ABSPATH', '/tmp/');\n"
             . $versionAssignment
-            . <<<'PHP'
-            function add_action(string $hook_name, callable $callback, int $priority = 10, int $accepted_args = 1): void
-            {
-                $GLOBALS['joos_hooks'][] = [$hook_name, $callback, $priority, $accepted_args];
-            }
-            function current_user_can(string $capability, mixed ...$args): bool
-            {
-                return ($GLOBALS['joos_can'] ?? false) === true && $capability === 'manage_options';
-            }
-            PHP
-            . "\nrequire " . var_export($this->pluginFile(), true) . ";\n"
+            . $this->hookStubs()
+            . 'require ' . var_export($this->pluginFile(), true) . ";\n"
             . $after;
+    }
+
+    /**
+     * The two WordPress functions the bootstrap may call, recording what it registers.
+     */
+    private function hookStubs(): string
+    {
+        return <<<'PHP'
+        function add_action(string $hook_name, callable $callback, int $priority = 10, int $args = 1): void
+        {
+            $GLOBALS['joos_hooks'][] = [$hook_name, $callback, $priority, $args];
+        }
+        function current_user_can(string $capability, mixed ...$args): bool
+        {
+            return ($GLOBALS['joos_can'] ?? false) === true && $capability === 'manage_options';
+        }
+        PHP . "\n";
     }
 
     /**

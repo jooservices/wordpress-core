@@ -9,6 +9,10 @@ WordPress is actually loaded, that early return registers an admin notice for a
 user who can `manage_options` and names the PHP requirement. When `add_action`
 is absent the file returns without calling it.
 
+When the autoloader is absent, the file returns without registering anything: no
+Core class can be loaded, the guard included, so there is nothing to boot and a
+registered hook would fatal instead.
+
 On PHP 8.3 or newer the autoloader loads and the rest of the decision moves into
 `JOOservices\Core\Kernel\Compat\VersionGuard`. `AdminNotice` turns each unmet
 requirement into the sentence an administrator sees. WordPress calls stay in

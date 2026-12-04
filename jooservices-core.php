@@ -44,23 +44,27 @@ if (PHP_VERSION_ID < 80300) {
 
 $autoload = __DIR__ . '/vendor/autoload.php';
 
-if (is_file($autoload)) {
-    require_once $autoload;
+// Without the autoloader no Core class can be loaded, the guard below included, so
+// there is nothing to boot: registering the hook would fatal when it fires.
+if (!is_file($autoload)) {
+    return;
+}
 
-    $versions = new \JOOservices\Core\Adapter\WordPress\RuntimeVersions();
-    $guard = new \JOOservices\Core\Kernel\Compat\VersionGuard(
-        $versions->phpVersionId(),
-        $versions->phpVersion(),
-        $versions->wordpressVersion(),
-    );
+require_once $autoload;
 
-    if (!$guard->isSupported()) {
-        $notice = new \JOOservices\Core\Kernel\Compat\AdminNotice();
-        $renderer = new \JOOservices\Core\Adapter\WordPress\AdminNoticeRenderer();
-        $renderer->render($notice->text($guard));
+$versions = new \JOOservices\Core\Adapter\WordPress\RuntimeVersions();
+$guard = new \JOOservices\Core\Kernel\Compat\VersionGuard(
+    $versions->phpVersionId(),
+    $versions->phpVersion(),
+    $versions->wordpressVersion(),
+);
 
-        return;
-    }
+if (!$guard->isSupported()) {
+    $notice = new \JOOservices\Core\Kernel\Compat\AdminNotice();
+    $renderer = new \JOOservices\Core\Adapter\WordPress\AdminNoticeRenderer();
+    $renderer->render($notice->text($guard));
+
+    return;
 }
 
 add_action('plugins_loaded', [\JOOservices\Core\Kernel\Kernel::class, 'boot'], 0);
