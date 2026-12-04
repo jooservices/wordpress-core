@@ -15,9 +15,11 @@ final class PolicyRequirementTest extends TestCase
         self::assertSame('settings.read', (new PolicyRequirement('settings.read'))->name);
     }
 
-    public function testRejectsAnEmptyPolicyIdentifier(): void
+    public function testRejectsAnEmptyOrPaddedPolicyIdentifier(): void
     {
-        foreach (['', '   '] as $name) {
+        // A padded name used to be accepted and stored padded, so the stored value
+        // disagreed with the name every later equality check would compare.
+        foreach (['', '   ', ' settings.read', "settings.read\t", "\nsettings.read"] as $name) {
             $refused = false;
 
             try {
@@ -26,7 +28,10 @@ final class PolicyRequirementTest extends TestCase
                 $refused = true;
             }
 
-            self::assertTrue($refused, 'An empty policy identifier should have been refused.');
+            self::assertTrue(
+                $refused,
+                sprintf('The policy identifier %s should have been refused.', var_export($name, true)),
+            );
         }
     }
 }

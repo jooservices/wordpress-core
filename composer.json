@@ -34,6 +34,7 @@
     "scripts": {
         "lint": [
             "phpstan analyse --no-progress",
+            "phpstan analyse --no-progress -c tools/phpstan/bootstrap.neon",
             "phpcs --standard=phpcs.xml"
         ],
         "test": "phpunit --testsuite Unit --no-coverage"

@@ -10,8 +10,13 @@ final readonly class PolicyRequirement
 {
     public function __construct(public string $name)
     {
-        if (trim($name) === '') {
-            throw new InvalidArgumentException('A required policy identifier cannot be empty.');
+        // The identifier is stored exactly as declared and compared for equality later,
+        // so a padded name is refused rather than silently trimmed: trimming would make
+        // the stored value disagree with what the caller declared.
+        if ($name === '' || $name !== trim($name)) {
+            throw new InvalidArgumentException(
+                'A required policy identifier cannot be empty or padded with whitespace.',
+            );
         }
     }
 }
