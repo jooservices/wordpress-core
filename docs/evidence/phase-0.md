@@ -1,5 +1,32 @@
 # Phase 0 evidence (JOOWP-80)
 
+## Phase 0 delivery index
+
+| Ticket | Delivered | Evidence |
+| --- | --- | --- |
+| JOOWP-62 | Composer package and guarded plugin bootstrap | [`composer.json`](../../composer.json), [`jooservices-core.php`](../../jooservices-core.php), [`tests/Smoke`](../../tests/Smoke) |
+| JOOWP-64 | Disposable WordPress harness, release fixtures, and Smoke suite | [`docs/infrastructure.md`](../infrastructure.md), [`tools/test-wordpress`](../../tools/test-wordpress), [`tools/build-wordpress-fixture`](../../tools/build-wordpress-fixture), [`tests/Smoke`](../../tests/Smoke) |
+| JOOWP-70 | Reproducible JavaScript assets with WordPress packages externalized | [`docs/assets.md`](../assets.md), [`tools/check-reproducible`](../../tools/check-reproducible) |
+| JOOWP-72 | CI workflow, quality gate, and PHP/WordPress matrix | [`docs/ci.md`](../ci.md) |
+| JOOWP-76 | Symfony compiled-container compatibility measurements | [`phase-0-spike-1.md`](phase-0-spike-1.md) |
+| JOOWP-80 | Bulk Abilities and Block Bindings measurements | [Spikes 3 and 4 in this file](phase-0.md#spike-3---bulk-ability-registration) |
+| JOOWP-82 | Lease-claim race and per-request boot-cost measurements | [`phase-0-spikes-5-6.md`](phase-0-spikes-5-6.md) |
+| JOOWP-109 | SKIP LOCKED claim and index follow-up | [`phase-0-spike-7.md`](phase-0-spike-7.md) |
+| JOOWP-74 | No-argument disposable-site demo, plugin activation, and Smoke run | [`tools/demo-phase0`](../../tools/demo-phase0), this index |
+
+## Other spike evidence
+
+- [Spike 1 — Symfony compiled container](phase-0-spike-1.md)
+- [Spikes 5 and 6 — lease claim and boot cost](phase-0-spikes-5-6.md)
+- [Spike 7 — SKIP LOCKED claim](phase-0-spike-7.md)
+
+## Design findings
+
+1. **Finding 1 (spike 3):** The abilities endpoint exposed all 30 registered abilities only when `meta.show_in_rest` was true, with 0 abilities visible when it was false ([evidence](phase-0.md#spike-3---bulk-ability-registration)).
+2. **Finding 2 (spike 4):** A throwing Block Bindings callback returned HTTP 500 on both front-end requests and editor loads on WordPress 6.9.12 and 7.1.5 ([evidence](phase-0.md#spike-4---block-bindings-source)).
+3. **Finding 3 (spike 1):** The Symfony DependencyInjection 7.4.25 dump failed to parse on PHP 8.3.37 in 20 of 20 samples, and every measured dump extends `Symfony\Component\DependencyInjection\Container` ([evidence](phase-0-spike-1.md#conclusion)).
+4. **Finding 4 (spikes 5 and 7):** The single-UPDATE job claim produced 0 duplicate claims but 1,867–2,034 autocommit deadlocks per run, so the design adopted `SELECT … FOR UPDATE SKIP LOCKED`, which recorded 0 deadlocks with the `(run_after, id)` index ([spike 5 evidence](phase-0-spikes-5-6.md), [spike 7 evidence](phase-0-spike-7.md)).
+
 Measurement spike for Confluence page 25034829, section 14, items 3 and 4. The numbers below are the runs taken with `WP_DEBUG` and `WP_DEBUG_LOG` true. Registration time is `hrtime(true)` around the registration calls inside the `apache2handler` request. The millisecond column is that nanosecond value divided by 1,000,000. `curl_time_total` is the separate HTTP timing from curl.
 
 Measured 2026-12-03 20:20–20:28 UTC.

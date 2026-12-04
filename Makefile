@@ -1,4 +1,4 @@
-.PHONY: precheck verify validate lint test test-coverage coverage-check assets assets-check smoke
+.PHONY: precheck verify validate lint test test-coverage coverage-check assets assets-check smoke phase0
 
 precheck: validate lint test
 
@@ -15,6 +15,9 @@ test:
 
 smoke:
 	vendor/bin/phpunit --testsuite Smoke --no-coverage
+
+phase0:
+	tools/demo-phase0
 
 # Branch coverage needs a driver with path-coverage support. pcov measures lines
 # only, so the run is refused rather than silently reporting line coverage alone.
