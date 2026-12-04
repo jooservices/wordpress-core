@@ -46,5 +46,11 @@
         "title": "Internal error",
         "status": 500,
         "detail": "The request could not be completed."
+    },
+    {
+        "code": "joos.capability.unknown",
+        "title": "Capability not found",
+        "status": 404,
+        "detail": "The requested capability is not registered."
     }
 ]

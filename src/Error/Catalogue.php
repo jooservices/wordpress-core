@@ -57,6 +57,11 @@ final class Catalogue
             'status' => 500,
             'detail' => 'The request could not be completed.',
         ],
+        'joos.capability.unknown' => [
+            'title' => 'Capability not found',
+            'status' => 404,
+            'detail' => 'The requested capability is not registered.',
+        ],
     ];
 
     public static function has(string $code): bool
