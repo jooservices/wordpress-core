@@ -1,0 +1,202 @@
+<?php
+
+declare(strict_types=1);
+
+namespace JOOservices\Core\Tests\Unit\Cli;
+
+use JOOservices\Core\Adapter\WordPress\Cli\WpCliRegistrar;
+use JOOservices\Core\Persistence\Migration\CoreMigrations;
+use JOOservices\Core\Tests\Unit\Fixtures\DbDeltaRecorder;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use wpdb;
+
+final class WpCliRegistrarTest extends TestCase
+{
+    private wpdb $wpdb;
+
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        require_once __DIR__ . '/../Fixtures/wpdb.php';
+
+        if (!defined('ABSPATH')) {
+            define('ABSPATH', dirname(__DIR__) . '/Fixtures/wordpress/');
+        }
+    }
+
+    protected function setUp(): void
+    {
+        $this->wpdb = new wpdb();
+        $GLOBALS['wpdb'] = $this->wpdb;
+        DbDeltaRecorder::$calls = [];
+        WpCliProbe::reset();
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['wpdb']);
+        DbDeltaRecorder::$calls = [];
+        WpCliProbe::reset();
+        parent::tearDown();
+    }
+
+    public function testCommandsAreRegisteredOnlyWhenWpCliIsPresentAndReportWithoutImplicitMigration(): void
+    {
+        self::assertFalse(class_exists('WP_CLI', false));
+
+        $absent = WpCliRegistrar::doctor();
+
+        self::assertSame([CoreMigrations::OWNER], array_map(
+            static fn ($owner): string => $owner->owner(),
+            $absent->owners(),
+        ));
+        self::assertSame(['2026120401_create_core_tables'], $absent->owners()[0]->ids());
+        self::assertSame([], DbDeltaRecorder::$calls);
+        WpCliRegistrar::register();
+        self::assertSame([], WpCliProbe::$commands);
+
+        $this->defineWpCli();
+        WpCliRegistrar::register();
+        $commands = $this->registeredCommands();
+
+        self::assertSame(['joos core migrate', 'joos core doctor'], array_keys($commands));
+
+        $this->command($commands, 'joos core doctor')();
+
+        self::assertSame(
+            [['warning', 'core: pending 2026120401_create_core_tables.']],
+            WpCliProbe::$output,
+        );
+        self::assertSame([], DbDeltaRecorder::$calls);
+
+        $this->wpdb->varResult = 'wp_joos_schema_versions';
+        $this->wpdb->colResult = ['2026120401_create_core_tables'];
+        WpCliProbe::reset();
+        $this->command($commands, 'joos core doctor')();
+        $this->command($commands, 'joos core migrate')();
+
+        self::assertSame(
+            [
+                ['success', 'core: up to date.'],
+                ['success', 'No migrations were pending.'],
+            ],
+            WpCliProbe::$output,
+        );
+        self::assertSame([], DbDeltaRecorder::$calls);
+
+        $this->wpdb->varResult = null;
+        $this->wpdb->colResult = [];
+        WpCliProbe::reset();
+        $this->command($commands, 'joos core migrate')();
+
+        self::assertSame(
+            [['success', 'Applied core: 2026120401_create_core_tables.']],
+            WpCliProbe::$output,
+        );
+        self::assertCount(6, DbDeltaRecorder::$calls);
+    }
+
+    /**
+     * The stand-in records commands from a class defined at runtime, which this
+     * process cannot see by reading the property as a constant.
+     *
+     * @return array<string, callable>
+     */
+    private function registeredCommands(): array
+    {
+        $recorded = (new \ReflectionClass(WpCliProbe::class))->getStaticPropertyValue('commands');
+
+        if (!is_array($recorded) || $recorded === []) {
+            throw new RuntimeException('WP-CLI did not register the commands.');
+        }
+
+        $commands = [];
+
+        foreach ($recorded as $command) {
+            if (!is_array($command)) {
+                throw new RuntimeException('A recorded command is not a pair.');
+            }
+
+            $name = $command[0] ?? null;
+            $callable = $command[1] ?? null;
+
+            if (!is_string($name) || !is_callable($callable)) {
+                throw new RuntimeException('A recorded command is not callable.');
+            }
+
+            $commands[$name] = $callable;
+        }
+
+        return $commands;
+    }
+
+    /**
+     * @param array<string, callable> $commands
+     */
+    private function command(array $commands, string $name): callable
+    {
+        $command = $commands[$name] ?? null;
+
+        if (!is_callable($command)) {
+            throw new RuntimeException($name . ' was not registered.');
+        }
+
+        return $command;
+    }
+
+    private function defineWpCli(): void
+    {
+        if (class_exists('WP_CLI', false)) {
+            return;
+        }
+
+        $path = tempnam(sys_get_temp_dir(), 'joos-wpcli-');
+
+        if (!is_string($path)) {
+            throw new RuntimeException('Could not create a temporary file.');
+        }
+
+        $script = $path . '.php';
+
+        if (!rename($path, $script)) {
+            throw new RuntimeException('Could not name the temporary WP-CLI file.');
+        }
+
+        file_put_contents(
+            $script,
+            <<<'PHP'
+            <?php
+
+            declare(strict_types=1);
+
+            class WP_CLI
+            {
+                /**
+                 * @param array<mixed> $args
+                 */
+                public static function add_command(string $name, callable $callable, array $args = []): void
+                {
+                    JOOservices\Core\Tests\Unit\Cli\WpCliProbe::addCommand($name, $callable);
+                }
+
+                public static function success(string $message): void
+                {
+                    JOOservices\Core\Tests\Unit\Cli\WpCliProbe::output('success', $message);
+                }
+
+                public static function warning(string $message): void
+                {
+                    JOOservices\Core\Tests\Unit\Cli\WpCliProbe::output('warning', $message);
+                }
+            }
+            PHP,
+        );
+
+        try {
+            require $script;
+        } finally {
+            unlink($script);
+        }
+    }
+}

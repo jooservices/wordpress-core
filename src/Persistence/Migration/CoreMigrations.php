@@ -18,4 +18,12 @@ final class CoreMigrations
     {
         return [new CreateCoreTables()];
     }
+
+    /**
+     * Register Core's migrations under the owner key "core".
+     */
+    public static function register(MigrationRegistry $registry): void
+    {
+        $registry->register(self::OWNER, self::all());
+    }
 }
