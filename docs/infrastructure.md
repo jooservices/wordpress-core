@@ -82,3 +82,36 @@ Nothing binds a public interface. The SDK harness uses 18485 and may hold furthe
 own fixtures, so Core defaults to 18486 and accepts `WP_TEST_PORT=auto`, which takes the first
 free port between `WP_TEST_PORT_RANGE_START` and `WP_TEST_PORT_RANGE_END`. `up` refuses an
 occupied port immediately and names the container holding it instead of waiting for a timeout.
+
+## Smoke suite
+
+`make smoke` runs the Smoke suite against the site that is already up. It does not start
+or remove that site. The suite copies the plugin into the site, activates it, and asserts
+the kernel booted on a fresh load and on a web request. It then includes the bootstrap on
+that site's PHP with `$wp_version` set below 6.9 and set to a non-string, and includes it
+again on PHP 8.2 (`php:8.2-cli`, `--network none`, no published port). A fatal in either
+case fails the suite. Passwords stay in `.env.test`; the suite reads only the project name and the port.
+
+```bash
+tools/build-wordpress-fixture 6.9.12 8.3
+WP_TEST_WORDPRESS_IMAGE=joos-core-wordpress:6.9.12-php8.3 \
+  WP_TEST_EXPECT_VERSION=6.9.12 \
+  WP_TEST_PORT=auto \
+  tools/test-wordpress up
+make smoke
+tools/test-wordpress down
+```
+
+WordPress 7.1.5 on PHP 8.5 is the official image, so that pair needs no fixture build:
+
+```bash
+WP_TEST_WORDPRESS_IMAGE=wordpress:7.1.5-php8.5-apache \
+  WP_TEST_EXPECT_VERSION=7.1.5 \
+  WP_TEST_PORT=auto \
+  tools/test-wordpress up
+make smoke
+tools/test-wordpress down
+```
+
+`up` prints the WordPress version. The PHP version is the WordPress container's, which
+the suite reads from that container.

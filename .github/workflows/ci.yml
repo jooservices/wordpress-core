@@ -259,29 +259,73 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
 
-  # DISABLED PLACEHOLDER, commented out on purpose. JOOWP-64 (the disposable WordPress harness)
-  # fills it: PHP 8.3/8.4/8.5 x WordPress 7.1.x/7.0.x/6.9.x, nine combinations. When it lands,
-  # add the job here and add its id to quality-gate.needs. Until then it is not a job at all, so
-  # it can neither pass vacuously nor block merging.
-  #
-  # wordpress-matrix:
-  #   name: WordPress matrix (PHP ${{ matrix.php }}, WordPress ${{ matrix.wordpress }})
-  #   runs-on: ubuntu-latest
-  #   permissions:
-  #     contents: read
-  #   strategy:
-  #     fail-fast: false
-  #     matrix:
-  #       php: ["8.3", "8.4", "8.5"]
-  #       wordpress: ["7.1", "7.0", "6.9"]
-  #   steps: [] # JOOWP-64
+  # Nine cells. Each one builds the fixture (that tool starts a throw-away site and removes
+  # it) and then starts the site the Smoke suite runs against. The last step removes that
+  # site even when the suite fails, so a red cell does not leave a container behind.
+  wordpress-matrix:
+    name: WordPress matrix (PHP ${{ matrix.php }}, WordPress ${{ matrix.wordpress }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.3", "8.4", "8.5"]
+        wordpress: ["7.1.5", "7.0.9", "6.9.12"]
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # PHPUnit runs here. The PHP under test is the WordPress container built below.
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.3"
+          tools: composer:v2
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress
+
+      - name: Build the WordPress fixture
+        env:
+          WP_VERSION: ${{ matrix.wordpress }}
+          PHP_VERSION: ${{ matrix.php }}
+        run: tools/build-wordpress-fixture "$WP_VERSION" "$PHP_VERSION"
+
+      # Image names match tools/build-wordpress-fixture: only 7.1.5 on PHP 8.5 is an
+      # official tag. Every other cell is the image that tool just built.
+      - name: Start the disposable site
+        env:
+          WP_VERSION: ${{ matrix.wordpress }}
+          PHP_VERSION: ${{ matrix.php }}
+        run: |
+          if [ "$WP_VERSION" = "7.1.5" ] && [ "$PHP_VERSION" = "8.5" ]; then
+            image="wordpress:7.1.5-php8.5-apache"
+          else
+            image="joos-core-wordpress:${WP_VERSION}-php${PHP_VERSION}"
+          fi
+          WP_TEST_WORDPRESS_IMAGE="$image" \
+            WP_TEST_EXPECT_VERSION="$WP_VERSION" \
+            WP_TEST_PORT=auto \
+            tools/test-wordpress up
+
+      - name: Run the Smoke suite
+        run: make smoke
+
+      - name: Tear the disposable site down
+        if: ${{ always() }}
+        run: tools/test-wordpress down
 
   # The one check a branch protection requires. It fails unless every job it depends on succeeded.
   # `if: always()` makes a failed, cancelled or skipped dependency produce a red gate, not a skipped one.
   quality-gate:
     name: Quality gate
     if: ${{ always() }}
-    needs: [validate, lint, security, test, assets, coverage, sonarqube]
+    needs: [validate, lint, security, test, assets, coverage, sonarqube, wordpress-matrix]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
