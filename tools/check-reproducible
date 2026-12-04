@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+output_dir="$repo_root/build/assets"
+temp_root="$repo_root/.tmp"
+
+mkdir -p "$temp_root"
+temp_dir="$(mktemp -d "$temp_root/assets-reproducible.XXXXXX")"
+trap 'rm -rf -- "$temp_dir"' EXIT
+
+build_and_checksum() {
+	local checksum_file="$1"
+
+	rm -rf -- "$output_dir"
+	(
+		cd "$repo_root"
+		npm run build
+	)
+
+	if [[ ! -d "$output_dir" ]]; then
+		printf 'Build output directory missing: %s\n' "$output_dir" >&2
+		return 1
+	fi
+
+	(
+		cd "$output_dir"
+		find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum
+	) > "$checksum_file"
+
+	if [[ ! -s "$checksum_file" ]]; then
+		printf 'No emitted files found under %s\n' "$output_dir" >&2
+		return 1
+	fi
+}
+
+first_checksums="$temp_dir/first.sha256"
+second_checksums="$temp_dir/second.sha256"
+
+printf 'Build 1 checksums (SHA-256):\n'
+build_and_checksum "$first_checksums"
+cat "$first_checksums"
+
+printf 'Build 2 checksums (SHA-256):\n'
+build_and_checksum "$second_checksums"
+cat "$second_checksums"
+
+declare -A first=()
+declare -A second=()
+
+while read -r checksum file; do
+	first["$file"]="$checksum"
+done < "$first_checksums"
+
+while read -r checksum file; do
+	second["$file"]="$checksum"
+done < "$second_checksums"
+
+mapfile -t files < <(printf '%s\n' "${!first[@]}" "${!second[@]}" | LC_ALL=C sort -u)
+differing_files=()
+
+for file in "${files[@]}"; do
+	if [[ "${first[$file]-}" != "${second[$file]-}" ]]; then
+		differing_files+=("${file#./}")
+	fi
+done
+
+if (( ${#differing_files[@]} > 0 )); then
+	printf 'Reproducibility check FAILED. Differing files:\n' >&2
+	printf '  %s\n' "${differing_files[@]}" >&2
+	exit 1
+fi
+
+printf 'Reproducibility check passed: %d emitted file(s) match.\n' "${#files[@]}"

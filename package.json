@@ -1,0 +1,15 @@
+{
+  "name": "jooservices-wordpress-core-assets",
+  "private": true,
+  "scripts": {
+    "build": "wp-scripts build js/index.js --output-path=build/assets",
+    "start": "wp-scripts start js/index.js --output-path=build/assets",
+    "lint:js": "wp-scripts lint-js js",
+    "lint:style": "wp-scripts lint-style --allow-empty-input"
+  },
+  "devDependencies": {
+    "@wordpress/element": "10.3.0",
+    "@wordpress/i18n": "7.3.0",
+    "@wordpress/scripts": "37.3.0"
+  }
+}

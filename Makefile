@@ -1,4 +1,4 @@
-.PHONY: precheck verify validate lint test test-coverage coverage-check
+.PHONY: precheck verify validate lint test test-coverage coverage-check assets assets-check
 
 precheck: validate lint test
 
@@ -21,3 +21,9 @@ test-coverage:
 
 coverage-check: test-coverage
 	php tools/check-coverage.php .phpunit.cache/coverage.xml
+
+assets:
+	npm run build
+
+assets-check:
+	tools/check-reproducible
