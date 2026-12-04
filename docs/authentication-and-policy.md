@@ -1,0 +1,82 @@
+# Authentication and policy
+
+The first two real stages of the capability pipeline decide who the caller is and what that caller may do.
+WordPress stays the authority on both: Core resolves an identity WordPress already supports and asks WordPress
+whether it holds a capability. Scoped Core tokens are Phase 2 and are not resolved here.
+
+## The actor
+
+Every request acts as an `Identity\Actor`. A caller who proved nothing is the anonymous actor (id `0`), not a
+missing actor, so no later stage handles null. The `Identity\Mechanism` records how the actor was proved:
+`application_password`, `cookie` or `anonymous`.
+
+`ActorAuthentication` (the authentication stage) asks the `Identity\ActorResolver` port for the actor and keeps
+it in `ResolvedActors`, a `WeakMap` keyed by the dispatch's own `PipelineContext`. The context and the stage ports
+are unchanged, one request's actor cannot be read by another, and an entry goes when its context does.
+
+`Adapter\WordPress\Identity\WordPressActorResolver` resolves, in the order WordPress's REST authentication tries:
+
+| Presented | Result |
+|-----------|--------|
+| `PHP_AUTH_USER` and `PHP_AUTH_PW` that WordPress accepts as an application password | authenticated, `application_password` |
+| `PHP_AUTH_USER` that WordPress rejects | `joos.unauthenticated` (401), never anonymous |
+| a valid logged-in cookie and a valid `wp_rest` nonce in `X-WP-Nonce` | authenticated, `cookie` |
+| a valid cookie and no nonce | anonymous, exactly as WordPress treats it |
+| a valid cookie and a nonce that does not verify | `joos.unauthenticated` (401) |
+| nothing | anonymous |
+
+Wrong credentials are refused instead of downgraded to anonymous, because a caller who sends a password and gets a
+public answer would never learn the password is wrong. The cookie without a nonce is anonymous because that is what
+stops another site from acting as a logged-in visitor.
+
+The application-password check runs with `application_password_is_api_request` forced true for that one call,
+since WordPress only honours application passwords on its own REST and XML-RPC requests and a capability reaches
+Core over any transport. The resolver takes the server array rather than reading `$_SERVER`; the transport owns
+where it comes from (`HTTP_AUTHORIZATION` parsing belongs there too).
+
+## Private by default
+
+A capability is private unless its contract declares the reserved policy name `public`
+(`Pipeline\PublicAccess::POLICY`). Nothing becomes public by omission, and no WordPress capability carries that name.
+
+- Anonymous actor, private capability: `joos.unauthenticated`, 401, from the authentication stage.
+- Authenticated actor lacking the capability: `joos.forbidden`, 403, from the policy stage.
+
+## The policy stage
+
+`PolicyEnforcement` asks the `Identity\PolicyAuthority` port whether the actor holds the capability named by the
+contract's `PolicyRequirement`. It reimplements nothing: `WordPressPolicyAuthority` calls `user_can()`, so roles,
+plugins that add capabilities and the `user_has_cap` filter keep working. A refusal is `PipelineResponse::refusal`,
+which has a null body by construction, and the execution stage never runs, so a 403 carries no part of the result.
+Reaching the stage with no recorded actor fails closed with 401.
+
+## Field policy
+
+`CapabilityContract` has a ninth member, `FieldPolicy $fieldPolicy`: a list of `FieldRule` (a top-level output
+field name and the `PolicyRequirement` needed to see it). It is a typed value object like the other members, with
+a default of `new FieldPolicy()` (no rules) as the last parameter, so existing contracts and the other tickets'
+code keep compiling and a capability with no restricted fields says nothing. A field with no rule is visible to
+anyone who may call the capability. Two rules for one field are refused when the policy is built.
+
+Fields exist only after the capability has run, which is after the policy stage, so `FieldPolicyExecution`
+decorates the `ExecutionStage` and filters its success body: a field whose policy the actor lacks is removed and
+the response stays a success. Refusals, a null result and a body that is not a field map pass through unchanged.
+Only top-level fields are restricted; nested paths are not part of this ticket.
+
+## Audit
+
+The audit stage receives the same context, so it can read the actor from `ResolvedActors` and the code from the
+response. The tests prove the chain reaches audit with a recording stage. Persisting audit rows is JOOWP-107.
+
+## Proof
+
+- Unit: `AuthenticationAndPolicyChainTest` dispatches one capability as administrator, subscriber and anonymous
+  and asserts exactly which fields each sees and what was audited.
+- Integration: `tests/Integration/AuthenticationAndPolicyTest.php` does the same on a disposable WordPress with a
+  real administrator (application password), a real subscriber (cookie and nonce) and a real anonymous request.
+
+A capability that declares no field rule is passed through untouched, whatever the shape of its
+body. A capability that declares one is answered only when the body is a list of fields, an array
+or a plain object, which is filtered in the shape it arrived in. Any other body is refused with
+`joos.internal`: the policy cannot be applied to it, and passing it on would hand a protected
+field to a caller who may not see it with nothing saying the rule had been skipped.
