@@ -1,0 +1,103 @@
+# Module manifest
+
+A module ships one `joos-module.json`. Core refuses it before that module can register a capability or create a table when the Core range does not match the running Core, when a capability key or a table is already owned, or when the file is malformed. The refusal names the cause: the range, both owners, or the field.
+
+This file is not `joos-modules.json`, which is the active module set the container hash covers, and it is not `joos-core.json`.
+
+The field table and the refusal table below are the contract. A unit test reads them and compares them to `ModuleManifest::FIELDS` and `ManifestException::REFUSALS`. There is no published JSON Schema for this file yet; that is Phase 5. The checks live in PHP. `SchemaValidator` reports a pointer and a sentence from the schema library, and the sentences below have to name the field, the range, or both owners, so this ticket does not keep a second declaration of the same fields beside the tables.
+
+## Running Core
+
+The running Core version is the `Version` header of `jooservices-core.php`. `CoreVersion::fromPluginHeader()` reads it from the first 8KB of that file, which is as much as WordPress reads for a plugin header. `ManifestValidator` has no version of its own. The caller passes the string that reader returns:
+
+```php
+$version = CoreVersion::fromPluginHeader($pluginFile);
+$validator = new ManifestValidator(new CapabilityRegistry(), $version, ClaimLedger::core());
+$manifest = $validator->boot($directory . '/joos-module.json');
+```
+
+`boot()` returns the manifest when it is acceptable and throws `ManifestException` when it is not. The ledger is not modified. The caller records a module only after `boot()` returns:
+
+```php
+$claims = ClaimLedger::core()->withModule($manifest);
+```
+
+The next module is booted with that ledger. A version string that is not a stable `major.minor.patch` is refused at construction, because the comparison target has to be one.
+
+## Fields
+
+Every field is required. A string field may not be empty. A property that is not in this table is refused.
+
+| Field | Required | Purpose |
+| --- | --- | --- |
+| `key` | yes | Owner name quoted when a claim collides. |
+| `version` | yes | The module's own stable `major.minor.patch`. |
+| `core` | yes | The Core range this module declares. |
+| `requires` | yes | Object that holds the module's runtime requirements. |
+| `requires.php` | yes | PHP range, checked as a range and not compared with the running PHP. |
+| `owns` | yes | Object that holds the resources the module claims. |
+| `owns.tables` | yes | Logical table names, with no site prefix. |
+| `capabilities` | yes | Capability keys in the `name@vN` form. |
+
+`key` is a lowercase identifier. Segments may be separated by `.`, `_`, `/`, or `-`, as in `billing` or `joos/billing`. A module key equal to `CoreMigrations::OWNER` is reserved, so a module cannot present itself as Core.
+
+`version` is three numeric components with no leading zeroes and no pre-release suffix. Each component is at most nine digits.
+
+`requires.php` uses the same range grammar as `core`. It has to be well formed. It is not compared with the PHP that is running; `VersionGuard` owns that floor.
+
+A capability value has to be a key `CapabilityKey::fromString()` accepts, such as `invoice.issue@v1`. A table name is the logical name Core already uses: `joos_`, then a lowercase letter, then lowercase letters, digits, or underscores. `joos_invoices` is a module table. `wp_posts` is not. The same key or the same table listed twice in one manifest is malformed.
+
+```json
+{
+    "key": "billing",
+    "version": "1.2.0",
+    "core": "^1.2",
+    "requires": {
+        "php": "^8.3"
+    },
+    "owns": {
+        "tables": ["joos_invoices"]
+    },
+    "capabilities": ["invoice.issue@v1"]
+}
+```
+
+## Core range
+
+The range is compared with the running Core version.
+
+- `*` matches any stable Core version.
+- `1.2.3` and `=1.2.3` match that version only.
+- `>=`, `>`, `<=`, `<`, and `!=` compare a full `major.minor.patch`.
+- `^1.2.3` allows changes that do not modify the left-most non-zero component. `^1.2.3` means `>=1.2.3 <2.0.0`. `^0.1` and `^0.1.2` mean `>=0.1.0 <0.2.0` and `>=0.1.2 <0.2.0`. `^0.0.3` means `>=0.0.3 <0.0.4`. `^0` means `>=0.0.0 <1.0.0`. `^0.0` means `>=0.0.0 <0.1.0`.
+- `~1.2.3` means `>=1.2.3 <1.3.0`. `~1.2` means `>=1.2.0 <2.0.0`. `~1` means `>=1.0.0 <2.0.0`.
+- `1.*` and `1.2.*` match within that major or minor. `x` and `X` are the same wildcard.
+- A space or a comma joins constraints that must all match. `||` joins alternatives.
+- A partial version is valid only after `^` or `~`, or as a wildcard. Pre-release versions, build metadata, `v` prefixes, hyphen ranges, and `==` are not accepted.
+
+## Collisions
+
+`ClaimLedger::core()` records every table from `CoreTables::all()` as owned by `core`. `withModule()` records the capability keys and tables of a manifest that has already been accepted, under that manifest's `key`.
+
+A capability is also owned when `CapabilityRegistry::resolve()` returns it. The validator asks the registry and does not change it. When the registry returns a key that no accepted module has claimed, the holder is `core`, because Core is what registered it. When an accepted module listed the key, that module is the holder even if the registry does not have it yet. The refusal names the holder and the module that is asking.
+
+A table is owned when the ledger has it. That is every Core table, and every table an accepted module claimed. The refusal names the holder and the module that is asking.
+
+## Refusals
+
+`errorCode()` returns the code. These codes are not entries in `src/Error/catalogue.json`: a manifest is refused before a request exists, so there is no problem response to render.
+
+| Cause | Code | Message |
+| --- | --- | --- |
+| `core range` | `joos.module.core_range` | `Core range "%s" does not match the running Core %s.` |
+| `capability collision` | `joos.module.capability_collision` | `Capability "%s" is already owned by "%s"; "%s" cannot claim it.` |
+| `table collision` | `joos.module.table_collision` | `Table "%s" is already owned by "%s"; "%s" cannot claim it.` |
+| `required field` | `joos.module.malformed` | `Manifest field "%s" is required.` |
+| `wrong type` | `joos.module.malformed` | `Manifest field "%s" has the wrong type.` |
+| `empty field` | `joos.module.malformed` | `Manifest field "%s" is empty.` |
+| `unknown field` | `joos.module.malformed` | `Manifest field "%s" is not a manifest field.` |
+| `invalid field` | `joos.module.malformed` | `Manifest field "%s" is not valid.` |
+| `duplicate value` | `joos.module.malformed` | `Manifest field "%s" lists "%s" more than once.` |
+| `not json` | `joos.module.malformed` | `Manifest field "manifest" is not valid JSON.` |
+| `unreadable manifest` | `joos.module.malformed` | `Manifest field "manifest" could not be read from "%s".` |
+| `running core` | `joos.module.malformed` | `Running Core version "%s" is not a stable version.` |

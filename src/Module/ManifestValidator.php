@@ -1,0 +1,369 @@
+<?php
+
+declare(strict_types=1);
+
+namespace JOOservices\Core\Module;
+
+use InvalidArgumentException;
+use JOOservices\Core\Capability\Contract\CapabilityKey;
+use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Capability\Registry\UnknownCapabilityException;
+use JOOservices\Core\Persistence\Migration\CoreMigrations;
+use JsonException;
+use stdClass;
+use Throwable;
+
+/**
+ * Refuses a joos-module.json that would claim the wrong Core or something
+ * already owned. The running Core version is passed in; CoreVersion reads it
+ * from the plugin header so this class does not keep a version of its own.
+ */
+final class ManifestValidator
+{
+    private SemVer $running;
+
+    private string $coreVersion;
+
+    public function __construct(
+        private CapabilityRegistry $registry,
+        string $coreVersion,
+        private ClaimLedger $claims,
+    ) {
+        try {
+            $this->running = SemVer::parse($coreVersion);
+        } catch (InvalidArgumentException $exception) {
+            $this->refuse(
+                sprintf(ManifestException::RUNNING_CORE, $coreVersion),
+                ManifestException::CODE_MALFORMED,
+                $exception,
+            );
+        }
+
+        $this->coreVersion = $coreVersion;
+    }
+
+    public function boot(string $manifestFile): ModuleManifest
+    {
+        $data = $this->read($manifestFile);
+        $key = $this->stringField($data, 'key');
+        $version = $this->stringField($data, 'version');
+        $core = $this->stringField($data, 'core');
+        $requires = $this->objectField($data, 'requires');
+        $php = $this->stringField($requires, 'php', 'requires.php');
+        $owns = $this->objectField($data, 'owns');
+        $tables = $this->listField($owns, 'tables', 'owns.tables');
+        $capabilities = $this->listField($data, 'capabilities');
+
+        $this->rejectUnknown($data, $this->rootNames(), '');
+        $this->rejectUnknown($requires, $this->childNames('requires'), 'requires');
+        $this->rejectUnknown($owns, $this->childNames('owns'), 'owns');
+
+        $this->assertKey($key);
+        $this->assertVersion($version);
+        $coreRange = $this->parseRange($core, 'core');
+        $this->parseRange($php, 'requires.php');
+        $this->assertCapabilities($capabilities);
+        $this->assertTables($tables);
+        $this->assertCore($coreRange, $core);
+        $this->assertCapabilityClaims($capabilities, $key);
+        $this->assertTableClaims($tables, $key);
+
+        return new ModuleManifest($key, $version, $core, $php, $capabilities, $tables);
+    }
+
+    private function read(string $manifestFile): stdClass
+    {
+        // A directory can be read as an empty string, which is not a manifest.
+        if (!is_file($manifestFile)) {
+            $this->refuse(sprintf(ManifestException::UNREADABLE, $manifestFile), ManifestException::CODE_MALFORMED);
+        }
+
+        $contents = @file_get_contents($manifestFile);
+
+        if ($contents === false) {
+            $this->refuse(sprintf(ManifestException::UNREADABLE, $manifestFile), ManifestException::CODE_MALFORMED);
+        }
+
+        try {
+            $decoded = json_decode($contents, false, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            $this->refuse(ManifestException::NOT_JSON, ManifestException::CODE_MALFORMED, $exception);
+        }
+
+        if (!$decoded instanceof stdClass) {
+            $this->refuse(sprintf(ManifestException::FIELD_TYPE, 'manifest'), ManifestException::CODE_MALFORMED);
+        }
+
+        return $decoded;
+    }
+
+    private function stringField(stdClass $object, string $name, ?string $label = null): string
+    {
+        $label ??= $name;
+
+        if (!property_exists($object, $name)) {
+            $this->refuse(sprintf(ManifestException::FIELD_REQUIRED, $label), ManifestException::CODE_MALFORMED);
+        }
+
+        $value = $object->{$name};
+
+        if (!is_string($value)) {
+            $this->refuse(sprintf(ManifestException::FIELD_TYPE, $label), ManifestException::CODE_MALFORMED);
+        }
+
+        if ($value === '') {
+            $this->refuse(sprintf(ManifestException::FIELD_EMPTY, $label), ManifestException::CODE_MALFORMED);
+        }
+
+        return $value;
+    }
+
+    private function objectField(stdClass $object, string $name): stdClass
+    {
+        if (!property_exists($object, $name)) {
+            $this->refuse(sprintf(ManifestException::FIELD_REQUIRED, $name), ManifestException::CODE_MALFORMED);
+        }
+
+        $value = $object->{$name};
+
+        if (!$value instanceof stdClass) {
+            $this->refuse(sprintf(ManifestException::FIELD_TYPE, $name), ManifestException::CODE_MALFORMED);
+        }
+
+        return $value;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function listField(stdClass $object, string $name, ?string $label = null): array
+    {
+        $label ??= $name;
+
+        if (!property_exists($object, $name)) {
+            $this->refuse(sprintf(ManifestException::FIELD_REQUIRED, $label), ManifestException::CODE_MALFORMED);
+        }
+
+        $value = $object->{$name};
+
+        if (!is_array($value)) {
+            $this->refuse(sprintf(ManifestException::FIELD_TYPE, $label), ManifestException::CODE_MALFORMED);
+        }
+
+        $items = [];
+
+        foreach ($value as $item) {
+            if (!is_string($item)) {
+                $this->refuse(sprintf(ManifestException::FIELD_TYPE, $label), ManifestException::CODE_MALFORMED);
+            }
+
+            if ($item === '') {
+                $this->refuse(sprintf(ManifestException::FIELD_EMPTY, $label), ManifestException::CODE_MALFORMED);
+            }
+
+            $items[] = $item;
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param list<string> $allowed
+     */
+    private function rejectUnknown(stdClass $object, array $allowed, string $prefix): void
+    {
+        foreach (array_keys(get_object_vars($object)) as $name) {
+            if (!in_array($name, $allowed, true)) {
+                $field = $prefix === '' ? $name : $prefix . '.' . $name;
+                $this->refuse(sprintf(ManifestException::FIELD_UNKNOWN, $field), ManifestException::CODE_MALFORMED);
+            }
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function rootNames(): array
+    {
+        $names = [];
+
+        foreach (ModuleManifest::FIELDS as $field) {
+            $names[] = explode('.', $field, 2)[0];
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function childNames(string $parent): array
+    {
+        $names = [];
+        $prefix = $parent . '.';
+
+        foreach (ModuleManifest::FIELDS as $field) {
+            if (str_starts_with($field, $prefix)) {
+                $names[] = substr($field, strlen($prefix));
+            }
+        }
+
+        return $names;
+    }
+
+    private function assertKey(string $key): void
+    {
+        if (preg_match('/\A[a-z][a-z0-9]*(?:[._\/-][a-z0-9]+)*\z/', $key) !== 1 || $key === CoreMigrations::OWNER) {
+            $this->refuse(sprintf(ManifestException::FIELD_INVALID, 'key'), ManifestException::CODE_MALFORMED);
+        }
+    }
+
+    private function assertVersion(string $version): void
+    {
+        try {
+            SemVer::parse($version);
+        } catch (InvalidArgumentException $exception) {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_INVALID, 'version'),
+                ManifestException::CODE_MALFORMED,
+                $exception,
+            );
+        }
+    }
+
+    private function parseRange(string $range, string $field): VersionRange
+    {
+        try {
+            return VersionRange::parse($range);
+        } catch (InvalidArgumentException $exception) {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_INVALID, $field),
+                ManifestException::CODE_MALFORMED,
+                $exception,
+            );
+        }
+    }
+
+    /**
+     * @param list<string> $capabilities
+     */
+    private function assertCapabilities(array $capabilities): void
+    {
+        foreach ($capabilities as $capability) {
+            try {
+                CapabilityKey::fromString($capability);
+            } catch (InvalidArgumentException $exception) {
+                $this->refuse(
+                    sprintf(ManifestException::FIELD_INVALID, 'capabilities'),
+                    ManifestException::CODE_MALFORMED,
+                    $exception,
+                );
+            }
+        }
+
+        $this->rejectDuplicates($capabilities, 'capabilities');
+    }
+
+    /**
+     * @param list<string> $tables
+     */
+    private function assertTables(array $tables): void
+    {
+        foreach ($tables as $table) {
+            if (preg_match('/\Ajoos_[a-z][a-z0-9_]*\z/', $table) !== 1) {
+                $this->refuse(
+                    sprintf(ManifestException::FIELD_INVALID, 'owns.tables'),
+                    ManifestException::CODE_MALFORMED,
+                );
+            }
+        }
+
+        $this->rejectDuplicates($tables, 'owns.tables');
+    }
+
+    /**
+     * @param list<string> $values
+     */
+    private function rejectDuplicates(array $values, string $field): void
+    {
+        $seen = [];
+
+        foreach ($values as $value) {
+            if (isset($seen[$value])) {
+                $this->refuse(
+                    sprintf(ManifestException::FIELD_DUPLICATE, $field, $value),
+                    ManifestException::CODE_MALFORMED,
+                );
+            }
+
+            $seen[$value] = true;
+        }
+    }
+
+    private function assertCore(VersionRange $range, string $declared): void
+    {
+        if (!$range->satisfiedBy($this->running)) {
+            $this->refuse(
+                sprintf(ManifestException::CORE_RANGE, $declared, $this->coreVersion),
+                ManifestException::CODE_CORE_RANGE,
+            );
+        }
+    }
+
+    /**
+     * @param list<string> $capabilities
+     */
+    private function assertCapabilityClaims(array $capabilities, string $asking): void
+    {
+        foreach ($capabilities as $capability) {
+            $recorded = $this->claims->capabilityOwner($capability);
+            $registered = $this->isRegistered($capability);
+            // A key the registry returns with no module beside it was registered by Core.
+            $holder = $recorded ?? ($registered ? CoreMigrations::OWNER : null);
+
+            if ($holder === null) {
+                continue;
+            }
+
+            $this->refuse(
+                sprintf(ManifestException::CAPABILITY_COLLISION, $capability, $holder, $asking),
+                ManifestException::CODE_CAPABILITY_COLLISION,
+            );
+        }
+    }
+
+    /**
+     * @param list<string> $tables
+     */
+    private function assertTableClaims(array $tables, string $asking): void
+    {
+        foreach ($tables as $table) {
+            $holder = $this->claims->tableOwner($table);
+
+            if ($holder === null) {
+                continue;
+            }
+
+            $this->refuse(
+                sprintf(ManifestException::TABLE_COLLISION, $table, $holder, $asking),
+                ManifestException::CODE_TABLE_COLLISION,
+            );
+        }
+    }
+
+    private function isRegistered(string $capability): bool
+    {
+        try {
+            $this->registry->resolve(CapabilityKey::fromString($capability));
+        } catch (UnknownCapabilityException) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function refuse(string $message, string $code, ?Throwable $previous = null): never
+    {
+        throw new ManifestException($message, $code, $previous);
+    }
+}
