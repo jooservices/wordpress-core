@@ -62,4 +62,33 @@ final class FakeDatabase implements Database
 
         return 1;
     }
+
+    public function begin(): void
+    {
+    }
+
+    public function commit(): void
+    {
+    }
+
+    public function rollBack(): void
+    {
+    }
+
+    public function savepoint(string $name): void
+    {
+    }
+
+    public function releaseSavepoint(string $name): void
+    {
+    }
+
+    public function rollBackToSavepoint(string $name): void
+    {
+    }
+
+    public function tablesWithoutTransactions(): array
+    {
+        return [];
+    }
 }

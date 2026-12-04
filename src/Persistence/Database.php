@@ -45,4 +45,31 @@ interface Database
      * @param list<int|string> $arguments
      */
     public function execute(string $sql, array $arguments = []): int;
+
+    /**
+     * Start a transaction on the connection every other write on this site uses.
+     */
+    public function begin(): void;
+
+    public function commit(): void;
+
+    public function rollBack(): void;
+
+    /**
+     * Mark a point inside the open transaction that can be rolled back to alone.
+     * The name is a plain identifier: letters, digits and underscores.
+     */
+    public function savepoint(string $name): void;
+
+    public function releaseSavepoint(string $name): void;
+
+    public function rollBackToSavepoint(string $name): void;
+
+    /**
+     * The tables of the current site whose storage engine cannot take part in a
+     * transaction. Empty when a transaction would cover every one of them.
+     *
+     * @return list<string>
+     */
+    public function tablesWithoutTransactions(): array;
 }

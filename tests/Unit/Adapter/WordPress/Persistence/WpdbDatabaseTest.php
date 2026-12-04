@@ -116,4 +116,41 @@ final class WpdbDatabaseTest extends TestCase
 
         $this->database->execute('INSERT x %s', ['v']);
     }
+
+    public function testTheTransactionStatementsAreSentOnTheSharedConnection(): void
+    {
+        $this->database->begin();
+        $this->database->savepoint('joos_sp_1');
+        $this->database->releaseSavepoint('joos_sp_1');
+        $this->database->rollBackToSavepoint('joos_sp_2');
+        $this->database->commit();
+        $this->database->rollBack();
+
+        self::assertSame(
+            [
+                'START TRANSACTION', 'SAVEPOINT joos_sp_1', 'RELEASE SAVEPOINT joos_sp_1',
+                'ROLLBACK TO SAVEPOINT joos_sp_2', 'COMMIT', 'ROLLBACK',
+            ],
+            $this->wpdb->queries,
+        );
+    }
+
+    public function testASavepointNameThatIsNotAPlainIdentifierIsRefused(): void
+    {
+        $this->expectException(DatabaseException::class);
+        $this->expectExceptionMessage('A savepoint name must be letters, digits and underscores.');
+
+        $this->database->savepoint('x; DROP TABLE y');
+    }
+
+    public function testTablesWithoutTransactionsAreReadFromTheCurrentSitePrefix(): void
+    {
+        $this->wpdb->colResult = ['wp_legacy'];
+        $this->wpdb->blogPrefix = 'wp_3_';
+
+        self::assertSame(['wp_legacy'], $this->database->tablesWithoutTransactions());
+        self::assertCount(1, $this->wpdb->queries);
+        self::assertStringContainsString('information_schema.TABLES', $this->wpdb->queries[0]);
+        self::assertStringEndsWith('/* wp\\_3\\_%|InnoDB */', $this->wpdb->queries[0]);
+    }
 }

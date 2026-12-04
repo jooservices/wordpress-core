@@ -67,6 +67,55 @@ final class WpdbDatabase implements Database
         return (int) $affected;
     }
 
+    public function begin(): void
+    {
+        $this->execute('START TRANSACTION');
+    }
+
+    public function commit(): void
+    {
+        $this->execute('COMMIT');
+    }
+
+    public function rollBack(): void
+    {
+        $this->execute('ROLLBACK');
+    }
+
+    public function savepoint(string $name): void
+    {
+        $this->execute('SAVEPOINT ' . $this->savepointName($name));
+    }
+
+    public function releaseSavepoint(string $name): void
+    {
+        $this->execute('RELEASE SAVEPOINT ' . $this->savepointName($name));
+    }
+
+    public function rollBackToSavepoint(string $name): void
+    {
+        $this->execute('ROLLBACK TO SAVEPOINT ' . $this->savepointName($name));
+    }
+
+    public function tablesWithoutTransactions(): array
+    {
+        // One information_schema read. ENGINE is NULL for a view, which a transaction does not concern.
+        return $this->column(
+            'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()'
+            . ' AND TABLE_NAME LIKE %s AND ENGINE IS NOT NULL AND ENGINE <> %s ORDER BY TABLE_NAME',
+            [$this->wpdb->esc_like($this->wpdb->get_blog_prefix()) . '%', 'InnoDB'],
+        );
+    }
+
+    private function savepointName(string $name): string
+    {
+        if (preg_match('/^[A-Za-z0-9_]+$/', $name) !== 1) {
+            throw new DatabaseException('A savepoint name must be letters, digits and underscores.');
+        }
+
+        return $name;
+    }
+
     /**
      * @param list<int|string> $arguments
      */
