@@ -74,3 +74,9 @@ response. The tests prove the chain reaches audit with a recording stage. Persis
   and asserts exactly which fields each sees and what was audited.
 - Integration: `tests/Integration/AuthenticationAndPolicyTest.php` does the same on a disposable WordPress with a
   real administrator (application password), a real subscriber (cookie and nonce) and a real anonymous request.
+
+A capability that declares no field rule is passed through untouched, whatever the shape of its
+body. A capability that declares one is answered only when the body is a list of fields, an array
+or a plain object, which is filtered in the shape it arrived in. Any other body is refused with
+`joos.internal`: the policy cannot be applied to it, and passing it on would hand a protected
+field to a caller who may not see it with nothing saying the rule had been skipped.

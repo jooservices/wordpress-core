@@ -15,6 +15,7 @@ use JOOservices\Core\Identity\Actor;
 use JOOservices\Core\Identity\Mechanism;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 final class FieldPolicyExecutionTest extends TestCase
 {
@@ -71,11 +72,41 @@ final class FieldPolicyExecutionTest extends TestCase
         self::assertSame($refusal, $stage->process(IdentityFixtures::context('public', $this->fieldPolicy())));
     }
 
-    public function testABodyThatIsNotAFieldMapPassesThroughUntouched(): void
+    public function testABodyThePolicyCannotReadIsRefusedRatherThanPassedOn(): void
+    {
+        // It used to pass through, so a declared rule did nothing and whatever the body held
+        // reached the caller with nothing saying the policy had not been applied.
+        $stage = $this->stage(new ResolvedActors(), new FixedExecution(PipelineResponse::success('plain')));
+
+        $response = $stage->process(IdentityFixtures::context('public', $this->fieldPolicy()));
+
+        self::assertNotNull($response);
+        self::assertSame('joos.internal', $response->problemCode);
+        self::assertNull($response->body);
+    }
+
+    public function testACapabilityThatDeclaresNoRuleIsPassedThroughUntouched(): void
     {
         $stage = $this->stage(new ResolvedActors(), new FixedExecution(PipelineResponse::success('plain')));
 
-        self::assertSame('plain', $stage->process(IdentityFixtures::context('public', $this->fieldPolicy()))?->body);
+        self::assertSame('plain', $stage->process(IdentityFixtures::context('public'))?->body);
+    }
+
+    public function testAnObjectBodyIsFilteredAndStaysAnObject(): void
+    {
+        // An object body used to pass straight through: json_decode gives one, so a protected
+        // field reached a caller who may not see it whenever a capability answered that way.
+        $body = (object) ['title' => 'Hello', 'email' => 'a@example.test', 'notes' => 'internal'];
+        $actors = new ResolvedActors();
+        $context = IdentityFixtures::context('public', $this->fieldPolicy());
+        $actors->remember($context, Actor::authenticated(2, Mechanism::COOKIE));
+
+        $response = $this->stage($actors, new FixedExecution(PipelineResponse::success($body)))->process($context);
+
+        self::assertNotNull($response);
+        self::assertNull($response->problemCode);
+        self::assertInstanceOf(stdClass::class, $response->body);
+        self::assertSame(['title' => 'Hello', 'email' => 'a@example.test'], (array) $response->body);
     }
 
     public function testAnInnerStageThatDoesNotAnswerLeavesTheChainWithoutAResponse(): void
