@@ -7,14 +7,26 @@
  * claimers, and records whether running the claim in an explicit transaction
  * differs from InnoDB autocommit.
  *
- * Runs two variants of the claim loop (autocommit, then explicit transaction),
- * each with N concurrent claimer processes on their own mysqli connection:
+ * Runs variants of the claim loop, each with N concurrent claimer processes on
+ * their own mysqli connection:
+ *
+ *   autocommit / transaction (JOOWP-82):
  *   UPDATE joos_jobs_spike
  *      SET lease_owner = ?, lease_until = NOW() + INTERVAL 60 SECOND, status = 'claimed'
  *    WHERE status = 'pending' AND run_after <= NOW()
  *      AND (lease_until IS NULL OR lease_until < NOW())
  *    ORDER BY run_after LIMIT ?
- * followed by selecting the rows it owns by lease_owner.
+ *   followed by selecting the rows it owns by lease_owner.
+ *
+ *   skiplocked (JOOWP-109): a short transaction per claim that locks candidate
+ *   rows with SKIP LOCKED, then updates them by primary key:
+ *   SELECT id FROM joos_jobs_spike
+ *    WHERE status = 'pending' AND run_after <= NOW()
+ *      AND (lease_until IS NULL OR lease_until < NOW())
+ *    ORDER BY run_after, id LIMIT ? FOR UPDATE SKIP LOCKED
+ *   UPDATE joos_jobs_spike
+ *      SET lease_owner = ?, lease_until = NOW() + INTERVAL 60 SECOND, status = 'claimed'
+ *    WHERE id IN (...)
  *
  * DB connection comes from the WORDPRESS_DB_* environment variables set by the
  * WordPress SDK compose.test.yaml wpcli service (host "db", port 3306), or from
@@ -30,8 +42,8 @@
  *   php run.php                                   # orchestrate a full run
  *   php run.php --worker --owner=c1 --mode=autocommit   # one claimer (spawned)
  *
- * Options (orchestrator): --rows=N --workers=N --batch=N --mode=both|autocommit|transaction
- *                         --backoff-us=N --lock-wait-timeout=N --table=NAME
+ * Options (orchestrator): --rows=N --workers=N --batch=N --mode=both|autocommit|transaction|skiplocked
+ *                         --index=claim|run_after_id --backoff-us=N --lock-wait-timeout=N --table=NAME
  */
 
 const DEFAULT_TABLE = 'joos_jobs_spike';
@@ -87,9 +99,12 @@ function connect(): mysqli
     return $c;
 }
 
-function createTable(mysqli $c, string $table): void
+function createTable(mysqli $c, string $table, string $index = 'claim'): void
 {
     $c->query("DROP TABLE IF EXISTS `$table`");
+    $indexDdl = $index === 'run_after_id'
+        ? " INDEX idx_run_after_id (run_after, id)"
+        : " INDEX idx_status_run_after_lease_until (status, run_after, lease_until)";
     $ddl = "CREATE TABLE `$table` ("
         . " id bigint unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY,"
         . " kind varchar(255) NOT NULL DEFAULT '',"
@@ -103,7 +118,7 @@ function createTable(mysqli $c, string $table): void
         . " last_error text NULL,"
         . " created_at datetime NOT NULL,"
         . " updated_at datetime NOT NULL,"
-        . " INDEX idx_status_run_after_lease_until (status, run_after, lease_until)"
+        . $indexDdl
         . ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
     if (!$c->query($ddl)) {
         fwrite(STDERR, "create table failed: {$c->error}\n");
@@ -153,9 +168,26 @@ function claimSql(string $table): string
         . " ORDER BY run_after LIMIT ?";
 }
 
+/** SKIP LOCKED claim select (JOOWP-109): lock candidate rows without blocking on
+ * rows another claimer has already locked, ordered so claimers pick the same
+ * deterministic order. $batch is an int controlled by the harness, so inlining
+ * it into the LIMIT is safe. */
+function claimSelectSql(string $table, int $batch): string
+{
+    return "SELECT id FROM `$table`"
+        . " WHERE status = 'pending' AND run_after <= NOW()"
+        . " AND (lease_until IS NULL OR lease_until < NOW())"
+        . " ORDER BY run_after, id LIMIT $batch"
+        . " FOR UPDATE SKIP LOCKED";
+}
+
 /** Run the claim loop for one owner. Returns a result array. */
 function runClaimer(mysqli $c, string $table, string $owner, int $batch, string $mode, int $backoffUs): array
 {
+    if ($mode === 'skiplocked') {
+        return runSkipLockedClaimer($c, $table, $owner, $batch, $backoffUs);
+    }
+
     $errors = [];
     $claimed = 0;
     $consecutiveErrors = 0;
@@ -246,6 +278,107 @@ function runClaimer(mysqli $c, string $table, string $owner, int $batch, string 
     ];
 }
 
+/**
+ * SKIP LOCKED claim loop (JOOWP-109). Each claim is a short transaction:
+ * SELECT id ... FOR UPDATE SKIP LOCKED, then UPDATE ... WHERE id IN (...) by
+ * primary key, then COMMIT. The ids are integers read back from the SELECT, so
+ * inlining them into the IN list is safe; the owner string stays bound.
+ */
+function runSkipLockedClaimer(mysqli $c, string $table, string $owner, int $batch, int $backoffUs): array
+{
+    $errors = [];
+    $claimed = 0;
+    $consecutiveErrors = 0;
+    $start = microtime(true);
+
+    while (true) {
+        if ($consecutiveErrors > 100000) {
+            $errors[] = ['phase' => 'giveup', 'errno' => 0, 'error' => 'claim loop aborted after 100000 consecutive errors'];
+            break;
+        }
+
+        $c->begin_transaction();
+
+        $res = $c->query(claimSelectSql($table, $batch));
+        if ($res === false) {
+            $errno = $c->errno;
+            $error = $c->error;
+            $errors[] = ['phase' => 'select', 'errno' => $errno, 'error' => $error];
+            $c->rollback();
+            if ($errno !== 1213 && $errno !== 1205) {
+                break;
+            }
+            if ($backoffUs > 0) {
+                usleep(random_int(0, $backoffUs));
+            }
+            $consecutiveErrors++;
+            continue;
+        }
+        $ids = [];
+        while ($row = $res->fetch_assoc()) {
+            $ids[] = (int) $row['id'];
+        }
+        $res->free();
+        $consecutiveErrors = 0;
+
+        if ($ids) {
+            $idList = implode(',', $ids);
+            $upd = $c->prepare("UPDATE `$table` SET lease_owner = ?, lease_until = NOW() + INTERVAL 60 SECOND, status = 'claimed' WHERE id IN ($idList)");
+            if ($upd === false) {
+                $errors[] = ['phase' => 'update-prepare', 'errno' => $c->errno, 'error' => $c->error];
+                $c->rollback();
+                break;
+            }
+            $upd->bind_param('s', $owner);
+            if (!$upd->execute()) {
+                $errno = $c->errno;
+                $error = $c->error;
+                $errors[] = ['phase' => 'update', 'errno' => $errno, 'error' => $error];
+                $c->rollback();
+                $upd->close();
+                if ($errno !== 1213 && $errno !== 1205) {
+                    break;
+                }
+                if ($backoffUs > 0) {
+                    usleep(random_int(0, $backoffUs));
+                }
+                $consecutiveErrors++;
+                continue;
+            }
+            $upd->close();
+        }
+
+        $c->commit();
+
+        if (!$ids) {
+            break;
+        }
+        $claimed += count($ids);
+    }
+
+    $ids = [];
+    $sel = $c->prepare("SELECT id FROM `$table` WHERE lease_owner = ? ORDER BY id");
+    if ($sel !== false) {
+        $sel->bind_param('s', $owner);
+        $sel->execute();
+        $res = $sel->get_result();
+        while ($row = $res->fetch_assoc()) {
+            $ids[] = (int) $row['id'];
+        }
+        $res->free();
+        $sel->close();
+    }
+
+    return [
+        'owner' => $owner,
+        'mode' => 'skiplocked',
+        'claimed' => $claimed,
+        'ids' => $ids,
+        'wall_ms' => round((microtime(true) - $start) * 1000, 2),
+        'errors' => $errors,
+    ];
+}
+
 function percentile(array $sorted, float $p): float
 {
     $n = count($sorted);
@@ -281,12 +414,13 @@ function orchestrate(string $table): void
     $batch = (int) (arg('batch') ?? 10);
     $backoffUs = (int) (arg('backoff-us') ?? 2000);
     $modeFilter = arg('mode', 'both');
+    $index = arg('index', 'claim');
 
     $c = connect();
-    createTable($c, $table);
+    createTable($c, $table, $index);
 
     $lockWaitTimeout = (int) (arg('lock-wait-timeout') ?? getenv('SPIKE_LOCK_WAIT_TIMEOUT') ?: '10');
-    echo "table=$table rows=$rows workers=$workers batch=$batch backoff_us=$backoffUs server={$c->server_info}\n";
+    echo "table=$table rows=$rows workers=$workers batch=$batch backoff_us=$backoffUs index=$index server={$c->server_info}\n";
     echo "isolation=" . $c->query("SELECT @@transaction_isolation")->fetch_row()[0] . "\n";
     echo "autocommit_default=" . ($c->query("SELECT @@autocommit")->fetch_row()[0]) . "\n";
     echo "innodb_lock_wait_timeout=$lockWaitTimeout\n\n";
