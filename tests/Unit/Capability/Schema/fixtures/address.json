@@ -1,0 +1,15 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://joos.test/schemas/address.json",
+    "type": "object",
+    "properties": {
+        "street": {
+            "type": "string"
+        },
+        "zip": {
+            "type": "string",
+            "pattern": "^[0-9]{5}$"
+        }
+    },
+    "required": ["street", "zip"]
+}
