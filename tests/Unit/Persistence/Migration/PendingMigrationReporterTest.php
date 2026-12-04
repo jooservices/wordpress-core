@@ -200,7 +200,7 @@ final class PendingMigrationReporterTest extends TestCase
             $report = $reporter->report();
             $lines = [];
 
-            foreach ((new DoctorCommand($reporter))->lines() as $line) {
+            foreach ((new DoctorCommand($reporter))->execute()->lines() as $line) {
                 $lines[] = [$line->level(), $line->text()];
             }
 

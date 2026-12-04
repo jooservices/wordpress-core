@@ -47,7 +47,7 @@ final class SchemaCommandTest extends TestCase
     public function testDoctorReportsEveryOwnerAndChangesNothing(): void
     {
         $doctor = new DoctorCommand(new PendingMigrationReporter($this->runner, $this->registry));
-        $lines = $this->lines($doctor->lines());
+        $lines = $this->lines($doctor->execute()->lines());
 
         self::assertSame(
             [
@@ -68,7 +68,7 @@ final class SchemaCommandTest extends TestCase
 
         self::assertSame(
             [['warning', 'No schema owners are registered.']],
-            $this->lines((new DoctorCommand($reporter))->lines()),
+            $this->lines((new DoctorCommand($reporter))->execute()->lines()),
         );
     }
 
@@ -81,7 +81,7 @@ final class SchemaCommandTest extends TestCase
 
         self::assertSame(
             [['success', 'portfolio: up to date.']],
-            $this->lines((new DoctorCommand($reporter))->lines()),
+            $this->lines((new DoctorCommand($reporter))->execute()->lines()),
         );
         self::assertSame(1, $this->portfolioPending->runs);
     }

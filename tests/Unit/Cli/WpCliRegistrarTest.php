@@ -41,6 +41,28 @@ final class WpCliRegistrarTest extends TestCase
         parent::tearDown();
     }
 
+    public function testTheDoctorCommandReadsTheSchemaStateOnce(): void
+    {
+        // It used to report once for the value it returned and once more for the lines
+        // it printed, so the two could disagree and every run cost two reads.
+        // WP_CLI stays undefined: defining it would leak into the test that asserts the
+        // commands are absent without it, because the class lives for the whole process.
+        $this->wpdb->varResult = 'wp_joos_schema_versions';
+        $this->wpdb->colResult = ['2026120401_create_core_tables'];
+
+        $report = WpCliRegistrar::doctor();
+
+        $reads = array_values(array_filter(
+            $this->wpdb->queries,
+            static fn (string $query): bool => str_contains($query, 'joos_schema_versions')
+                && stripos($query, 'select') !== false,
+        ));
+
+        self::assertCount(1, $reads, implode("\n", $this->wpdb->queries));
+        self::assertSame([], $report->owners()[0]->ids());
+        self::assertSame([], DbDeltaRecorder::$calls);
+    }
+
     public function testCommandsAreRegisteredOnlyWhenWpCliIsPresentAndReportWithoutImplicitMigration(): void
     {
         self::assertFalse(class_exists('WP_CLI', false));

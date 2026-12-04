@@ -33,10 +33,10 @@ final class WpCliRegistrar
 
     public static function doctor(): PendingMigrationReport
     {
-        $report = SiteSchema::reporter()->report();
-        self::emit(SiteSchema::doctor()->lines());
+        $result = SiteSchema::doctor()->execute();
+        self::emit($result->lines());
 
-        return $report;
+        return $result->report();
     }
 
     /**
