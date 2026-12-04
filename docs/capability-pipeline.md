@@ -24,6 +24,10 @@ Authentication, validation, policy, and execution implement `PipelineStage::proc
 audit. A thrown `ProblemException` becomes a refusal with its existing catalogue code; any other throwable
 becomes `joos.internal`. The throwable message is never copied into the response.
 
+The execution stage is the one that must answer. A chain in which every stage returns `null`, an empty chain
+included, produced no result: that is reported as `joos.internal`, not as a success with an empty body, because
+a capability whose execution stage never answered would otherwise look as though it had worked.
+
 Audit implements `AuditStage::record(PipelineContext, PipelineResponse)`. It is a finalizer outside the ordinary
 stage loop, so the dispatcher invokes it after normal completion, a short circuit, or a stage exception. If audit
 itself throws, the dispatch result is `joos.internal` because the required audit could not complete.

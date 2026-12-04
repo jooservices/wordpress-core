@@ -108,6 +108,26 @@ final class CapabilityDispatcherTest extends TestCase
         self::assertSame('subset complete', $response->body);
     }
 
+    public function testAChainThatProducesNoResponseIsAFaultAndNotASilentSuccess(): void
+    {
+        // Every stage returning null used to yield success with an empty body, so a
+        // capability whose execution stage never answered looked like it had worked.
+        $calls = new RecordingLog();
+        $pipeline = new Pipeline(
+            [
+                new RecordingStage('first', $calls),
+                new RecordingStage('second', $calls),
+            ],
+            new RecordingAuditStage($calls),
+        );
+
+        $response = $pipeline->dispatch($this->context());
+
+        self::assertSame(['first', 'second', 'audit'], $calls->events());
+        self::assertSame('joos.internal', $response->problemCode);
+        self::assertNull($response->body);
+    }
+
     public function testDispatcherAcceptsNamedStagePortsInsteadOfATransportSuppliedChain(): void
     {
         $parameterTypes = array_map(
@@ -146,15 +166,18 @@ final class CapabilityDispatcherTest extends TestCase
         PipelineResponse::refusal('unknown.error');
     }
 
-    public function testEmptySubsetCompletesAndAuditRuns(): void
+    public function testAnEmptyChainIsAFaultAndAuditStillRuns(): void
     {
+        // A chain with no stages has nothing that could answer, so it is reported as a
+        // fault rather than as a success with an empty body. Audit runs even then,
+        // which is the part of AC2 that holds whatever the chain did.
         $calls = new RecordingLog();
         $pipeline = new Pipeline([], new RecordingAuditStage($calls));
 
         $response = $pipeline->dispatch($this->context());
 
         self::assertSame(['audit'], $calls->events());
-        self::assertNull($response->problemCode);
+        self::assertSame('joos.internal', $response->problemCode);
         self::assertNull($response->body);
     }
 

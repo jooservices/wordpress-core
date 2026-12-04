@@ -20,7 +20,7 @@ final class Pipeline
 
     public function dispatch(PipelineContext $context): PipelineResponse
     {
-        $response = PipelineResponse::success(null);
+        $response = null;
 
         try {
             foreach ($this->stages as $stage) {
@@ -34,6 +34,12 @@ final class Pipeline
         } catch (Throwable $failure) {
             $response = self::responseFor($failure);
         }
+
+        // Every stage returning null means nothing produced a result: the execution
+        // stage did not run or did not answer. That is a fault in the chain, not a
+        // success with an empty body, and reporting it as success would hide a
+        // capability that silently does nothing.
+        $response ??= PipelineResponse::refusal('joos.internal');
 
         try {
             $this->audit->record($context, $response);
