@@ -13,12 +13,13 @@ lint:
 test:
 	vendor/bin/phpunit --testsuite Unit --no-coverage
 
-# Needs the disposable WordPress: run tools/test-wordpress up first.
+# Uses the disposable WordPress. It runs against an existing site when one is up,
+# and otherwise starts one of its own and removes it again whatever the result.
 test-integration:
-	vendor/bin/phpunit --testsuite Integration --no-coverage
+	tools/with-disposable-site vendor/bin/phpunit --testsuite Integration --no-coverage
 
 smoke:
-	vendor/bin/phpunit --testsuite Smoke --no-coverage
+	tools/with-disposable-site vendor/bin/phpunit --testsuite Smoke --no-coverage
 
 phase0:
 	tools/demo-phase0
