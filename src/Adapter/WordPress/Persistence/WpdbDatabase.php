@@ -97,14 +97,31 @@ final class WpdbDatabase implements Database
         $this->execute('ROLLBACK TO SAVEPOINT ' . $this->savepointName($name));
     }
 
-    public function tablesWithoutTransactions(): array
+    public function tablesWithoutTransactions(array $tables): array
     {
-        // One information_schema read. ENGINE is NULL for a view, which a transaction does not concern.
+        if ($tables === []) {
+            return [];
+        }
+
+        // One information_schema read over the named tables. ENGINE is NULL for a view,
+        // which a transaction does not concern, and for a table that does not exist,
+        // which cannot be written either.
+        $placeholders = implode(', ', array_fill(0, count($tables), '%s'));
+
         return $this->column(
             'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()'
-            . ' AND TABLE_NAME LIKE %s AND ENGINE IS NOT NULL AND ENGINE <> %s ORDER BY TABLE_NAME',
-            [$this->wpdb->esc_like($this->wpdb->get_blog_prefix()) . '%', 'InnoDB'],
+            . ' AND TABLE_NAME IN (' . $placeholders . ')'
+            . ' AND ENGINE IS NOT NULL AND ENGINE <> %s ORDER BY TABLE_NAME',
+            [...$tables, 'InnoDB'],
         );
+    }
+
+    public function wordPressTables(): array
+    {
+        /** @var array<string, string> $tables */
+        $tables = $this->wpdb->tables('all');
+
+        return array_values($tables);
     }
 
     private function savepointName(string $name): string

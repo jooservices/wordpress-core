@@ -80,11 +80,27 @@ final class RecordingDatabase implements Database
         $this->record('rollback to ' . $name);
     }
 
-    public function tablesWithoutTransactions(): array
+    /** @var list<string> */
+    public array $asked = [];
+
+    /**
+     * @param list<string> $tables
+     * @return list<string>
+     */
+    public function tablesWithoutTransactions(array $tables): array
     {
+        $this->asked = $tables;
         $this->record('check engines');
 
         return $this->unsupported;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function wordPressTables(): array
+    {
+        return ['wp_posts', 'wp_users'];
     }
 
     private function record(string $call): void

@@ -66,10 +66,23 @@ interface Database
     public function rollBackToSavepoint(string $name): void;
 
     /**
-     * The tables of the current site whose storage engine cannot take part in a
+     * Those of the given tables whose storage engine cannot take part in a
      * transaction. Empty when a transaction would cover every one of them.
+     *
+     * The caller names the tables, because only the caller knows which ones its
+     * guarantee covers: refusing over a table nothing in this transaction writes
+     * would make the guarantee unusable rather than safe.
+     *
+     * @param list<string> $tables real table names, prefix included
+     * @return list<string>
+     */
+    public function tablesWithoutTransactions(array $tables): array;
+
+    /**
+     * The real names of the tables WordPress itself owns for the current site,
+     * global ones included, as WordPress reports them.
      *
      * @return list<string>
      */
-    public function tablesWithoutTransactions(): array;
+    public function wordPressTables(): array;
 }

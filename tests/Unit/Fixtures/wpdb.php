@@ -27,6 +27,17 @@ if (!class_exists('wpdb')) {
         /** @var list<string> */
         public array $queries = [];
 
+        /** @var array<string, string> */
+        public array $tableMap = ['posts' => 'wp_posts', 'users' => 'wp_users'];
+
+        /**
+         * @return array<string, string>
+         */
+        public function tables(string $scope = 'all', bool $prefix = true, int $blog_id = 0): array
+        {
+            return $this->tableMap;
+        }
+
         public function get_blog_prefix(): string
         {
             return $this->blogPrefix;

@@ -229,23 +229,27 @@ final class UnitOfWorkTest extends TestCase
         self::assertSame([false], $seen['rows']);
     }
 
-    public function testATableOnMyIsamMakesTheUnitOfWorkRefuseAndNameTheTable(): void
+    public function testACoreTableOnMyIsamMakesTheUnitOfWorkRefuseAndNameIt(): void
     {
+        // The real case AC4 guards: a table Core itself writes cannot be rolled back,
+        // so the guarantee is false and a REQUIRED block must refuse rather than run.
         $written = $this->scenario(<<<'PHP'
             global $wpdb;
-            $legacy = $database->table('joos_myisam_probe');
-            $wpdb->query($wpdb->prepare('CREATE TABLE %i (id int NOT NULL) ENGINE=MyISAM', $legacy));
-            $out = ['legacy' => $legacy, 'ran' => false, 'refusal' => '', 'optionalRan' => false, 'optionalPost' => 0];
+            $jobs = $database->table('joos_jobs');
+            $wpdb->query($wpdb->prepare('ALTER TABLE %i ENGINE=MyISAM', $jobs));
+            $out = ['jobs' => $jobs, 'ran' => false, 'refusal' => '', 'optionalRan' => false];
             try {
                 $unit = new UnitOfWork($database);
                 $started = hrtime(true);
-                $out['reported'] = $database->tablesWithoutTransactions();
+                $out['reported'] = $database->tablesWithoutTransactions(
+                    array_merge(
+                        array_map([$database, 'table'], \JOOservices\Core\Persistence\Migration\CoreTables::all()),
+                        $database->wordPressTables()
+                    )
+                );
                 $out['checkMicroseconds'] = (int) ((hrtime(true) - $started) / 1000);
-                $out['tables'] = (int) $wpdb->get_var($wpdb->prepare(
-                    'SELECT COUNT(*) FROM information_schema.TABLES'
-                    . ' WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE %s',
-                    $wpdb->esc_like($wpdb->get_blog_prefix()) . '%'
-                ));
+                $out['asked'] = count($database->wordPressTables())
+                    + count(\JOOservices\Core\Persistence\Migration\CoreTables::all());
                 try {
                     $unit->run(TransactionMode::REQUIRED, function () use ($database, $run, &$out): void {
                         $out['ran'] = true;
@@ -261,33 +265,64 @@ final class UnitOfWorkTest extends TestCase
                     return 'without a transaction';
                 });
             } finally {
-                $wpdb->query($wpdb->prepare('DROP TABLE IF EXISTS %i', $legacy));
+                $wpdb->query($wpdb->prepare('ALTER TABLE %i ENGINE=InnoDB', $jobs));
             }
             joos_result($out + ['rowSeen' => joos_has_row($run . '-refused')]);
             PHP);
 
-        $legacy = $written['legacy'];
+        $jobs = $written['jobs'];
         $refusal = $written['refusal'];
         $microseconds = $written['checkMicroseconds'];
-        $tables = $written['tables'];
+        $asked = $written['asked'];
 
-        self::assertIsString($legacy);
+        self::assertIsString($jobs);
         self::assertIsString($refusal);
         self::assertIsInt($microseconds);
-        self::assertIsInt($tables);
-        self::assertSame([$legacy], $written['reported']);
+        self::assertIsInt($asked);
+        self::assertSame([$jobs], $written['reported']);
         self::assertFalse($written['ran']);
-        self::assertStringContainsString($legacy, $refusal);
+        self::assertStringContainsString($jobs, $refusal);
         self::assertStringContainsString('InnoDB', $refusal);
         self::assertFalse($written['rowSeen']);
         self::assertTrue($written['optionalRan']);
         self::assertSame('without a transaction', $written['optionalResult']);
 
         fwrite(STDERR, sprintf(
-            "\nengine check: %d us over %d tables with the site prefix\n",
+            "\nengine check: %d us over %d tables Core guarantees\n",
             $microseconds,
-            $tables,
+            $asked,
         ));
+    }
+
+    public function testAnUnrelatedPluginTableOnMyIsamDoesNotRefuseATransaction(): void
+    {
+        // The check used to read every table with the site prefix, so one MyISAM table
+        // left by another plugin refused every REQUIRED block and took Core down on a
+        // site that was otherwise sound. Core examines only what its guarantee covers.
+        $written = $this->scenario(<<<'PHP'
+            global $wpdb;
+            $other = $wpdb->get_blog_prefix() . 'other_plugin_legacy';
+            $wpdb->query($wpdb->prepare('CREATE TABLE %i (id int NOT NULL) ENGINE=MyISAM', $other));
+            $out = ['other' => $other, 'ran' => false];
+            try {
+                $unit = new UnitOfWork($database);
+                $out['post'] = $unit->run(TransactionMode::REQUIRED, function () use ($database, $run, &$out): int {
+                    $out['ran'] = true;
+                    joos_core_row($database, $run . '-unrelated');
+
+                    return joos_post('unrelated ' . $run);
+                });
+            } finally {
+                $wpdb->query($wpdb->prepare('DROP TABLE IF EXISTS %i', $other));
+            }
+            joos_result($out);
+            PHP);
+
+        $seen = $this->seen($written['post'], [$this->run . '-unrelated']);
+
+        self::assertTrue($written['ran']);
+        self::assertTrue($seen['post']);
+        self::assertSame([true], $seen['rows']);
     }
 
     public function testAPlainSiteReportsNoTableThatCannotTakePartInATransaction(): void
@@ -295,11 +330,22 @@ final class UnitOfWorkTest extends TestCase
         $result = Site::evaluate(
             self::HELPERS . <<<'PHP'
 
-            joos_result(['unsupported' => joos_database()->tablesWithoutTransactions()]);
+            $database = joos_database();
+            $tables = array_merge(
+                array_map([$database, 'table'], \JOOservices\Core\Persistence\Migration\CoreTables::all()),
+                $database->wordPressTables()
+            );
+            joos_result([
+                'unsupported' => $database->tablesWithoutTransactions($tables),
+                'examined' => count($tables),
+            ]);
             PHP
         );
 
         self::assertSame([], $result['unsupported']);
+        // Every table Core guarantees is named, so the check cannot be vacuously empty.
+        self::assertIsInt($result['examined']);
+        self::assertGreaterThanOrEqual(6, $result['examined']);
     }
 
     /**

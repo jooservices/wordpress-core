@@ -7,6 +7,7 @@ namespace JOOservices\Core\Persistence\Transaction;
 use JOOservices\Core\Capability\Contract\TransactionMode;
 use JOOservices\Core\Persistence\Database;
 use JOOservices\Core\Persistence\DatabaseException;
+use JOOservices\Core\Persistence\Migration\CoreTables;
 use Throwable;
 
 /**
@@ -45,7 +46,7 @@ final class UnitOfWork
         }
 
         // Checked once per outermost block: inner blocks ride on the same transaction.
-        $unsupported = $this->database->tablesWithoutTransactions();
+        $unsupported = $this->database->tablesWithoutTransactions($this->guaranteed());
 
         if ($unsupported === []) {
             return $this->outermost($work);
@@ -105,6 +106,28 @@ final class UnitOfWork
         } finally {
             --$this->depth;
         }
+    }
+
+    /**
+     * The tables this guarantee covers: the ones Core owns and the ones WordPress
+     * owns, which are what a block inside a Core transaction writes.
+     *
+     * A third party's own table is not examined. Core cannot know whether a block
+     * will write it, and refusing every transaction because an unrelated plugin
+     * left a MyISAM table behind would take Core down on a site that is otherwise
+     * sound, which is a worse failure than the one the check guards against. A
+     * module that writes its own table states its engine itself.
+     *
+     * @return list<string>
+     */
+    private function guaranteed(): array
+    {
+        $core = array_map(
+            fn (string $name): string => $this->database->table($name),
+            CoreTables::all(),
+        );
+
+        return [...$core, ...$this->database->wordPressTables()];
     }
 
     /**

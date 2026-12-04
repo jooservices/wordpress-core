@@ -87,7 +87,19 @@ final class FakeDatabase implements Database
     {
     }
 
-    public function tablesWithoutTransactions(): array
+    /**
+     * @param list<string> $tables
+     * @return list<string>
+     */
+    public function tablesWithoutTransactions(array $tables): array
+    {
+        return [];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function wordPressTables(): array
     {
         return [];
     }
