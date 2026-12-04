@@ -1,0 +1,293 @@
+#!/usr/bin/env bash
+# demo-phase0 - start a disposable WordPress, activate Core, run Smoke, and report Phase 0 evidence.
+#
+# Usage:
+#   tools/demo-phase0
+#
+# Starts a loopback-only disposable WordPress with a unique Compose project, then removes its
+# containers, volumes, network, and generated environment file on success or failure.
+# Changes state: ensures Composer dependencies are installed and creates/removes disposable Docker resources.
+set -Eeuo pipefail
+
+usage() { sed -n '2,8p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
+die() { echo "demo-phase0: $*" >&2; exit "${2:-1}"; }
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+	usage
+	exit 0
+fi
+[[ "$#" -eq 0 ]] || { usage; die 'This command does not accept arguments.' 2; }
+
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "$repo_root"
+
+for command in composer docker make python3; do
+	command -v "$command" >/dev/null 2>&1 || die "Required command not found: $command."
+done
+docker compose version >/dev/null || die 'Docker Compose is not available.'
+
+composer install --no-interaction --prefer-dist --no-progress
+
+mkdir -p "$repo_root/.tmp"
+run_dir="$(mktemp -d "$repo_root/.tmp/phase0-demo.XXXXXX")"
+env_file="$run_dir/env.test"
+project_name="joos-phase0-${BASHPID}-${RANDOM}"
+site_port=''
+cleanup_armed=0
+smoke_result='not run'
+
+verify_teardown() {
+	local containers volumes networks port_free
+	local failure=0
+
+	if ! containers="$(docker ps -aq --filter "label=com.docker.compose.project=$project_name")"; then
+		printf 'Teardown verification: could not list containers for %s.\n' "$project_name" >&2
+		return 1
+	fi
+	if ! volumes="$(docker volume ls -q --filter "label=com.docker.compose.project=$project_name")"; then
+		printf 'Teardown verification: could not list volumes for %s.\n' "$project_name" >&2
+		return 1
+	fi
+	if ! networks="$(docker network ls -q --filter "label=com.docker.compose.project=$project_name")"; then
+		printf 'Teardown verification: could not list networks for %s.\n' "$project_name" >&2
+		return 1
+	fi
+
+	if [[ -n "$containers" || -n "$volumes" || -n "$networks" || -e "$env_file" ]]; then
+		printf 'Teardown verification: FAIL (project=%s; containers=%s; volumes=%s; networks=%s; env_file=%s).\n' \
+			"$project_name" "${containers:-none}" "${volumes:-none}" "${networks:-none}" \
+			"$([[ -e "$env_file" ]] && echo present || echo removed)" >&2
+		failure=1
+	fi
+
+	if [[ -n "$site_port" ]]; then
+		if python3 - "$site_port" <<'PY'
+import socket
+import sys
+
+sock = socket.socket()
+try:
+    sock.bind(("127.0.0.1", int(sys.argv[1])))
+except OSError:
+    raise SystemExit(1)
+finally:
+    sock.close()
+PY
+		then
+			port_free='yes'
+		else
+			port_free='no'
+			failure=1
+		fi
+	else
+		port_free='not allocated'
+	fi
+
+	if ((failure == 0)); then
+		printf 'Teardown verification: PASS (project=%s; containers=none; volumes=none; networks=none; env_file=removed; loopback_port=%s is free).\n' \
+			"$project_name" "$site_port"
+		return 0
+	fi
+
+	printf 'Teardown verification: FAIL (project=%s; loopback_port=%s free=%s).\n' \
+		"$project_name" "$site_port" "$port_free" >&2
+	return 1
+}
+
+finish() {
+	local status=$?
+	trap - EXIT
+	set +e
+
+	if ((cleanup_armed == 1)); then
+		printf 'Tearing down disposable project %s.\n' "$project_name"
+		if WP_TEST_ENV_FILE="$env_file" WP_TEST_PROJECT="$project_name" \
+			"$repo_root/tools/test-wordpress" down; then
+			verify_teardown || status=1
+		else
+			printf 'Teardown command failed for project %s.\n' "$project_name" >&2
+			status=1
+		fi
+	fi
+
+	if [[ "$smoke_result" == 'not run' ]]; then
+		printf 'Smoke suite result: NOT RUN (setup did not reach the suite).\n'
+	fi
+
+	if [[ -d "$run_dir" ]]; then
+		if ! rmdir "$run_dir"; then
+			printf 'demo-phase0: could not remove temporary directory %s.\n' "$run_dir" >&2
+			status=1
+		fi
+	fi
+	exit "$status"
+}
+trap finish EXIT
+
+export WP_TEST_ENV_FILE="$env_file"
+export WP_TEST_PROJECT="$project_name"
+export WP_TEST_PORT=auto
+export WP_TEST_WORDPRESS_IMAGE='wordpress:7.1.5-php8.5-apache'
+export WP_TEST_EXPECT_VERSION='7.1.5'
+
+cleanup_armed=1
+printf 'Starting disposable WordPress project %s on an automatically selected loopback port.\n' "$project_name"
+tools/test-wordpress up
+
+site_port="$(awk -F= '$1 == "WP_TEST_PORT" { print $2; exit }' "$env_file")"
+[[ "$site_port" =~ ^[0-9]+$ ]] || die 'The disposable site did not report a numeric loopback port.'
+export WP_TEST_PORT="$site_port"
+
+compose=(docker compose --project-name "$project_name" --env-file "$env_file" -f "$repo_root/compose.test.yaml")
+container_id="$("${compose[@]}" ps -q wordpress)"
+[[ -n "$container_id" ]] || die 'The disposable WordPress container is not running.'
+
+plugin_dir='/var/www/html/wp-content/plugins/jooservices-core'
+docker exec "$container_id" mkdir -p "$plugin_dir"
+docker cp "$repo_root/jooservices-core.php" "$container_id:$plugin_dir/jooservices-core.php"
+docker cp "$repo_root/src" "$container_id:$plugin_dir/src"
+docker cp "$repo_root/vendor" "$container_id:$plugin_dir/vendor"
+docker exec "$container_id" chmod -R a+rX "$plugin_dir"
+"${compose[@]}" run --rm wpcli wp plugin activate jooservices-core
+"${compose[@]}" run --rm wpcli wp plugin is-active jooservices-core
+
+printf 'Plugin activation: PASS (jooservices-core).\n'
+printf 'Site URL: http://127.0.0.1:%s/\n' "$site_port"
+printf 'Admin URL: http://127.0.0.1:%s/wp-admin/\n' "$site_port"
+
+if WP_TEST_ENV_FILE="$env_file" make -C "$repo_root" smoke; then
+	smoke_result='PASS'
+	printf 'Smoke suite result: PASS.\n'
+else
+	status=$?
+	smoke_result='FAIL'
+	printf 'Smoke suite result: FAIL (exit %s).\n' "$status" >&2
+	exit "$status"
+fi
+
+printf '\nPhase 0 ticket delivery table\n'
+awk '
+	/^\| Ticket \| Delivered \| Evidence \|$/ { printing = 1 }
+	printing && /^\|/ { print; next }
+	printing { exit }
+' "$repo_root/docs/evidence/phase-0.md"
+
+printf '\nSix measured spike results\n'
+printf '| Spike | Decisive measured result | Evidence |\n'
+printf '| --- | --- | --- |\n'
+python3 - "$repo_root/docs/evidence" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+root = Path(sys.argv[1])
+
+def read(name: str) -> str:
+    return (root / name).read_text()
+
+def result(pattern: str, text: str, label: str) -> str:
+    match = re.search(pattern, text, re.MULTILINE)
+    if match is None:
+        raise SystemExit(f"demo-phase0: could not find {label} in the evidence files.")
+    return match.group(1)
+
+container = read("phase-0-spike-1.md")
+version = result(r"compiled on PHP [0-9.]+ with `symfony/dependency-injection` v([0-9.]+)", container, "the Symfony version")
+failure = re.search(r"^### PHP ([0-9.]+)\n\n(\d+ of \d+ samples loaded the file\.[^\n]*)", container, re.MULTILINE)
+if failure is None:
+    raise SystemExit("demo-phase0: could not find the PHP 8.3 container result.")
+print(f"| 1 — Symfony container | DI v{version}; PHP {failure.group(1)}: {failure.group(2)} | [`phase-0-spike-1.md`](phase-0-spike-1.md) |")
+
+abilities = read("phase-0.md")
+registration = re.search(r"`registered_non_null` was (\d+) and `null_returns` was (\d+)", abilities)
+counts = re.findall(r"^WordPress ([0-9.]+), `show_in_rest` (true|false)\. `joos_count` (\d+)", abilities, re.MULTILINE)
+if registration is None or len(counts) != 4:
+    raise SystemExit("demo-phase0: incomplete ability measurements in phase-0.md.")
+count_text = ", ".join(f"{version} show_in_rest={visibility}: {count}" for version, visibility, count in counts)
+print(f"| 3 — Bulk Abilities | registered_non_null={registration.group(1)}; null_returns={registration.group(2)}; endpoint joos_count: {count_text} | [`phase-0.md`](phase-0.md) |")
+
+bindings = read("phase-0.md")
+front = re.findall(r"^\| throw \| (\d+) \|", bindings, re.MULTILINE)
+editor = re.findall(r"^\| ([0-9.]+) \| throw \| (\d+) \|", bindings, re.MULTILINE)
+if len(front) != 2 or len(editor) != 2:
+    raise SystemExit("demo-phase0: incomplete Block Bindings measurements in phase-0.md.")
+binding_text = "; ".join(f"{editor[index][0]} front end/editor HTTP={front[index]}/{editor[index][1]}" for index in range(2))
+print(f"| 4 — Block Bindings | {binding_text} | [`phase-0.md`](phase-0.md) |")
+
+claims = read("phase-0-spikes-5-6.md")
+claim_rows = {"autocommit": [], "transaction": []}
+double_claimed = []
+for line in claims.splitlines():
+    if re.match(r"^\| [123] \| (autocommit|transaction) \|", line):
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        claim_rows[cells[1]].append(cells[6])
+        double_claimed.append(cells[4])
+if any(len(values) != 3 for values in claim_rows.values()) or len(set(double_claimed)) != 1:
+    raise SystemExit("demo-phase0: incomplete lease-claim measurements in phase-0-spikes-5-6.md.")
+claim_text = f"double_claimed={double_claimed[0]} in each run; deadlocks (1213), autocommit={', '.join(claim_rows['autocommit'])}, transaction={', '.join(claim_rows['transaction'])}"
+print(f"| 5 — Lease claim | {claim_text} | [`phase-0-spikes-5-6.md`](phase-0-spikes-5-6.md) |")
+
+boot_rows = {"1": {}, "2": {}, "3": {}}
+boot_samples = set()
+for line in claims.splitlines():
+    if re.match(r"^\| [123] \| (baseline \(no plugin\)|minimal plugin) \|", line):
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        run, case, sample_count, median, p95 = cells
+        boot_rows[run]["baseline" if case.startswith("baseline") else "plugin"] = (median, p95)
+        boot_samples.add(sample_count)
+if len(boot_samples) != 1 or any(set(values) != {"baseline", "plugin"} for values in boot_rows.values()):
+    raise SystemExit("demo-phase0: incomplete boot-cost measurements in phase-0-spikes-5-6.md.")
+boot_text = "; ".join(f"{run}: {values['baseline'][0]}/{values['plugin'][0]}" for run, values in boot_rows.items())
+print(f"| 6 — Boot cost | n={next(iter(boot_samples))} per case; median ms (baseline/minimal plugin), runs 1/2/3: {boot_text} | [`phase-0-spikes-5-6.md`](phase-0-spikes-5-6.md) |")
+
+skiplocked = read("phase-0-spike-7.md")
+deadlocks = re.search(r"^\| deadlocks \(1213\) \| (.*?) \| (.*?) \|$", skiplocked, re.MULTILINE)
+duplicates = re.search(r"^\| double claimed \| (.*?) \| (.*?) \|$", skiplocked, re.MULTILINE)
+if deadlocks is None or duplicates is None:
+    raise SystemExit("demo-phase0: incomplete SKIP LOCKED measurements in phase-0-spike-7.md.")
+skip_text = f"deadlocks (1213), claim index={deadlocks.group(1)}, (run_after, id)={deadlocks.group(2)}; double claimed per run, claim index={duplicates.group(1)}, (run_after, id)={duplicates.group(2)}"
+print(f"| 7 — SKIP LOCKED | {skip_text} | [`phase-0-spike-7.md`](phase-0-spike-7.md) |")
+PY
+
+printf '\nLatest CI run for develop\n'
+printf '| Workflow | Commit | Result | Run |\n'
+printf '| --- | --- | --- | --- |\n'
+python3 - <<'PY'
+import json
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+repository = "jooservices/wordpress-core"
+base_url = f"https://api.github.com/repos/{repository}"
+headers = {
+    "Accept": "application/vnd.github+json",
+    "User-Agent": "joos-demo-phase0",
+}
+
+def get_json(url: str) -> dict:
+    request = Request(url, headers=headers)
+    with urlopen(request, timeout=20) as response:
+        return json.load(response)
+
+try:
+    commit = get_json(f"{base_url}/commits/develop")
+    commit_sha = commit["sha"]
+    query = urlencode({"branch": "develop", "head_sha": commit_sha, "per_page": 100})
+    runs = get_json(f"{base_url}/actions/runs?{query}")["workflow_runs"]
+except (HTTPError, URLError, TimeoutError, KeyError, json.JSONDecodeError) as exc:
+    raise SystemExit(f"demo-phase0: could not retrieve the public develop CI run: {exc}")
+
+matching = [
+    run for run in runs
+    if run.get("name") == "CI"
+    and run.get("head_sha") == commit_sha
+    and run.get("head_branch") == "develop"
+]
+if not matching:
+    raise SystemExit(f"demo-phase0: no CI run is recorded for develop commit {commit_sha}.")
+
+latest = max(matching, key=lambda run: run.get("created_at", ""))
+status = latest.get("conclusion") or latest.get("status") or "unknown"
+print(f"| CI | develop {commit_sha[:12]} | {status} | {latest['html_url']} |")
+PY
