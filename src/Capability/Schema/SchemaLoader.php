@@ -92,8 +92,59 @@ final class SchemaLoader
         }
     }
 
+    /**
+     * Resolve "." and ".." in a path that may not exist on disk.
+     */
+    private static function normalise(string $path): string
+    {
+        $segments = [];
+
+        foreach (explode('/', $path) as $segment) {
+            if ($segment === '' || $segment === '.') {
+                continue;
+            }
+
+            if ($segment === '..') {
+                array_pop($segments);
+                continue;
+            }
+
+            $segments[] = $segment;
+        }
+
+        return '/' . implode('/', $segments);
+    }
+
+    /**
+     * Resolve a schema name inside the loader's directory.
+     *
+     * Concatenation alone would let "../../secret.json" leave the directory, so the
+     * resolved path is required to stay inside it. A name that escapes, or one that
+     * names a file outside, is refused rather than read.
+     */
     private function path(string $file): string
     {
-        return $this->directory . '/' . $file;
+        $base = realpath($this->directory);
+
+        if ($base === false) {
+            throw new SchemaNotFoundException(
+                sprintf('Schema directory "%s" does not exist.', $this->directory),
+            );
+        }
+
+        $candidate = $base . '/' . $file;
+        $resolved = realpath($candidate);
+        // realpath returns false for a name that does not exist yet, and the raw
+        // candidate still begins with the directory even when it contains "..", so
+        // the segments are resolved here before the containment check.
+        $path = $resolved === false ? self::normalise($candidate) : $resolved;
+
+        if ($path !== $base && !str_starts_with($path, $base . '/')) {
+            throw new SchemaNotFoundException(
+                sprintf('Schema file "%s" is outside the schema directory.', $file),
+            );
+        }
+
+        return $path;
     }
 }

@@ -94,4 +94,23 @@ final class SchemaLoaderTest extends TestCase
 
         self::assertInstanceOf(Validator::class, $loader->validator());
     }
+    public function testASchemaNameThatLeavesTheDirectoryIsRefused(): void
+    {
+        $loader = new SchemaLoader(self::BASE_URI, self::FIXTURES);
+
+        $this->expectException(SchemaNotFoundException::class);
+        $this->expectExceptionMessage('is outside the schema directory');
+
+        $loader->load('../../../../composer.json');
+    }
+
+    public function testAMissingSchemaDirectoryIsRefused(): void
+    {
+        $loader = new SchemaLoader(self::BASE_URI, __DIR__ . '/fixtures-that-do-not-exist');
+
+        $this->expectException(SchemaNotFoundException::class);
+        $this->expectExceptionMessage('does not exist');
+
+        $loader->load('root.json');
+    }
 }
