@@ -46,6 +46,32 @@
       "parallel": "",
       "expectedSeconds": 60,
       "requiresServices": []
+    },
+    {
+      "name": "integration",
+      "group": "test",
+      "order": 3,
+      "cmd": "make test-integration",
+      "cwd": ".",
+      "when": [
+        "src/**/*.php",
+        "modules/**/*.php",
+        "tests/Integration/**/*.php"
+      ],
+      "parallel": "",
+      "expectedSeconds": 300,
+      "requiresServices": []
+    },
+    {
+      "name": "smoke",
+      "group": "test",
+      "order": 4,
+      "cmd": "make smoke",
+      "cwd": ".",
+      "when": [],
+      "parallel": "",
+      "expectedSeconds": 300,
+      "requiresServices": []
     }
   ],
   "testGlobs": [

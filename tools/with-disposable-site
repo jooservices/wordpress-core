@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# with-disposable-site - run a command against the disposable WordPress site.
+#
+# Usage:
+#   tools/with-disposable-site <command> [args...]
+#
+# When a test environment file already exists the command runs against that site and
+# the site is left alone, so a developer keeps one site across several runs. When none
+# exists the script starts a site of its own, runs the command, then removes the site
+# whatever the command's exit code was. The compose project name is derived from the
+# checkout directory, so several worktrees never collide, and the port is chosen free.
+# Changes state only when it started the site itself.
+set -Eeuo pipefail
+
+usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
+project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "$project_root"
+
+[[ $# -gt 0 ]] || { usage; exit 2; }
+[[ "${1:-}" == -h || "${1:-}" == --help ]] && { usage; exit 0; }
+
+env_file="${WP_TEST_ENV_FILE:-.env.test}"
+
+if [[ -f "$env_file" ]]; then
+  exec "$@"
+fi
+
+slug="$(basename -- "$project_root" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9-')"
+export WP_TEST_PROJECT="${WP_TEST_PROJECT:-joos-core-${slug:0:40}}"
+export WP_TEST_PORT="${WP_TEST_PORT:-auto}"
+
+cleanup() { tools/test-wordpress down >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+tools/test-wordpress up
+
+# The site is up and the environment file now holds the port that was chosen. Clear the
+# request variables before running the command: a command that shells out to docker compose
+# would otherwise interpolate WP_TEST_PORT=auto into the port mapping and fail to read the
+# running project.
+unset WP_TEST_PORT
+
+set +e
+"$@"
+status=$?
+set -e
+exit "$status"

@@ -115,3 +115,8 @@ tools/test-wordpress down
 
 `up` prints the WordPress version. The PHP version is the WordPress container's, which
 the suite reads from that container.
+
+## Integration suite
+
+`make test-integration` runs `tests/Integration` against the running disposable site; start it with
+`tools/test-wordpress up` first. See `docs/migrations.md` for what it asserts.

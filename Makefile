@@ -1,4 +1,4 @@
-.PHONY: precheck verify validate lint test test-coverage coverage-check assets assets-check smoke phase0
+.PHONY: precheck verify validate lint test test-integration test-coverage coverage-check assets assets-check smoke phase0
 
 precheck: validate lint test
 
@@ -13,8 +13,13 @@ lint:
 test:
 	vendor/bin/phpunit --testsuite Unit --no-coverage
 
+# Uses the disposable WordPress. It runs against an existing site when one is up,
+# and otherwise starts one of its own and removes it again whatever the result.
+test-integration:
+	tools/with-disposable-site vendor/bin/phpunit --testsuite Integration --no-coverage
+
 smoke:
-	vendor/bin/phpunit --testsuite Smoke --no-coverage
+	tools/with-disposable-site vendor/bin/phpunit --testsuite Smoke --no-coverage
 
 phase0:
 	tools/demo-phase0
