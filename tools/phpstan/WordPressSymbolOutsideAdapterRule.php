@@ -16,8 +16,16 @@ use PHPStan\Rules\Rule;
 use PHPStan\Rules\RuleErrorBuilder;
 
 /**
- * Fails when a WP_* or wp_* class, interface, function or constant is referenced
- * from a file outside the WordPress adapter namespace.
+ * Fails when a symbol WordPress declares is referenced from a file outside the
+ * WordPress adapter namespace.
+ *
+ * The authority is the published WordPress API description: wordpress-symbols.php,
+ * generated from php-stubs/wordpress-stubs, holds every function, class, interface,
+ * trait and constant WordPress declares. A name prefix is not enough on its own,
+ * because most of the API carries no wp_ prefix at all - add_action, get_option,
+ * current_user_can, is_wp_error and the escaping and sanitising families among them.
+ * The wp_ and WP_ prefixes stay as a fallback for symbols newer than the generated
+ * list.
  *
  * Only names that resolve to the global namespace count: Vendor\Thing\WP_Thing is
  * not a WordPress symbol, WP_Post and \wp_insert_post() are. The rule is
@@ -32,8 +40,48 @@ final class WordPressSymbolOutsideAdapterRule implements Rule
 
     private const SYMBOL_PATTERN = '/^wp_/i';
 
-    public function __construct(private string $allowedNamespace)
+    /** @var array{functions: list<string>, classes: list<string>, constants: list<string>}|null */
+    private ?array $declared = null;
+
+    private string $symbolFile;
+
+    /** @var list<string> */
+    private array $allowedFiles;
+
+    /**
+     * @param list<string> $allowedFiles Absolute paths that may use WordPress directly.
+     */
+    public function __construct(
+        private string $allowedNamespace,
+        ?string $symbolFile = null,
+        array $allowedFiles = [],
+    ) {
+        $this->symbolFile = $symbolFile ?? __DIR__ . '/wordpress-symbols.php';
+        $this->allowedFiles = array_values(array_map(
+            static fn (string $path): string => realpath($path) !== false ? (string) realpath($path) : $path,
+            $allowedFiles,
+        ));
+    }
+
+    /**
+     * @return array{functions: list<string>, classes: list<string>, constants: list<string>}
+     */
+    private function declaredSymbols(): array
     {
+        if ($this->declared === null) {
+            /** @var array{functions: list<string>, classes: list<string>, constants: list<string>} $loaded */
+            $loaded = is_file($this->symbolFile)
+                ? require $this->symbolFile
+                : ['functions' => [], 'classes' => [], 'constants' => []];
+            $this->declared = [
+                'functions' => array_fill_keys($loaded['functions'], true),
+                'classes' => array_fill_keys($loaded['classes'], true),
+                'constants' => array_fill_keys($loaded['constants'], true),
+            ];
+        }
+
+        /** @var array{functions: list<string>, classes: list<string>, constants: list<string>} */
+        return $this->declared;
     }
 
     public function getNodeType(): string
@@ -47,6 +95,10 @@ final class WordPressSymbolOutsideAdapterRule implements Rule
     public function processNode(Node $node, Scope $scope): array
     {
         $errors = [];
+
+        if (in_array($scope->getFile(), $this->allowedFiles, true)) {
+            return [];
+        }
 
         foreach ($node->getNodes() as $statement) {
             $namespace = $statement instanceof Namespace_ ? ($statement->name?->toString() ?? '') : '';
@@ -102,10 +154,22 @@ final class WordPressSymbolOutsideAdapterRule implements Rule
     {
         $symbol = ltrim($name->toString(), '\\');
 
-        if (str_contains($symbol, '\\') || preg_match(self::SYMBOL_PATTERN, $symbol) !== 1) {
+        if (str_contains($symbol, '\\')) {
             return null;
         }
 
-        return $symbol;
+        $declared = $this->declaredSymbols();
+        $lower = strtolower($symbol);
+
+        if (
+            isset($declared['functions'][$lower])
+            || isset($declared['classes'][$lower])
+            || isset($declared['constants'][$symbol])
+            || preg_match(self::SYMBOL_PATTERN, $symbol) === 1
+        ) {
+            return $symbol;
+        }
+
+        return null;
     }
 }

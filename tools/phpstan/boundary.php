@@ -21,7 +21,14 @@ return [
     'services' => [
         [
             'class' => JOOservices\Core\Tools\PHPStan\WordPressSymbolOutsideAdapterRule::class,
-            'arguments' => ['allowedNamespace' => 'JOOservices\Core\Adapter\WordPress'],
+            'arguments' => [
+                'allowedNamespace' => 'JOOservices\Core\Adapter\WordPress',
+                // The plugin bootstrap is the WordPress entry point: WordPress loads
+                // it and it must hook itself in, so it is the one file outside the
+                // adapter that may name a WordPress symbol. It stays short and is
+                // read in full at every review.
+                'allowedFiles' => [__DIR__ . '/../../jooservices-core.php'],
+            ],
             'tags' => ['phpstan.rules.rule'],
         ],
     ],

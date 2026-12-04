@@ -1,9 +1,15 @@
 includes:
     - vendor/szepeviktor/phpstan-wordpress/extension.neon
-    - tools/phpstan/boundary.php
+# The boundary rule is not included here on purpose. It judges production code, and
+# `make lint` also analyses tests, which drive a real WordPress on purpose. The rule
+# runs over src and the bootstrap in `make boundary`, which is its own check stage.
 
 parameters:
     level: max
+    # The rule class itself is not autoloaded by Composer, but its own test names it,
+    # so the analysis has to know it exists even though the rule is not registered here.
+    scanFiles:
+        - tools/phpstan/WordPressSymbolOutsideAdapterRule.php
     # The bootstrap file is loaded by whatever PHP the site runs, which may be older
     # than the floor this package requires; its guards exist for exactly that case,
     # so the analysis must not assume the Composer platform version.

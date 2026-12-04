@@ -37,6 +37,19 @@ final class WordPressSymbolOutsideAdapterRuleTest extends RuleTestCase
         );
     }
 
+    public function testWordPressFunctionsWithoutTheWpPrefixAreReported(): void
+    {
+        // Most of the WordPress API carries no wp_ prefix. A rule that matched the
+        // prefix alone would let these five through, which is the whole boundary.
+        $this->analyse([__DIR__ . '/data/unprefixed-api.php'], [
+            [self::message('add_action'), 9],
+            [self::message('get_option'), 10],
+            [self::message('current_user_can'), 11],
+            [self::message('sanitize_text_field'), 12],
+            [self::message('is_wp_error'), 13],
+        ]);
+    }
+
     public function testAC1EveryWordPressSymbolOutsideTheAdapterIsReportedWithItsLine(): void
     {
         $this->analyse([__DIR__ . '/data/outside-adapter.php'], [
