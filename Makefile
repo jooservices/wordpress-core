@@ -59,5 +59,10 @@ assets-check:
 vendor-prefix:
 	php tools/vendor-prefix
 
+# Two checks of one tree. The first reads the files, which is what a fixture can
+# stand in for; the second loads the tree's own autoloader in a separate process and
+# makes it compile and validate, because a tree can pass every structural check and
+# still be unusable.
 vendor-prefix-check:
 	php tools/check-vendor-prefix build/vendor-prefixed
+	php tools/vendor-prefix-probe.php build/vendor-prefixed
