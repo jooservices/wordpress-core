@@ -17,20 +17,54 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+// Stay inline, ahead of the autoloader: this file must parse and return on PHP 8.2
+// without loading src/. 80300 is VersionGuard::MINIMUM_PHP_ID.
 if (PHP_VERSION_ID < 80300) {
-    return;
-}
+    if (function_exists('add_action')) {
+        add_action(
+            'admin_notices',
+            static function (): void {
+                if (!function_exists('current_user_can') || !current_user_can('manage_options')) {
+                    return;
+                }
 
-global $wp_version;
+                $message = 'JOOservices WordPress Core requires PHP 8.3.0 or newer. This site is running PHP '
+                    . PHP_VERSION
+                    . '.';
 
-if (!is_string($wp_version) || version_compare($wp_version, '6.9', '<')) {
+                echo '<div class="notice notice-error"><p>'
+                    . htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                    . '</p></div>';
+            },
+        );
+    }
+
     return;
 }
 
 $autoload = __DIR__ . '/vendor/autoload.php';
 
-if (is_file($autoload)) {
-    require_once $autoload;
+// Without the autoloader no Core class can be loaded, the guard below included, so
+// there is nothing to boot: registering the hook would fatal when it fires.
+if (!is_file($autoload)) {
+    return;
+}
+
+require_once $autoload;
+
+$versions = new \JOOservices\Core\Adapter\WordPress\RuntimeVersions();
+$guard = new \JOOservices\Core\Kernel\Compat\VersionGuard(
+    $versions->phpVersionId(),
+    $versions->phpVersion(),
+    $versions->wordpressVersion(),
+);
+
+if (!$guard->isSupported()) {
+    $notice = new \JOOservices\Core\Kernel\Compat\AdminNotice();
+    $renderer = new \JOOservices\Core\Adapter\WordPress\AdminNoticeRenderer();
+    $renderer->render($notice->text($guard));
+
+    return;
 }
 
 add_action('plugins_loaded', [\JOOservices\Core\Kernel\Kernel::class, 'boot'], 0);

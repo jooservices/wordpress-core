@@ -90,7 +90,9 @@ or remove that site. The suite copies the plugin into the site, activates it, an
 the kernel booted on a fresh load and on a web request. It then includes the bootstrap on
 that site's PHP with `$wp_version` set below 6.9 and set to a non-string, and includes it
 again on PHP 8.2 (`php:8.2-cli`, `--network none`, no published port). A fatal in either
-case fails the suite. Passwords stay in `.env.test`; the suite reads only the project name and the port.
+case fails the suite. The WordPress check runs in the version guard after the autoloader.
+That include does not load WordPress, so the guard finds no hook functions and returns.
+The PHP 8.2 include returns before the autoloader. See `docs/version-guard.md`. Passwords stay in `.env.test`; the suite reads only the project name and the port.
 
 ```bash
 tools/build-wordpress-fixture 6.9.12 8.3
