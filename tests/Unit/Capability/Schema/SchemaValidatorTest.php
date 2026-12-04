@@ -52,6 +52,15 @@ final class SchemaValidatorTest extends TestCase
         self::assertSame('The string should match pattern: ^[0-9]{5}$', $this->message($violations, '/address/zip'));
     }
 
+    public function testAViolationOfTheWholeDocumentPointsAtTheRoot(): void
+    {
+        $violations = $this->validator->validate(null, $this->loader->load('root.json'));
+
+        // RFC 6901: the empty string is the whole document. "/" would be a property
+        // whose name is empty.
+        self::assertSame([''], $this->pointers($violations));
+    }
+
     public function testDraft202012PrefixItemsValidates(): void
     {
         $schema = $this->loader->load('tuple.json');

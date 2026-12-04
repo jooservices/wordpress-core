@@ -7,6 +7,7 @@ namespace JOOservices\Core\Tests\Unit\Capability\Schema;
 use JOOservices\Core\Capability\Schema\Exception\InvalidSchemaException;
 use JOOservices\Core\Capability\Schema\Exception\SchemaNotFoundException;
 use JOOservices\Core\Capability\Schema\SchemaLoader;
+use JOOservices\Core\Capability\Schema\SchemaValidator;
 use Opis\JsonSchema\Schemas\BooleanSchema;
 use Opis\JsonSchema\Schemas\ObjectSchema;
 use Opis\JsonSchema\Validator;
@@ -94,6 +95,31 @@ final class SchemaLoaderTest extends TestCase
 
         self::assertInstanceOf(Validator::class, $loader->validator());
     }
+    public function testASchemaWithoutAnIdStillResolvesARelativeReference(): void
+    {
+        $loader = new SchemaLoader(self::BASE_URI, self::FIXTURES);
+        $validator = new SchemaValidator($loader);
+
+        $schema = $loader->load('no-id.json');
+
+        self::assertSame(
+            [],
+            $validator->validate(['home' => ['street' => 'Main', 'zip' => '12345']], $schema),
+        );
+
+        $violations = $validator->validate(['home' => ['street' => 'Main', 'zip' => 'abc']], $schema);
+
+        self::assertCount(1, $violations);
+        self::assertSame('/home/zip', $violations[0]->pointer);
+    }
+
+    public function testASchemaNameWithACurrentDirectorySegmentLoads(): void
+    {
+        $loader = new SchemaLoader(self::BASE_URI, self::FIXTURES);
+
+        self::assertSame($loader->load('address.json'), $loader->load('./address.json'));
+    }
+
     public function testASchemaNameThatLeavesTheDirectoryIsRefused(): void
     {
         $loader = new SchemaLoader(self::BASE_URI, self::FIXTURES);

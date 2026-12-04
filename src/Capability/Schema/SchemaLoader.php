@@ -12,6 +12,7 @@ use Opis\JsonSchema\Schema;
 use Opis\JsonSchema\SchemaLoader as OpisSchemaLoader;
 use Opis\JsonSchema\Schemas\ExceptionSchema;
 use Opis\JsonSchema\Validator;
+use stdClass;
 
 final class SchemaLoader
 {
@@ -57,11 +58,11 @@ final class SchemaLoader
             );
         }
 
-        if (!is_object($data) && !is_bool($data)) {
+        if (!$data instanceof stdClass && !is_bool($data)) {
             throw new InvalidSchemaException(sprintf('Schema file "%s" is not a JSON Schema document.', $file));
         }
 
-        $schema = $this->compile($data, $file);
+        $schema = $this->compile($data, $file, $this->retrievalUri($path));
 
         if ($schema instanceof ExceptionSchema) {
             throw new InvalidSchemaException(sprintf('Schema file "%s" is not a valid JSON Schema.', $file));
@@ -75,11 +76,17 @@ final class SchemaLoader
         return $this->validator;
     }
 
-    private function compile(bool|object $data, string $file): Schema
+    private function compile(bool|stdClass $data, string $file, string $uri): Schema
     {
         try {
             if (is_bool($data)) {
                 return $this->validator->loader()->loadBooleanSchema($data);
+            }
+
+            // A document that does not name itself is given the URI it was retrieved
+            // from, which is what a relative reference inside it resolves against.
+            if (!isset($data->{'$id'})) {
+                $data->{'$id'} = $uri;
             }
 
             return $this->validator->loader()->loadObjectSchema($data);
@@ -90,6 +97,36 @@ final class SchemaLoader
                 $exception,
             );
         }
+    }
+
+    /**
+     * The URI a relative reference inside the document resolves against.
+     *
+     * The prefix registered in the constructor maps it back to this directory, so a
+     * "$ref" of "address.json" finds the file beside the document. Without it Opis
+     * invents an identifier of its own, "schema:///address.json", which no prefix
+     * covers and which leaves the reference unresolved; a document would then have
+     * to repeat its own location in an absolute "$id" to be usable at all.
+     */
+    private function retrievalUri(string $path): string
+    {
+        return $this->baseUri . ltrim(substr($path, strlen($this->base())), '/');
+    }
+
+    /**
+     * The schema directory as an existing absolute path.
+     */
+    private function base(): string
+    {
+        $base = realpath($this->directory);
+
+        if ($base === false) {
+            throw new SchemaNotFoundException(
+                sprintf('Schema directory "%s" does not exist.', $this->directory),
+            );
+        }
+
+        return $base;
     }
 
     /**
@@ -124,14 +161,7 @@ final class SchemaLoader
      */
     private function path(string $file): string
     {
-        $base = realpath($this->directory);
-
-        if ($base === false) {
-            throw new SchemaNotFoundException(
-                sprintf('Schema directory "%s" does not exist.', $this->directory),
-            );
-        }
-
+        $base = $this->base();
         $candidate = $base . '/' . $file;
         $resolved = realpath($candidate);
         // realpath returns false for a name that does not exist yet, and the raw

@@ -59,8 +59,11 @@ final class SchemaValidator
         $subErrors = $error->subErrors();
 
         if ($subErrors === []) {
+            $path = $error->data()->fullPath();
+            // RFC 6901: the whole document is the empty string. pathToString returns
+            // "/" for an empty path, which points at a property whose name is empty.
             $violations[] = new Violation(
-                JsonPointer::pathToString($error->data()->fullPath()),
+                $path === [] ? '' : JsonPointer::pathToString($path),
                 $this->formatter->formatErrorMessage($error),
             );
 
