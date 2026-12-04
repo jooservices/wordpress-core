@@ -25,6 +25,7 @@ Runs on pull requests and pushes to `develop` and `main`, and on demand.
 | `test` | The Unit suite (`make test`) on PHP 8.3, 8.4 and 8.5 | none |
 | `assets` | Installs the pinned npm dependencies with `npm ci`, then `make assets-check` builds twice and fails when any emitted file differs between the two builds | none |
 | `coverage` | Unit suite with Xdebug path coverage, then `tools/check-coverage.php` fails below 100 percent line or branch in any file (`make coverage-check`); uploads the Clover report | none |
+| `wordpress-matrix` | PHP 8.3, 8.4 and 8.5 crossed with WordPress 7.1.5, 7.0.9 and 6.9.12. Each cell builds the fixture, starts the disposable site, runs the Smoke suite (`make smoke`) and tears the site down even when the suite fails | none |
 | `sonarqube` | Scans with `sonar-project.properties` using the coverage report and waits for the Sonar quality gate | `SONAR_TOKEN`, `SONAR_HOST_URL` |
 | `quality-gate` | Aggregate of the jobs above | none |
 
@@ -46,16 +47,22 @@ passed through the environment and never printed.
 
 ## Not here yet
 
-- **WordPress matrix** (PHP 8.3, 8.4, 8.5 against WordPress 7.1.x, 7.0.x, 6.9.x): arrives with
-  JOOWP-64, which adds the disposable WordPress harness. `ci.yml` holds a commented placeholder.
-  The matrix above covers PHP versions only.
 - **Boundary, port-contract, contract-drift and ability-parity gates**: arrive with JOOWP-51.
-
-- **The plugin bootstrap is not covered by any coverage gate yet.** `jooservices-core.php` is outside
-  the `<source>` include of `phpunit.xml` and is listed in `sonar.coverage.exclusions`, because it calls
-  WordPress functions and cannot run in the Unit suite. It is still analysed by PHPStan and PHPCS, which
-  is how two defects in it were found during review. The exclusion is temporary: the integration and
-  smoke suites that arrive with JOOWP-64 load the plugin inside a real WordPress, and the bootstrap must
-  be measured there. Until that lands, the project does not meet its own per-file coverage rule for this
-  one file, and saying so here is the point of this entry.
   No job exists for them, so none can pass vacuously.
+
+## Coverage exclusion that stays
+
+`jooservices-core.php` is loaded by the Smoke suite inside the disposable site. It stays
+outside the `<source>` include of `phpunit.xml` and stays in `sonar.coverage.exclusions`.
+
+The uncovered code is line 21, the `return` inside `if (PHP_VERSION_ID < 80300)`, and the
+true branch of that condition on line 20. `PHP_VERSION_ID` is fixed by the interpreter.
+The Smoke suite and the coverage job run on PHP 8.3, 8.4 and 8.5, so that branch never
+executes in the report the gate reads. The suite still runs the same file on PHP 8.2,
+with `ABSPATH` defined and `$wp_version` set to a supported WordPress, and asserts the
+process exits 0 without a fatal. On PHP 8.2 the guard returns before `add_action`; if it
+did not, that call would be a fatal, and the test would fail.
+
+Putting the file into the 100 percent gate would fail the line check on a statement no
+supported runtime can execute. The gate is not lowered, and the exclusion stays for this
+reason. PHPStan and PHPCS still analyse the file.

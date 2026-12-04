@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# build-wordpress-fixture - build a WordPress image for one reviewed maintenance
+# release on a chosen PHP version, and prove a running site reports that version.
+#
+# Usage:
+#   tools/build-wordpress-fixture <version> [php-version]
+#     version      7.1.5, 7.0.9 or 6.9.12
+#     php-version  8.3, 8.4 or 8.5 (default 8.5)
+#
+# Core runs inside WordPress, so the PHP version of this image is the PHP version
+# Core is tested on. Combined tags such as wordpress:7.0.9-php8.3-apache do not
+# exist, so every combination except 7.1.5 on PHP 8.5 is built from the release
+# tarball onto the official image of the wanted PHP version. The tarball is checked
+# against the checksum pinned below and against the sha1 wordpress.org publishes.
+# Changes state: builds a Docker image and briefly starts and removes a stack.
+set -Eeuo pipefail
+
+usage() { sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
+die() { echo "build-wordpress-fixture: $*" >&2; exit "${2:-1}"; }
+
+cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
+
+version="${1:-}"
+php_version="${2:-8.5}"
+[[ "$version" == -h || "$version" == --help ]] && { usage; exit 0; }
+
+# Verified on 2026-12-04 by downloading each release and comparing the computed
+# sha1 with the sha1 published at https://wordpress.org/wordpress-<v>.tar.gz.sha1
+case "$version" in
+  7.1.5)
+    sha256=053857d980eaee8702c617c685948becb9be2523ba0dcbc98e4dbb2300367c79
+    sha1=f79cd80a8f8152edd88ef9be859ae765f2ec6c36
+    ;;
+  7.0.9)
+    sha256=786bf2fc7b2dfa0e2cc5d7833b1e360bfec304d56bae841626b5bb9863e5ac8c
+    sha1=c4a877ac1fe1c831d98516854ad17909388581b4
+    ;;
+  6.9.12)
+    sha256=9a3c0b04cb05186f6b2cad955bd6b0d709ea21985476c8ace425ffd336fcb513
+    sha1=5498af0d9e2fa55351602f28c50b8d2507640ac8
+    ;;
+  *) usage; die 'Use a reviewed WordPress fixture version: 7.1.5, 7.0.9 or 6.9.12.' 2 ;;
+esac
+
+case "$php_version" in
+  8.3|8.4|8.5) ;;
+  *) usage; die 'Use a supported PHP version: 8.3, 8.4 or 8.5.' 2 ;;
+esac
+
+base_image="wordpress:php${php_version}-apache"
+
+if [[ "$version" == 7.1.5 && "$php_version" == 8.5 ]]; then
+  # The official image already is this exact combination.
+  image="wordpress:7.1.5-php8.5-apache"
+else
+  image="joos-core-wordpress:${version}-php${php_version}"
+  docker build \
+    --build-arg "BASE_IMAGE=$base_image" \
+    --build-arg "WORDPRESS_VERSION=$version" \
+    --build-arg "WORDPRESS_SHA256=$sha256" \
+    --build-arg "WORDPRESS_SHA1=$sha1" \
+    --file docker/wordpress/Dockerfile \
+    --tag "$image" \
+    .
+fi
+
+# Verify with a running site on a throw-away project, env file and free port.
+workdir="$(mktemp -d)"
+export WP_TEST_ENV_FILE="$workdir/env"
+export WP_TEST_PROJECT="joos-core-fixture-${version//./-}-php${php_version//./}"
+export WP_TEST_PORT="${WP_FIXTURE_PORT:-auto}"
+export WP_TEST_WORDPRESS_IMAGE="$image"
+export WP_TEST_EXPECT_VERSION="$version"
+cleanup() { tools/test-wordpress down >/dev/null 2>&1 || true; rm -rf "$workdir"; }
+trap cleanup EXIT
+
+tools/test-wordpress up
+reported_php="$(docker run --rm --entrypoint php "$image" -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')"
+[[ "$reported_php" == "$php_version" ]] || die "image $image reports PHP $reported_php, expected $php_version."
+echo "Fixture $image verified: WordPress $version on PHP $reported_php."
