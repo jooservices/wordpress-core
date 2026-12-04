@@ -225,17 +225,25 @@ final class AuthenticationAndPolicyTest extends TestCase
             $subscriber['audit'],
         );
         self::assertSame(
-            [['capability' => 'profile.get@v1', 'actor' => 0, 'mechanism' => 'anonymous', 'code' => 'joos.unauthenticated']],
+            [[
+                'capability' => 'profile.get@v1',
+                'actor' => 0,
+                'mechanism' => 'anonymous',
+                'code' => 'joos.unauthenticated',
+            ]],
             $anonymous['audit'],
         );
     }
 
     public function testAnAdministratorByCookieWithANonceSeesEveryField(): void
     {
-        $response = $this->request("\$server = joos_cookie_server({$this->id('administrator')}, true);", 'profile.get@v1');
+        $response = $this->request(
+            "\$server = joos_cookie_server({$this->id('administrator')}, true);",
+            'profile.get@v1',
+        );
 
         self::assertSame(['name', 'email', 'secret'], array_keys($this->fields($response)));
-        self::assertSame('cookie', $response['audit'][0]['mechanism']);
+        self::assertSame('cookie', $this->auditRow($response)['mechanism']);
     }
 
     public function testASubscriberAskingForAnAdministratorCapabilityIsForbiddenWithNoData(): void
@@ -249,8 +257,8 @@ final class AuthenticationAndPolicyTest extends TestCase
         self::assertStringNotContainsString(self::SECRET, $response['encoded']);
         self::assertStringNotContainsString('Ada', $response['encoded']);
         self::assertStringNotContainsString('ada@example.test', $response['encoded']);
-        self::assertSame('joos.forbidden', $response['audit'][0]['code']);
-        self::assertSame(self::$users['subscriber']['id'], $response['audit'][0]['actor']);
+        self::assertSame('joos.forbidden', $this->auditRow($response)['code']);
+        self::assertSame(self::$users['subscriber']['id'], $this->auditRow($response)['actor']);
     }
 
     public function testAnAdministratorMayCallTheAdministratorCapability(): void
@@ -268,16 +276,19 @@ final class AuthenticationAndPolicyTest extends TestCase
 
         self::assertNull($response['code']);
         self::assertSame(['name'], array_keys($this->fields($response)));
-        self::assertSame('anonymous', $response['audit'][0]['mechanism']);
+        self::assertSame('anonymous', $this->auditRow($response)['mechanism']);
     }
 
     public function testACookieWithoutANonceIsAnonymousSoAPrivateCapabilityIs401(): void
     {
-        $response = $this->request("\$server = joos_cookie_server({$this->id('administrator')}, false);", 'profile.get@v1');
+        $response = $this->request(
+            "\$server = joos_cookie_server({$this->id('administrator')}, false);",
+            'profile.get@v1',
+        );
 
         self::assertSame('joos.unauthenticated', $response['code']);
         self::assertNull($response['body']);
-        self::assertSame('anonymous', $response['audit'][0]['mechanism']);
+        self::assertSame('anonymous', $this->auditRow($response)['mechanism']);
     }
 
     public function testACookieWithAForgedNonceIs401AndTheCallerIsNotKnown(): void
@@ -290,7 +301,7 @@ final class AuthenticationAndPolicyTest extends TestCase
         self::assertSame('joos.unauthenticated', $response['code']);
         self::assertNull($response['body']);
         self::assertSame(0, $response['runs']);
-        self::assertNull($response['audit'][0]['actor']);
+        self::assertNull($this->auditRow($response)['actor']);
     }
 
     public function testAWrongApplicationPasswordIs401EvenOnAPublicCapability(): void
@@ -365,5 +376,22 @@ final class AuthenticationAndPolicyTest extends TestCase
 
         /** @var array<string, mixed> $body */
         return $body;
+    }
+
+    /**
+     * @param array<string, mixed> $response
+     * @return array<string, mixed>
+     */
+    private function auditRow(array $response): array
+    {
+        $rows = $response['audit'];
+        self::assertIsArray($rows);
+        self::assertCount(1, $rows);
+        self::assertIsArray($rows[0]);
+
+        /** @var array<string, mixed> $row */
+        $row = $rows[0];
+
+        return $row;
     }
 }
