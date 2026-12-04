@@ -49,4 +49,12 @@ passed through the environment and never printed.
   JOOWP-64, which adds the disposable WordPress harness. `ci.yml` holds a commented placeholder.
   The matrix above covers PHP versions only.
 - **Boundary, port-contract, contract-drift and ability-parity gates**: arrive with JOOWP-51.
+
+- **The plugin bootstrap is not covered by any coverage gate yet.** `jooservices-core.php` is outside
+  the `<source>` include of `phpunit.xml` and is listed in `sonar.coverage.exclusions`, because it calls
+  WordPress functions and cannot run in the Unit suite. It is still analysed by PHPStan and PHPCS, which
+  is how two defects in it were found during review. The exclusion is temporary: the integration and
+  smoke suites that arrive with JOOWP-64 load the plugin inside a real WordPress, and the bootstrap must
+  be measured there. Until that lands, the project does not meet its own per-file coverage rule for this
+  one file, and saying so here is the point of this entry.
   No job exists for them, so none can pass vacuously.
