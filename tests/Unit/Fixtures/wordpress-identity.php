@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Stand-ins for the WordPress identity functions the adapter calls, so it can be tested
+ * without WordPress. The real behaviour is proved in the Integration suite.
+ */
+
+use JOOservices\Core\Tests\Unit\Fixtures\WordPressIdentity;
+
+if (!class_exists('WP_User')) {
+    class WP_User
+    {
+        public int $ID = 0;
+
+        public function __construct(int $id = 0)
+        {
+            $this->ID = $id;
+        }
+    }
+}
+
+if (!class_exists('WP_Error')) {
+    class WP_Error
+    {
+    }
+}
+
+if (!function_exists('wp_validate_auth_cookie')) {
+    function wp_validate_auth_cookie(string $cookie = '', string $scheme = ''): int|false
+    {
+        WordPressIdentity::$calls[] = 'wp_validate_auth_cookie:' . $scheme;
+
+        return WordPressIdentity::$cookieUser;
+    }
+
+    function wp_set_current_user(int $id): void
+    {
+        WordPressIdentity::$calls[] = 'wp_set_current_user:' . $id;
+    }
+
+    function wp_verify_nonce(string $nonce, string $action): int|false
+    {
+        WordPressIdentity::$calls[] = 'wp_verify_nonce:' . $nonce . ':' . $action;
+
+        return WordPressIdentity::$nonceResult;
+    }
+
+    function add_filter(string $hook, callable|string $callback): bool
+    {
+        WordPressIdentity::$calls[] = 'add_filter:' . $hook;
+        WordPressIdentity::$filterActive = true;
+
+        return true;
+    }
+
+    function remove_filter(string $hook, callable|string $callback): bool
+    {
+        WordPressIdentity::$calls[] = 'remove_filter:' . $hook;
+        WordPressIdentity::$filterActive = false;
+
+        return true;
+    }
+
+    function wp_authenticate_application_password(mixed $input, string $username, string $password): WP_User|WP_Error
+    {
+        WordPressIdentity::$calls[] = 'wp_authenticate_application_password:' . $username . ':' . $password;
+        WordPressIdentity::$filterActiveDuringAuthentication = WordPressIdentity::$filterActive;
+
+        return WordPressIdentity::$applicationPasswordUser === null
+            ? new WP_Error()
+            : new WP_User(WordPressIdentity::$applicationPasswordUser);
+    }
+
+    function user_can(int $user, string $capability): bool
+    {
+        WordPressIdentity::$calls[] = 'user_can:' . $user . ':' . $capability;
+
+        return in_array($capability, WordPressIdentity::$capabilities[$user] ?? [], true);
+    }
+}

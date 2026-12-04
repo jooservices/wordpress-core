@@ -15,6 +15,7 @@ final readonly class CapabilityContract
         public TransactionMode $transactionMode,
         public IdempotencyRule $idempotencyRule,
         public ExposureFlags $exposure,
+        public FieldPolicy $fieldPolicy = new FieldPolicy(),
     ) {
     }
 }

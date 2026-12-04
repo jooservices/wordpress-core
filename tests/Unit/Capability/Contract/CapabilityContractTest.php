@@ -8,6 +8,8 @@ use JOOservices\Core\Capability\Contract\AbilityExposure;
 use JOOservices\Core\Capability\Contract\CapabilityContract;
 use JOOservices\Core\Capability\Contract\CapabilityKey;
 use JOOservices\Core\Capability\Contract\ExposureFlags;
+use JOOservices\Core\Capability\Contract\FieldPolicy;
+use JOOservices\Core\Capability\Contract\FieldRule;
 use JOOservices\Core\Capability\Contract\IdempotencyRule;
 use JOOservices\Core\Capability\Contract\PolicyRequirement;
 use JOOservices\Core\Capability\Contract\SchemaReference;
@@ -46,6 +48,18 @@ final class CapabilityContractTest extends TestCase
         self::assertSame($exposure, $contract->exposure);
     }
 
+    public function testTheFieldPolicyIsTheNinthMemberAndDefaultsToRestrictingNothing(): void
+    {
+        $contract = $this->contract();
+
+        self::assertSame([], $contract->fieldPolicy->rules);
+
+        $policy = new FieldPolicy(new FieldRule('notes', new PolicyRequirement('manage_options')));
+        $restricted = $this->contract($policy);
+
+        self::assertSame($policy, $restricted->fieldPolicy);
+    }
+
     public function testEnumsExposeTheirClosedSets(): void
     {
         self::assertSame(
@@ -60,5 +74,23 @@ final class CapabilityContractTest extends TestCase
             ['none', 'idempotent', 'key_required'],
             array_map(static fn (IdempotencyRule $case): string => $case->value, IdempotencyRule::cases()),
         );
+    }
+
+    private function contract(?FieldPolicy $fieldPolicy = null): CapabilityContract
+    {
+        $arguments = [
+            CapabilityKey::fromString('settings.get@v1'),
+            new SchemaReference('settings/get-input.json'),
+            new SchemaReference('settings/get-output.json'),
+            new PolicyRequirement('settings.read'),
+            SideEffectClass::PURE,
+            TransactionMode::NONE,
+            IdempotencyRule::IDEMPOTENT,
+            new ExposureFlags(true, new AbilityExposure(true, true), true),
+        ];
+
+        return $fieldPolicy === null
+            ? new CapabilityContract(...$arguments)
+            : new CapabilityContract(...$arguments, fieldPolicy: $fieldPolicy);
     }
 }
