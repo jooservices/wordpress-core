@@ -1,8 +1,8 @@
-.PHONY: precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0
+.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0
 
-precheck: validate lint test
+precheck: validate error-catalogue-check lint test
 
-verify: validate lint coverage-check
+verify: validate error-catalogue-check lint coverage-check
 
 validate:
 	composer validate --strict
@@ -15,6 +15,14 @@ lint:
 boundary:
 	vendor/bin/phpstan analyse --no-progress --configuration=tools/phpstan/boundary.neon
 	vendor/bin/phpunit --testsuite Architecture --no-coverage
+
+# Regenerate src/Error/Catalogue.php from src/Error/catalogue.json.
+error-catalogue:
+	php tools/generate-error-catalogue
+
+# Fails on a duplicate or malformed code, or when the checked-in Catalogue.php is stale.
+error-catalogue-check:
+	php tools/generate-error-catalogue --check
 
 test:
 	vendor/bin/phpunit --testsuite Unit --no-coverage

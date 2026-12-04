@@ -1,0 +1,50 @@
+[
+    {
+        "code": "joos.validation_failed",
+        "title": "Validation failed",
+        "status": 422,
+        "detail": "The request did not pass validation. See the errors member for each field."
+    },
+    {
+        "code": "joos.unauthenticated",
+        "title": "Authentication required",
+        "status": 401,
+        "detail": "The request needs valid credentials."
+    },
+    {
+        "code": "joos.forbidden",
+        "title": "Permission denied",
+        "status": 403,
+        "detail": "The caller is not permitted to perform this action."
+    },
+    {
+        "code": "joos.not_found",
+        "title": "Resource not found",
+        "status": 404,
+        "detail": "The requested resource does not exist."
+    },
+    {
+        "code": "joos.conflict",
+        "title": "Conflict",
+        "status": 409,
+        "detail": "The request conflicts with the current state of the resource."
+    },
+    {
+        "code": "joos.rate_limited",
+        "title": "Too many requests",
+        "status": 429,
+        "detail": "The caller has sent too many requests. Try again later."
+    },
+    {
+        "code": "joos.adapter_failed",
+        "title": "Upstream service failed",
+        "status": 502,
+        "detail": "A service this request depends on failed. Try again later."
+    },
+    {
+        "code": "joos.internal",
+        "title": "Internal error",
+        "status": 500,
+        "detail": "The request could not be completed."
+    }
+]
