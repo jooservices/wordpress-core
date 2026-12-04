@@ -146,8 +146,73 @@ if ($check) {
         fail("$target is stale or missing; run `make error-catalogue`.");
     }
 
-    printf("Error catalogue is current: %d code(s), no duplicate.\n", count($entries));
+    // The declaration is only the one source of every code if nothing else invents one.
+    // Without this, a joos.* code written straight into a class is tested, shipped and
+    // never described here, and a transport asked to render it falls back to joos.internal.
+    //
+    // Only the project's own declaration is held to this. A caller that passes its own
+    // paths is checking that declaration, not what src/ happens to use, which is what a
+    // test of this tool does with a fixture.
+    $undeclared = [];
+    $known = array_keys($entries);
+
+    foreach ($paths === [] ? sourceFiles($root . '/src') : [] as $file) {
+        $contents = (string) file_get_contents($file);
+
+        if (preg_match_all("/'(joos\\.[a-z0-9_.]+)'/", $contents, $found) !== false) {
+            foreach ($found[1] as $code) {
+                if (!in_array($code, $known, true)) {
+                    $undeclared[$code] = $file;
+                }
+            }
+        }
+    }
+
+    if ($undeclared !== []) {
+        fail(...array_map(
+            static fn (string $code, string $file): string =>
+                "$code is used in $file and is not declared in the catalogue",
+            array_keys($undeclared),
+            array_values($undeclared),
+        ));
+    }
+
+    printf(
+        "Error catalogue is current: %d code(s), no duplicate, none used undeclared.\n",
+        count($entries),
+    );
     exit(0);
+}
+
+/**
+ * Every PHP file under a directory, recursively.
+ *
+ * @return list<string>
+ */
+function sourceFiles(string $directory): array
+{
+    $found = [];
+    $items = scandir($directory);
+
+    foreach ($items === false ? [] : $items as $item) {
+        if ($item === '.' || $item === '..') {
+            continue;
+        }
+
+        $path = $directory . '/' . $item;
+
+        if (is_dir($path)) {
+            $found = array_merge($found, sourceFiles($path));
+
+            continue;
+        }
+
+        if (str_ends_with($path, '.php')) {
+            $found[] = $path;
+        }
+    }
+
+    return $found;
 }
 
 file_put_contents($target, $generated);

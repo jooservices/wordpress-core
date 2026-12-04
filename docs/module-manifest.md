@@ -101,3 +101,27 @@ A table is owned when the ledger has it. That is every Core table, and every tab
 | `not json` | `joos.module.malformed` | `Manifest field "manifest" is not valid JSON.` |
 | `unreadable manifest` | `joos.module.malformed` | `Manifest field "manifest" could not be read from "%s".` |
 | `running core` | `joos.module.malformed` | `Running Core version "%s" is not a stable version.` |
+
+## Why the version range is parsed here rather than by a library
+
+`composer/semver` is the reference implementation and would have been the reuse, but Core ships
+every runtime dependency into a site and prefixes it, so each one is a decision about the shipped
+artifact and not only about this file. The range support here is therefore a documented subset —
+caret, tilde, comparators, `*`, a wildcard patch, `||`, and comma or space as AND — and anything
+outside it, a pre-release, build metadata or `==` among them, is **refused rather than guessed**,
+which is the property that makes a small implementation safe in a gate that decides whether a
+module may load. The subset was measured against sixteen range-and-version pairs including the
+caret-below-1.0 rule, where a caret pins the minor rather than the major.
+
+If a module ever needs a range this subset cannot express, add `composer/semver` and delete this
+code rather than widening the parser by hand.
+
+## Error codes
+
+The four refusals use `joos.module.core_range`, `joos.module.capability_collision`,
+`joos.module.table_collision` and `joos.module.malformed`. Each is declared in
+`src/Error/catalogue.json` like every other `joos.*` code, and `make error-catalogue-check` now
+fails when a code is used in `src/` without being declared there. The status on each entry is what
+a transport would answer if one surfaced the refusal; the validator itself runs at module load, not
+in a request.
+

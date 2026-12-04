@@ -141,4 +141,31 @@ final class CatalogueToolTest extends TestCase
 
         return [$status, $output];
     }
+
+    public function testTheProjectCheckRefusesACodeUsedWithoutBeingDeclared(): void
+    {
+        // Without this the catalogue is the one source of every code only by convention:
+        // a joos.* code written straight into a class is tested, shipped and never
+        // described, and a transport asked to render it answers joos.internal instead.
+        $file = dirname(__DIR__, 3) . '/src/Module/ManifestException.php';
+        $original = (string) file_get_contents($file);
+
+        try {
+            file_put_contents($file, str_replace(
+                "declare(strict_types=1);",
+                "declare(strict_types=1);\n\n// 'joos.module.declared_nowhere'",
+                $original,
+            ));
+
+            [$status, $output] = $this->runTool(['--check'], false);
+
+            self::assertSame(1, $status, $output);
+            self::assertStringContainsString('joos.module.declared_nowhere', $output);
+            self::assertStringContainsString('not declared in the catalogue', $output);
+        } finally {
+            file_put_contents($file, $original);
+        }
+
+        self::assertSame(0, $this->runTool(['--check'], false)[0]);
+    }
 }
