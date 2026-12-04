@@ -1,4 +1,4 @@
-.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 vendor-prefix vendor-prefix-check spike-prefixed-tree
+.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 vendor-prefix vendor-prefix-check spike-prefixed-tree container-compile container-compile-check
 
 precheck: validate error-catalogue-check lint test
 
@@ -71,3 +71,17 @@ vendor-prefix-check:
 # tree. Records docs/evidence/prefixed-tree-woocommerce-yoast.md.
 spike-prefixed-tree:
 	tools/spikes/prefixed-tree/run.sh
+
+# Compiles the service graph to build/container-<hash>.php, where the hash covers
+# the active module set and their versions declared in joos-modules.json. The output
+# runs with psr/container alone; Symfony, the compiler, is a development dependency.
+container-compile:
+	php tools/container-compile
+
+# Two checks of one file. The first reads it, which is what a fixture can stand in
+# for; the second loads it in a separate process where no Symfony package is
+# reachable and makes it resolve a service, because a file can pass every structural
+# check and still fail to load.
+container-compile-check:
+	php tools/check-container-compile
+	php tools/container-compile-probe.php

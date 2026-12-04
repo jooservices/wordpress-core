@@ -1,0 +1,223 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Compile the service graph to one plain PHP container.
+ *
+ * Usage: php tools/container-compile [manifest.json] [buildDir]
+ *
+ * Reads the active module set and their versions from the manifest, computes the
+ * content hash that covers them, compiles the service graph with Symfony's
+ * ContainerBuilder (a development dependency), and writes build/container-<hash>.php.
+ * The output is a PSR-11 container: it runs with psr/container alone and references
+ * no Symfony class, so the runtime never sees the compiler.
+ *
+ * The build is idempotent: the same manifest produces the same hash and the same
+ * bytes, and stale container-*.php files from an earlier hash are removed.
+ */
+
+declare(strict_types=1);
+
+use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Container\AliasDefinition;
+use JOOservices\Core\Container\ContainerCompiler;
+use JOOservices\Core\Container\ContainerHash;
+use JOOservices\Core\Container\ServiceDefinition;
+use JOOservices\Core\Container\ServiceReference;
+use JOOservices\Core\Http\Problem\ProblemRenderer;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
+
+$root = dirname(__DIR__);
+$manifest = $argv[1] ?? $root . '/joos-modules.json';
+$buildDir = $argv[2] ?? $root . '/build';
+
+$autoload = $root . '/vendor/autoload.php';
+
+if (!is_file($autoload)) {
+    fwrite(STDERR, "container-compile: the dependencies are not installed; run `composer install` first.\n");
+    exit(1);
+}
+
+require $autoload;
+
+$modules = readModules($manifest);
+$hash = ContainerHash::compute($modules);
+
+$builder = new ContainerBuilder();
+registerServices($builder);
+$builder->compile();
+
+[$services, $aliases] = definitions($builder);
+
+$source = (new ContainerCompiler())->compile($services, $aliases);
+
+if (!is_dir($buildDir) && !mkdir($buildDir, 0775, true) && !is_dir($buildDir)) {
+    fwrite(STDERR, sprintf("container-compile: could not create %s.\n", $buildDir));
+    exit(1);
+}
+
+foreach (glob($buildDir . '/container-*.php') ?: [] as $stale) {
+    unlink($stale);
+}
+
+$outFile = $buildDir . '/container-' . $hash . '.php';
+
+if (file_put_contents($outFile, $source) === false) {
+    fwrite(STDERR, sprintf("container-compile: could not write %s.\n", $outFile));
+    exit(1);
+}
+
+printf("container-compile: hash %s\n", $hash);
+printf("container-compile: wrote %s (%d active module(s)).\n", $outFile, count($modules));
+
+/**
+ * The active module set and their versions, in declaration order.
+ *
+ * @return list<array{name: string, version: string}>
+ */
+function readModules(string $path): array
+{
+    $json = is_file($path) ? file_get_contents($path) : false;
+
+    if ($json === false) {
+        fail(sprintf('%s cannot be read.', $path));
+    }
+
+    try {
+        $declared = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
+    } catch (JsonException $e) {
+        fail(sprintf('%s is not valid JSON: %s', $path, $e->getMessage()));
+    }
+
+    if (!is_array($declared) || !is_array($declared['modules'] ?? null)) {
+        fail(sprintf('%s must declare a "modules" list.', $path));
+    }
+
+    /** @var list<mixed> $entries */
+    $entries = array_values($declared['modules']);
+
+    if ($entries === []) {
+        fail(sprintf('%s declares no active module.', $path));
+    }
+
+    $modules = [];
+    $seen = [];
+
+    foreach ($entries as $index => $entry) {
+        if (!is_array($entry)) {
+            fail(sprintf('%s: module %d is not an object.', $path, $index));
+        }
+
+        $name = $entry['name'] ?? null;
+        $version = $entry['version'] ?? null;
+
+        if (!is_string($name) || trim($name) === '') {
+            fail(sprintf('%s: module %d needs a non-empty name.', $path, $index));
+        }
+
+        if (!is_string($version) || trim($version) === '') {
+            fail(sprintf('%s: module "%s" needs a non-empty version.', $path, $name));
+        }
+
+        if (isset($seen[$name])) {
+            fail(sprintf('%s: module "%s" is declared twice.', $path, $name));
+        }
+        $seen[$name] = true;
+
+        $modules[] = ['name' => $name, 'version' => $version];
+    }
+
+    return $modules;
+}
+
+/**
+ * The service graph Core ships with. Modules contribute their own services in the
+ * kernel story; the build step wires Core's own here.
+ */
+function registerServices(ContainerBuilder $builder): void
+{
+    $builder->register(CapabilityRegistry::class, CapabilityRegistry::class)->setPublic(true);
+    $builder->register(ProblemRenderer::class, ProblemRenderer::class)->setPublic(true);
+}
+
+/**
+ * The compiled Symfony definitions as the plain model the compiler consumes.
+ *
+ * @return array{0: list<ServiceDefinition>, 1: list<AliasDefinition>}
+ */
+function definitions(ContainerBuilder $builder): array
+{
+    $services = [];
+    $aliases = [];
+
+    foreach ($builder->getDefinitions() as $id => $definition) {
+        // Symfony adds a synthetic "service_container" for the container itself;
+        // abstract and synthetic definitions cannot be constructed, so none belong
+        // in the compiled file.
+        if (!$definition->isPublic() || $definition->isSynthetic() || $definition->isAbstract()) {
+            continue;
+        }
+
+        $class = $definition->getClass();
+
+        if ($class === null) {
+            fail(sprintf('service "%s" has no class after compilation.', $id));
+        }
+
+        $factory = $definition->getFactory();
+
+        if (is_array($factory)) {
+            $target = $factory[0] instanceof Reference
+                ? new ServiceReference((string) $factory[0])
+                : (string) $factory[0];
+            $factory = [$target, (string) $factory[1]];
+        }
+
+        $services[] = new ServiceDefinition(
+            (string) $id,
+            $class,
+            array_map(mapArgument(...), $definition->getArguments()),
+            $factory,
+            $definition->isShared(),
+        );
+    }
+
+    foreach ($builder->getAliases() as $id => $alias) {
+        if (!$alias->isPublic()) {
+            continue;
+        }
+
+        $aliases[] = new AliasDefinition((string) $id, (string) $alias);
+    }
+
+    return [$services, $aliases];
+}
+
+/**
+ * Convert a compiled Symfony argument into the plain model, recursively.
+ */
+function mapArgument(mixed $value): mixed
+{
+    if ($value instanceof Reference) {
+        return new ServiceReference((string) $value);
+    }
+
+    if (is_array($value)) {
+        $mapped = [];
+
+        foreach ($value as $key => $item) {
+            $mapped[$key] = mapArgument($item);
+        }
+
+        return $mapped;
+    }
+
+    return $value;
+}
+
+function fail(string $message): never
+{
+    fwrite(STDERR, 'container-compile: ' . $message . "\n");
+    exit(1);
+}
