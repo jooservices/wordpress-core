@@ -73,6 +73,25 @@ copyDirectory($root . '/vendor/opis/string/res', $output . '/vendor/opis/string/
 
 rewriteSourceTree($root . '/src', $output . '/src');
 
+// The plugin entry is the repository's, with its autoloader path re-pointed at the
+// tree's standalone autoload.php. A step beside this tool owns that one-line rewrite
+// so it can assert what it found and fail loudly when the entry changes underneath it.
+$entryCommand = sprintf(
+    '%s %s %s %s 2>&1',
+    escapeshellarg(PHP_BINARY),
+    escapeshellarg($root . '/tools/vendor-prefix-entry'),
+    escapeshellarg($root . '/jooservices-core.php'),
+    escapeshellarg($output . '/jooservices-core.php'),
+);
+$entryOutput = [];
+$entryCode = 0;
+exec($entryCommand, $entryOutput, $entryCode);
+
+if ($entryCode !== 0) {
+    fwrite(STDERR, implode("\n", $entryOutput) . "\n");
+    exit($entryCode);
+}
+
 file_put_contents($output . '/NOTICE', noticeText());
 file_put_contents($output . '/autoload.php', autoloadSource());
 
