@@ -1,4 +1,4 @@
-.PHONY: precheck verify validate lint test test-coverage coverage-check assets assets-check smoke phase0
+.PHONY: precheck verify validate lint test test-integration test-coverage coverage-check assets assets-check smoke phase0
 
 precheck: validate lint test
 
@@ -12,6 +12,10 @@ lint:
 
 test:
 	vendor/bin/phpunit --testsuite Unit --no-coverage
+
+# Needs the disposable WordPress: run tools/test-wordpress up first.
+test-integration:
+	vendor/bin/phpunit --testsuite Integration --no-coverage
 
 smoke:
 	vendor/bin/phpunit --testsuite Smoke --no-coverage
