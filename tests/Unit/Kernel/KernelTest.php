@@ -9,14 +9,32 @@ use JOOservices\Core\Container\RuntimeContainer;
 use JOOservices\Core\Http\Problem\ProblemRenderer;
 use JOOservices\Core\Tests\Unit\Cli\WpCliProbe;
 use JOOservices\Core\Kernel\Kernel;
+use ReflectionMethod;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 final class KernelTest extends TestCase
 {
+    /** @var list<string> */
+    private array $roots = [];
+
     protected function tearDown(): void
     {
         unset($GLOBALS['wpdb'], $GLOBALS['joos_actions']);
+
+        foreach ($this->roots as $root) {
+            foreach (glob($root . '/build/*') ?: [] as $file) {
+                unlink($file);
+            }
+
+            foreach (glob($root . '/*') ?: [] as $entry) {
+                is_dir($entry) ? rmdir($entry) : unlink($entry);
+            }
+
+            rmdir($root);
+        }
+
+        $this->roots = [];
     }
 
     public function testTheContainerIsUnavailableBeforeBoot(): void
@@ -34,8 +52,12 @@ final class KernelTest extends TestCase
 
         self::assertFalse(Kernel::booted());
 
-        Kernel::boot();
-        Kernel::boot();
+        // An empty root of this test's own: the package root would make the result depend
+        // on whether anyone had run the build, since build/ is not in the repository.
+        $root = $this->emptyRoot();
+
+        Kernel::bootFrom($root);
+        Kernel::bootFrom($root);
 
         self::assertTrue(Kernel::booted());
         self::assertInstanceOf(RuntimeContainer::class, Kernel::container());
@@ -46,9 +68,43 @@ final class KernelTest extends TestCase
         $actions = $GLOBALS['joos_actions'];
         self::assertIsArray($actions);
         self::assertSame(['admin_notices', 'admin_notices'], array_column($actions, 0));
+
+        // The entry WordPress calls, after a boot: it must change nothing, which is what
+        // keeps a second plugins_loaded from registering the adapters twice.
+        Kernel::boot();
+
+        self::assertInstanceOf(RuntimeContainer::class, Kernel::container());
+        self::assertSame(['joos core migrate', 'joos core doctor'], array_column(WpCliProbe::$commands, 0));
+        self::assertSame(['admin_notices', 'admin_notices'], array_column((array) $GLOBALS['joos_actions'], 0));
     }
 
-    private function defineWordPressStubs(): void
+    public function testBootTakesNoArgumentSoAWordPressHookCannotChangeWhereItLooks(): void
+    {
+        // WordPress passes the hook's own argument to every callback, an empty string for
+        // plugins_loaded. A parameter on boot() would be filled with it, and the kernel
+        // would look for the compiled container in the wrong place on every real request.
+        $boot = new ReflectionMethod(Kernel::class, 'boot');
+
+        self::assertSame(0, $boot->getNumberOfParameters());
+    }
+
+    /**
+     * A directory of this test's own, with no compiled container in it.
+     */
+    private function emptyRoot(): string
+    {
+        $root = sys_get_temp_dir() . '/joos-kernel-' . bin2hex(random_bytes(6));
+
+        if (!mkdir($root)) {
+            throw new RuntimeException('Could not create a root for the test.');
+        }
+
+        $this->roots[] = $root;
+
+        return $root;
+    }
+
+    private function defineWordPressStubs(bool $withWpCli = true): void
     {
         require_once __DIR__ . '/../Fixtures/wpdb.php';
         $GLOBALS['wpdb'] = new \wpdb();
@@ -69,7 +125,7 @@ final class KernelTest extends TestCase
             );
         }
 
-        if (!class_exists('WP_CLI', false)) {
+        if ($withWpCli && !class_exists('WP_CLI', false)) {
             $this->defineFunction(
                 <<<'PHP'
                 class WP_CLI
