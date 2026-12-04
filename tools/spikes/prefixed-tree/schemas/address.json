@@ -1,0 +1,14 @@
+{
+    "type": "object",
+    "properties": {
+        "zip": {
+            "type": "string",
+            "pattern": "^[0-9]{5}$"
+        },
+        "city": {
+            "type": "string",
+            "minLength": 4
+        }
+    },
+    "required": ["zip"]
+}

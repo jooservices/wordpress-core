@@ -1,0 +1,483 @@
+{
+    "meta": {
+        "measured_at": "2026-12-04T18:14:47+00:00",
+        "wp_image": "wordpress:7.1.5-php8.3-apache",
+        "wp_image_id": "sha256:5514072bf6fadd563e98959724880fbc0afb99455a8644e878d373aabf7706d5",
+        "wpcli_php": "8.5.13",
+        "wpcli_image": "wordpress:cli-php8.5",
+        "php_cli": "8.3.37",
+        "prefixed_files": 266
+    },
+    "pins": {
+        "WP_IMAGE": "wordpress:7.1.5-php8.3-apache",
+        "WP_VERSION": "7.1.5",
+        "PHP_VERSION": "8.3.37",
+        "WPCLI_IMAGE": "wordpress:cli-php8.5",
+        "WOOCOMMERCE_VERSION": "11.3.1",
+        "YOAST_SLUG": "wordpress-seo",
+        "YOAST_VERSION": "29.0",
+        "OPIS_JSON_SCHEMA_VERSION": "2.6.3",
+        "OPIS_STRING_VERSION": "2.2.0",
+        "OPIS_URI_VERSION": "1.2.0"
+    },
+    "observed": {
+        "wordpress": "7.1.5",
+        "php_cli": "8.3.37",
+        "php_apache": "8.3.37",
+        "php_apache_sapi": "apache2handler",
+        "php_probe": "8.3.37",
+        "php_probe_sapi": "cli",
+        "woocommerce": "11.3.1",
+        "yoast": "29.0",
+        "core": "0.1.0",
+        "plugins_active": [
+            "jooservices-core/jooservices-core.php",
+            "woocommerce/woocommerce.php",
+            "wordpress-seo/wp-seo.php"
+        ],
+        "core_install": "prefixed-tree",
+        "core_autoload": "autoload.php",
+        "composer_autoload_present": false
+    },
+    "bundled_packages": [
+        {
+            "name": "opis/json-schema",
+            "version": "2.6.3"
+        },
+        {
+            "name": "opis/string",
+            "version": "2.2.0"
+        },
+        {
+            "name": "opis/uri",
+            "version": "1.2.0"
+        }
+    ],
+    "plugins": {
+        "woocommerce": {
+            "php_files": 3659,
+            "classes": 2927,
+            "functions": 4325,
+            "packages": {
+                "opis/json-schema": {
+                    "shipped": true,
+                    "versions": [
+                        "2.6.0",
+                        "2.6.0.0"
+                    ],
+                    "namespaces": [
+                        "Opis\\JsonSchema",
+                        "Opis\\JsonSchema\\Errors",
+                        "Opis\\JsonSchema\\Exceptions",
+                        "Opis\\JsonSchema\\Filters",
+                        "Opis\\JsonSchema\\Formats",
+                        "Opis\\JsonSchema\\Info",
+                        "Opis\\JsonSchema\\KeywordValidators",
+                        "Opis\\JsonSchema\\Keywords",
+                        "Opis\\JsonSchema\\Parsers",
+                        "Opis\\JsonSchema\\Parsers\\Drafts",
+                        "Opis\\JsonSchema\\Parsers\\KeywordValidators",
+                        "Opis\\JsonSchema\\Parsers\\Keywords",
+                        "Opis\\JsonSchema\\Parsers\\Pragmas",
+                        "Opis\\JsonSchema\\Pragmas",
+                        "Opis\\JsonSchema\\Resolvers",
+                        "Opis\\JsonSchema\\Schemas",
+                        "Opis\\JsonSchema\\Variables"
+                    ],
+                    "mentions": [
+                        {
+                            "file": "packages/blueprint/composer.json",
+                            "constraint": "^2.3"
+                        }
+                    ]
+                },
+                "opis/string": {
+                    "shipped": true,
+                    "versions": [
+                        "2.1.0",
+                        "2.1.0.0"
+                    ],
+                    "namespaces": [
+                        "Opis\\String",
+                        "Opis\\String\\Exception"
+                    ],
+                    "mentions": [
+                        {
+                            "file": "vendor/opis/uri/composer.json",
+                            "constraint": "^2.0"
+                        },
+                        {
+                            "file": "vendor/opis/json-schema/composer.json",
+                            "constraint": "^2.1"
+                        }
+                    ]
+                },
+                "opis/uri": {
+                    "shipped": true,
+                    "versions": [
+                        "1.1.0",
+                        "1.1.0.0"
+                    ],
+                    "namespaces": [
+                        "Opis\\Uri"
+                    ],
+                    "mentions": [
+                        {
+                            "file": "vendor/opis/json-schema/composer.json",
+                            "constraint": "^1.0"
+                        }
+                    ]
+                }
+            }
+        },
+        "wordpress-seo": {
+            "php_files": 1723,
+            "classes": 1677,
+            "functions": 503,
+            "packages": {
+                "opis/json-schema": {
+                    "shipped": false,
+                    "versions": [],
+                    "namespaces": [],
+                    "mentions": []
+                },
+                "opis/string": {
+                    "shipped": false,
+                    "versions": [],
+                    "namespaces": [],
+                    "mentions": []
+                },
+                "opis/uri": {
+                    "shipped": false,
+                    "versions": [],
+                    "namespaces": [],
+                    "mentions": []
+                }
+            }
+        },
+        "jooservices-core": {
+            "php_files": 260,
+            "classes": 254,
+            "functions": 64,
+            "packages": {
+                "opis/json-schema": {
+                    "shipped": true,
+                    "versions": [],
+                    "namespaces": [
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Errors",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Exceptions",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Filters",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Formats",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Info",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\KeywordValidators",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Keywords",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Parsers",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Parsers\\Drafts",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Parsers\\KeywordValidators",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Parsers\\Keywords",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Parsers\\Pragmas",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Pragmas",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Resolvers",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Schemas",
+                        "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Variables"
+                    ],
+                    "mentions": []
+                },
+                "opis/string": {
+                    "shipped": true,
+                    "versions": [],
+                    "namespaces": [
+                        "JOOservices\\Core\\Vendor\\Opis\\String",
+                        "JOOservices\\Core\\Vendor\\Opis\\String\\Exception"
+                    ],
+                    "mentions": []
+                },
+                "opis/uri": {
+                    "shipped": true,
+                    "versions": [],
+                    "namespaces": [
+                        "JOOservices\\Core\\Vendor\\Opis\\Uri"
+                    ],
+                    "mentions": []
+                }
+            }
+        }
+    },
+    "collisions": [],
+    "neighbour_overlaps": {
+        "total": 11,
+        "items": [
+            {
+                "kind": "class",
+                "name": "Composer\\Autoload\\ClassLoader",
+                "locations": {
+                    "woocommerce": "vendor/composer/ClassLoader.php",
+                    "wordpress-seo": "vendor/composer/ClassLoader.php"
+                }
+            },
+            {
+                "kind": "class",
+                "name": "Composer\\InstalledVersions",
+                "locations": {
+                    "woocommerce": "vendor/composer/InstalledVersions.php",
+                    "wordpress-seo": "vendor/composer/InstalledVersions.php"
+                }
+            },
+            {
+                "kind": "function",
+                "name": "cleanup",
+                "locations": {
+                    "woocommerce": "includes/class-wc-rate-limiter.php",
+                    "wordpress-seo": "admin/import/plugins/class-import-squirrly.php"
+                }
+            },
+            {
+                "kind": "function",
+                "name": "extra_tablenav",
+                "locations": {
+                    "woocommerce": "packages/action-scheduler/classes/abstracts/ActionScheduler_Abstract_ListTable.php",
+                    "wordpress-seo": "admin/class-bulk-editor-list-table.php"
+                }
+            },
+            {
+                "kind": "function",
+                "name": "get_items",
+                "locations": {
+                    "woocommerce": "includes/rest-api/Controllers/Version3/class-wc-rest-crud-controller.php",
+                    "wordpress-seo": "admin/class-bulk-editor-list-table.php"
+                }
+            },
+            {
+                "kind": "function",
+                "name": "get_label",
+                "locations": {
+                    "woocommerce": "includes/class-wc-shipping-rate.php",
+                    "wordpress-seo": "admin/filters/class-cornerstone-filter.php"
+                }
+            },
+            {
+                "kind": "function",
+                "name": "get_meta_data",
+                "locations": {
+                    "woocommerce": "includes/class-wc-shipping-rate.php",
+                    "wordpress-seo": "admin/class-bulk-editor-list-table.php"
+                }
+            },
+            {
+                "kind": "function",
+                "name": "get_post_types",
+                "locations": {
+                    "woocommerce": "includes/rest-api/Controllers/Version1/class-wc-rest-products-v1-controller.php",
+                    "wordpress-seo": "admin/filters/class-cornerstone-filter.php"
+                }
+            },
+            {
+                "kind": "function",
+                "name": "get_taxonomy",
+                "locations": {
+                    "woocommerce": "includes/rest-api/Controllers/Version3/class-wc-rest-terms-controller.php",
+                    "wordpress-seo": "admin/taxonomy/class-taxonomy.php"
+                }
+            },
+            {
+                "kind": "function",
+                "name": "import",
+                "locations": {
+                    "woocommerce": "includes/import/class-wc-product-csv-importer.php",
+                    "wordpress-seo": "admin/import/plugins/class-import-aioseo-v4.php"
+                }
+            },
+            {
+                "kind": "function",
+                "name": "prepare_items",
+                "locations": {
+                    "woocommerce": "packages/action-scheduler/classes/ActionScheduler_ListTable.php",
+                    "wordpress-seo": "admin/class-bulk-editor-list-table.php"
+                }
+            }
+        ]
+    },
+    "core_unprefixed_opis": [],
+    "errors": {
+        "boot": [],
+        "capability": []
+    },
+    "fatal": null,
+    "pages": {
+        "baseline": {
+            "front": {
+                "id": "front",
+                "requested_url": "http://127.0.0.1:18487/",
+                "final_url": "http://127.0.0.1:18487/",
+                "status": 200,
+                "bytes": 77180,
+                "redirects": 0,
+                "authenticated": false,
+                "kernel": "not-booted",
+                "php": "8.3.37",
+                "sapi": "apache2handler",
+                "debug_log": "",
+                "debug_log_present": false,
+                "body_diagnostics": [],
+                "log_diagnostics": [],
+                "contains_title": true,
+                "contains_wpwrap": false,
+                "contains_plugins": {
+                    "woocommerce/woocommerce.php": false,
+                    "wordpress-seo/wp-seo.php": false,
+                    "jooservices-core/jooservices-core.php": false
+                }
+            },
+            "admin-dashboard": {
+                "id": "admin-dashboard",
+                "requested_url": "http://127.0.0.1:18487/wp-admin/index.php",
+                "final_url": "http://127.0.0.1:18487/wp-admin/admin.php?page=wpseo_installation_successful_free",
+                "status": 200,
+                "bytes": 226351,
+                "redirects": 2,
+                "authenticated": true,
+                "kernel": "not-booted",
+                "php": "8.3.37",
+                "sapi": "apache2handler",
+                "debug_log": "",
+                "debug_log_present": false,
+                "body_diagnostics": [],
+                "log_diagnostics": [],
+                "contains_title": true,
+                "contains_wpwrap": true,
+                "contains_plugins": {
+                    "woocommerce/woocommerce.php": false,
+                    "wordpress-seo/wp-seo.php": false,
+                    "jooservices-core/jooservices-core.php": false
+                }
+            },
+            "admin-plugins": {
+                "id": "admin-plugins",
+                "requested_url": "http://127.0.0.1:18487/wp-admin/plugins.php",
+                "final_url": "http://127.0.0.1:18487/wp-admin/plugins.php",
+                "status": 200,
+                "bytes": 245859,
+                "redirects": 0,
+                "authenticated": true,
+                "kernel": "not-booted",
+                "php": "8.3.37",
+                "sapi": "apache2handler",
+                "debug_log": "",
+                "debug_log_present": false,
+                "body_diagnostics": [],
+                "log_diagnostics": [],
+                "contains_title": true,
+                "contains_wpwrap": true,
+                "contains_plugins": {
+                    "woocommerce/woocommerce.php": true,
+                    "wordpress-seo/wp-seo.php": true,
+                    "jooservices-core/jooservices-core.php": false
+                }
+            }
+        },
+        "core": {
+            "front": {
+                "id": "front",
+                "requested_url": "http://127.0.0.1:18487/",
+                "final_url": "http://127.0.0.1:18487/",
+                "status": 200,
+                "bytes": 84979,
+                "redirects": 0,
+                "authenticated": false,
+                "kernel": "booted",
+                "php": "8.3.37",
+                "sapi": "apache2handler",
+                "debug_log": "",
+                "debug_log_present": false,
+                "body_diagnostics": [],
+                "log_diagnostics": [],
+                "contains_title": true,
+                "contains_wpwrap": false,
+                "contains_plugins": {
+                    "woocommerce/woocommerce.php": false,
+                    "wordpress-seo/wp-seo.php": false,
+                    "jooservices-core/jooservices-core.php": false
+                }
+            },
+            "admin-dashboard": {
+                "id": "admin-dashboard",
+                "requested_url": "http://127.0.0.1:18487/wp-admin/index.php",
+                "final_url": "http://127.0.0.1:18487/wp-admin/index.php",
+                "status": 200,
+                "bytes": 284787,
+                "redirects": 0,
+                "authenticated": true,
+                "kernel": "booted",
+                "php": "8.3.37",
+                "sapi": "apache2handler",
+                "debug_log": "",
+                "debug_log_present": false,
+                "body_diagnostics": [],
+                "log_diagnostics": [],
+                "contains_title": true,
+                "contains_wpwrap": true,
+                "contains_plugins": {
+                    "woocommerce/woocommerce.php": false,
+                    "wordpress-seo/wp-seo.php": false,
+                    "jooservices-core/jooservices-core.php": false
+                }
+            },
+            "admin-plugins": {
+                "id": "admin-plugins",
+                "requested_url": "http://127.0.0.1:18487/wp-admin/plugins.php",
+                "final_url": "http://127.0.0.1:18487/wp-admin/plugins.php",
+                "status": 200,
+                "bytes": 247455,
+                "redirects": 0,
+                "authenticated": true,
+                "kernel": "booted",
+                "php": "8.3.37",
+                "sapi": "apache2handler",
+                "debug_log": "",
+                "debug_log_present": false,
+                "body_diagnostics": [],
+                "log_diagnostics": [],
+                "contains_title": true,
+                "contains_wpwrap": true,
+                "contains_plugins": {
+                    "woocommerce/woocommerce.php": true,
+                    "wordpress-seo/wp-seo.php": true,
+                    "jooservices-core/jooservices-core.php": true
+                }
+            }
+        }
+    },
+    "activation": [
+        {
+            "plugin": "woocommerce/woocommerce.php",
+            "diagnostics": [
+                "Notice: Function _load_textdomain_just_in_time was called <strong>incorrectly</strong>. Translation loading for the <code>woocommerce</code> domain was triggered too early. This is usually an indicator for some code in the plugin or theme running too early. Translations should be loaded at the <code>init</code> action or later. Please see <a href=\"https://developer.wordpress.org/advanced-administration/debug/debug-wordpress/\">Debugging in WordPress</a> for more information. (This message was added in version 6.7.0.) in /var/www/html/wp-includes/functions.php on line 6260"
+            ]
+        },
+        {
+            "plugin": "wordpress-seo/wp-seo.php",
+            "diagnostics": []
+        },
+        {
+            "plugin": "jooservices-core/jooservices-core.php",
+            "diagnostics": []
+        }
+    ],
+    "capability": {
+        "kernel_booted": true,
+        "kernel_file": "/var/www/html/wp-content/plugins/jooservices-core/src/Kernel/Kernel.php",
+        "schema_loader_file": "/var/www/html/wp-content/plugins/jooservices-core/src/Capability/Schema/SchemaLoader.php",
+        "resolved_key": "spike.prefixed.answer@v1",
+        "input_schema": "person.json",
+        "schema_class": "JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\Schemas\\ObjectSchema",
+        "clean_violations": 0,
+        "failing_count": 1,
+        "failing_pointer": "/home/city",
+        "failing_message": "Minimum string length is 4, found 2",
+        "unprefixed_opis_loaded": false,
+        "php": "8.3.37",
+        "sapi": "cli"
+    },
+    "ac2_limit": "No transport adapter exists yet. The REST adapter is JOOWP-96. On this site, Core answering means the prefixed tree loads, the kernel boots, a capability resolves from the registry, and the schema loader validates a document. No REST route was added."
+}
