@@ -1,4 +1,4 @@
-.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0
+.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 vendor-prefix vendor-prefix-check
 
 precheck: validate error-catalogue-check lint test
 
@@ -52,3 +52,12 @@ assets:
 
 assets-check:
 	tools/check-reproducible
+
+# Prefixes the runtime dependencies under JOOservices\Core\Vendor and proves the
+# three acceptance criteria (no original namespace, licence/notice retained, no
+# prefixing tool shipped).
+vendor-prefix:
+	php tools/vendor-prefix
+
+vendor-prefix-check:
+	php tools/check-vendor-prefix build/vendor-prefixed

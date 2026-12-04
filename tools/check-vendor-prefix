@@ -1,0 +1,162 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Fail unless a prefixed vendor tree satisfies the three acceptance criteria:
+ *
+ *   AC1  no original vendor namespace ("Opis\") remains, except under Core's own
+ *        namespace "JOOservices\Core\Vendor\Opis\";
+ *   AC2  the Opis LICENSE and NOTICE files are retained and a NOTICE states that
+ *        the namespaces were prefixed;
+ *   AC3  the prefixing tool itself is absent from the shipped tree.
+ *
+ * Usage: php tools/check-vendor-prefix [tree]
+ *
+ * Exits 0 when the tree passes and prints "vendor prefix check: PASS", otherwise
+ * exits 1 and prints each problem to standard error.
+ */
+
+declare(strict_types=1);
+
+$tree = $argv[1] ?? null;
+
+if ($tree === null || $tree === '') {
+    $tree = dirname(__DIR__) . '/build/vendor-prefixed';
+}
+
+if (!is_dir($tree)) {
+    fwrite(STDERR, sprintf("vendor prefix check: no prefixed tree at %s.\n", $tree));
+    exit(1);
+}
+
+const PREFIX = 'JOOservices\\Core\\Vendor\\';
+const TARGET_NAMESPACE = 'JOOservices\\Core\\Vendor\\Opis\\';
+const ORIGINAL_NAMESPACE = 'Opis\\';
+const PREFIXING_TOOL = 'vendor/humbug/php-scoper';
+
+$problems = [];
+
+/**
+ * The tree as a flat list of file paths under $tree, recursive.
+ *
+ * @return list<string>
+ */
+$files = static function (string $root) use (&$files): array {
+    $found = [];
+    $items = scandir($root);
+
+    if ($items === false) {
+        return $found;
+    }
+
+    foreach ($items as $item) {
+        if ($item === '.' || $item === '..') {
+            continue;
+        }
+
+        $path = $root . '/' . $item;
+
+        if (is_dir($path) && !is_link($path)) {
+            $found = array_merge($found, $files($path));
+            continue;
+        }
+
+        $found[] = $path;
+    }
+
+    return $found;
+};
+
+$all = $files($tree);
+
+// AC1 — the original vendor namespace must not remain outside Core's own namespace.
+foreach ($all as $path) {
+    $contents = file_get_contents($path);
+
+    if ($contents === false) {
+        continue;
+    }
+
+    $line = containsOriginalNamespace($contents);
+
+    if ($line === 0) {
+        continue;
+    }
+
+    $problems[] = sprintf('original namespace at %s:%d', $path, $line);
+}
+
+// AC2 — the Opis licence and notice files are retained.
+$licenses = array_values(array_filter($all, static fn (string $path): bool => basename($path) === 'LICENSE'));
+$notices = array_values(array_filter($all, static fn (string $path): bool => basename($path) === 'NOTICE'));
+
+if ($licenses === []) {
+    $problems[] = 'no LICENSE file was retained in the tree';
+}
+
+if ($notices === []) {
+    $problems[] = 'no NOTICE file was retained in the tree';
+}
+
+// AC2 — a NOTICE states that the namespaces were prefixed.
+$notice = $tree . '/NOTICE';
+
+if (is_file($notice)) {
+    $text = file_get_contents($notice);
+
+    if ($text === false || !str_contains($text, 'prefixed') || !str_contains($text, TARGET_NAMESPACE)) {
+        $problems[] = sprintf('the NOTICE at %s does not state that the namespaces were prefixed', $notice);
+    }
+} else {
+    $problems[] = sprintf('the NOTICE at %s is missing', $notice);
+}
+
+// AC3 — the prefixing tool is a development dependency and is absent from the tree.
+if (is_dir($tree . '/' . PREFIXING_TOOL)) {
+    $problems[] = sprintf('the prefixing tool is present at %s/%s', $tree, PREFIXING_TOOL);
+}
+
+if ($problems !== []) {
+    foreach ($problems as $problem) {
+        fwrite(STDERR, 'vendor prefix check: ' . $problem . "\n");
+    }
+
+    fwrite(STDOUT, "vendor prefix check: FAIL\n");
+    exit(1);
+}
+
+fwrite(STDOUT, "vendor prefix check: PASS\n");
+exit(0);
+
+/**
+ * The 1-based line of the first occurrence of the original vendor namespace that
+ * is not already under Core's own namespace, or 0 when there is none.
+ *
+ * "Opis\" counts as the original namespace only when it starts a namespace
+ * segment (the next character is a letter or underscore). The generated
+ * autoloader spells the prefixed namespace as "Opis\\" inside a PHP string
+ * literal, which this skips.
+ */
+function containsOriginalNamespace(string $contents): int
+{
+    $offset = 0;
+
+    while (($position = strpos($contents, ORIGINAL_NAMESPACE, $offset)) !== false) {
+        $next = $position + strlen(ORIGINAL_NAMESPACE);
+
+        if ($next >= strlen($contents) || (!ctype_alpha($contents[$next]) && $contents[$next] !== '_')) {
+            $offset = $next;
+            continue;
+        }
+
+        $before = substr($contents, 0, $position);
+
+        if (!str_ends_with($before, PREFIX)) {
+            return substr_count(substr($contents, 0, $position), "\n") + 1;
+        }
+
+        $offset = $next;
+    }
+
+    return 0;
+}

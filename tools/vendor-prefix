@@ -1,0 +1,344 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Build the prefixed vendor tree.
+ *
+ * Prefixes the runtime dependencies (opis/json-schema, opis/string and opis/uri)
+ * under Core's own namespace, copies Core's own source with its references to
+ * those packages re-pointed at the prefixed namespace, retains the packages'
+ * licence and notice files, and writes a NOTICE that says the namespaces were
+ * prefixed. Finally it runs tools/check-vendor-prefix to prove the three
+ * acceptance criteria and reports what it produced.
+ *
+ * Usage: php tools/vendor-prefix
+ *
+ * The prefixing itself is done by humbug/php-scoper, a development dependency,
+ * configured in tools/vendor-prefix-scoper.inc.php.
+ */
+
+declare(strict_types=1);
+
+$root = dirname(__DIR__);
+$config = $root . '/tools/vendor-prefix-scoper.inc.php';
+$output = $root . '/build/vendor-prefixed';
+
+const TARGET_NAMESPACE = 'JOOservices\\Core\\Vendor\\Opis\\';
+const ORIGINAL_NAMESPACE = 'Opis\\';
+
+$scoper = $root . '/vendor/bin/php-scoper';
+
+if (!is_file($scoper)) {
+    fwrite(STDERR, "vendor-prefix: humbug/php-scoper is not installed; run `composer install` first.\n");
+    exit(1);
+}
+
+if (!is_dir($root . '/vendor/opis')) {
+    fwrite(STDERR, "vendor-prefix: the runtime dependencies are not installed; run `composer install` first.\n");
+    exit(1);
+}
+
+// Idempotent: rebuild from an empty output directory every time.
+removeTree($output);
+
+$command = sprintf(
+    '%s %s add-prefix --config=%s --force --no-interaction --quiet 2>&1',
+    escapeshellarg(PHP_BINARY),
+    escapeshellarg($scoper),
+    escapeshellarg($config),
+);
+$scoperOutput = [];
+$scoperCode = 0;
+exec($command, $scoperOutput, $scoperCode);
+
+if ($scoperCode !== 0) {
+    fwrite(STDERR, "vendor-prefix: php-scoper failed:\n" . implode("\n", $scoperOutput) . "\n");
+    exit(1);
+}
+
+// php-scoper writes a scoper-autoload.php beside the vendor directory that
+// expects Composer's own autoloader; the tree ships a standalone autoloader
+// instead, so this internal artifact is dropped.
+$scoperAutoload = $output . '/vendor/scoper-autoload.php';
+
+if (is_file($scoperAutoload)) {
+    unlink($scoperAutoload);
+}
+
+copyPackageMetadata('json-schema', hasNotice: true);
+copyPackageMetadata('string', hasNotice: true);
+copyPackageMetadata('uri', hasNotice: false);
+
+copyDirectory($root . '/vendor/opis/string/res', $output . '/vendor/opis/string/res');
+
+rewriteSourceTree($root . '/src', $output . '/src');
+
+file_put_contents($output . '/NOTICE', noticeText());
+file_put_contents($output . '/autoload.php', autoloadSource());
+
+$checkCommand = sprintf(
+    '%s %s %s 2>&1',
+    escapeshellarg(PHP_BINARY),
+    escapeshellarg($root . '/tools/check-vendor-prefix'),
+    escapeshellarg($output),
+);
+$checkOutput = [];
+$checkCode = 0;
+exec($checkCommand, $checkOutput, $checkCode);
+
+if ($checkCode !== 0) {
+    fwrite(STDOUT, implode("\n", $checkOutput) . "\n");
+    exit($checkCode);
+}
+
+$files = countFiles($output);
+$bytes = totalBytes($output);
+
+printf(
+    "vendor-prefix: wrote %d file(s) (%d bytes) to %s.\n",
+    $files,
+    $bytes,
+    $output,
+);
+printf("vendor-prefix: prefixed opis/json-schema, opis/string and opis/uri under %s.\n", TARGET_NAMESPACE);
+printf("%s\n", implode("\n", $checkOutput));
+
+/**
+ * Copy a package's licence and notice files into the prefixed tree.
+ */
+function copyPackageMetadata(string $package, bool $hasNotice): void
+{
+    $source = dirname(__DIR__) . '/vendor/opis/' . $package;
+    $target = dirname(__DIR__) . '/build/vendor-prefixed/vendor/opis/' . $package;
+
+    foreach ($hasNotice ? ['LICENSE', 'NOTICE'] : ['LICENSE'] as $file) {
+        $path = $source . '/' . $file;
+
+        if (!is_file($path)) {
+            fwrite(STDERR, sprintf("vendor-prefix: missing %s.\n", $path));
+            exit(1);
+        }
+
+        copy($path, $target . '/' . $file);
+    }
+}
+
+/**
+ * Copy a directory tree, rewriting the original vendor namespace in PHP files.
+ */
+function rewriteSourceTree(string $source, string $target): void
+{
+    $items = scandir($source);
+
+    if ($items === false) {
+        fwrite(STDERR, sprintf("vendor-prefix: could not read %s.\n", $source));
+        exit(1);
+    }
+
+    if (!is_dir($target) && !mkdir($target, 0777, true) && !is_dir($target)) {
+        fwrite(STDERR, sprintf("vendor-prefix: could not create %s.\n", $target));
+        exit(1);
+    }
+
+    foreach ($items as $item) {
+        if ($item === '.' || $item === '..') {
+            continue;
+        }
+
+        $from = $source . '/' . $item;
+        $to = $target . '/' . $item;
+
+        if (is_dir($from)) {
+            rewriteSourceTree($from, $to);
+            continue;
+        }
+
+        $contents = file_get_contents($from);
+
+        if ($contents === false) {
+            fwrite(STDERR, sprintf("vendor-prefix: could not read %s.\n", $from));
+            exit(1);
+        }
+
+        if (str_ends_with($from, '.php')) {
+            $contents = str_replace(ORIGINAL_NAMESPACE, TARGET_NAMESPACE, $contents);
+        }
+
+        file_put_contents($to, $contents);
+    }
+}
+
+/**
+ * Copy a directory tree verbatim.
+ */
+function copyDirectory(string $source, string $target): void
+{
+    $items = scandir($source);
+
+    if ($items === false) {
+        fwrite(STDERR, sprintf("vendor-prefix: could not read %s.\n", $source));
+        exit(1);
+    }
+
+    if (!is_dir($target) && !mkdir($target, 0777, true) && !is_dir($target)) {
+        fwrite(STDERR, sprintf("vendor-prefix: could not create %s.\n", $target));
+        exit(1);
+    }
+
+    foreach ($items as $item) {
+        if ($item === '.' || $item === '..') {
+            continue;
+        }
+
+        $from = $source . '/' . $item;
+        $to = $target . '/' . $item;
+
+        if (is_dir($from)) {
+            copyDirectory($from, $to);
+            continue;
+        }
+
+        copy($from, $to);
+    }
+}
+
+/**
+ * The NOTICE that states, for the shipped tree, that the namespaces were prefixed.
+ */
+function noticeText(): string
+{
+    return "Opis JSON Schema, Opis String and Opis Uri, bundled with JOOservices WordPress Core.\n"
+        . "\n"
+        . "The namespaces of these packages were prefixed at build time to " . TARGET_NAMESPACE . "\n"
+        . "by tools/vendor-prefix. Their original licence and attribution notices are retained\n"
+        . "under vendor/opis/.\n";
+}
+
+/**
+ * The PSR-4 autoloader that loads the prefixed tree without Composer.
+ */
+function autoloadSource(): string
+{
+    return <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+// @generated by tools/vendor-prefix. Do not edit.
+
+spl_autoload_register(static function (string $class): void {
+    $prefixes = [
+        'JOOservices\\Core\\Vendor\\Opis\\JsonSchema\\' => __DIR__ . '/vendor/opis/json-schema/src/',
+        'JOOservices\\Core\\Vendor\\Opis\\String\\' => __DIR__ . '/vendor/opis/string/src/',
+        'JOOservices\\Core\\Vendor\\Opis\\Uri\\' => __DIR__ . '/vendor/opis/uri/src/',
+        'JOOservices\\Core\\' => __DIR__ . '/src/',
+    ];
+
+    foreach ($prefixes as $prefix => $directory) {
+        if (!str_starts_with($class, $prefix)) {
+            continue;
+        }
+
+        $path = $directory . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+
+        if (is_file($path)) {
+            require $path;
+        }
+
+        return;
+    }
+});
+
+PHP;
+}
+
+/**
+ * Count the files under a directory, recursive.
+ */
+function countFiles(string $directory): int
+{
+    $count = 0;
+
+    foreach (treeFiles($directory) as $file) {
+        $count++;
+    }
+
+    return $count;
+}
+
+/**
+ * The total size in bytes of the files under a directory.
+ */
+function totalBytes(string $directory): int
+{
+    $bytes = 0;
+
+    foreach (treeFiles($directory) as $file) {
+        $size = filesize($file);
+        $bytes += $size === false ? 0 : $size;
+    }
+
+    return $bytes;
+}
+
+/**
+ * @return list<string>
+ */
+function treeFiles(string $directory): array
+{
+    $found = [];
+    $items = scandir($directory);
+
+    if ($items === false) {
+        return $found;
+    }
+
+    foreach ($items as $item) {
+        if ($item === '.' || $item === '..') {
+            continue;
+        }
+
+        $path = $directory . '/' . $item;
+
+        if (is_dir($path) && !is_link($path)) {
+            $found = array_merge($found, treeFiles($path));
+            continue;
+        }
+
+        $found[] = $path;
+    }
+
+    return $found;
+}
+
+/**
+ * Remove a directory tree, if present.
+ */
+function removeTree(string $directory): void
+{
+    if (!is_dir($directory)) {
+        return;
+    }
+
+    $items = scandir($directory);
+
+    if ($items === false) {
+        return;
+    }
+
+    foreach ($items as $item) {
+        if ($item === '.' || $item === '..') {
+            continue;
+        }
+
+        $path = $directory . '/' . $item;
+
+        if (is_dir($path) && !is_link($path)) {
+            removeTree($path);
+        } else {
+            unlink($path);
+        }
+    }
+
+    rmdir($directory);
+}
