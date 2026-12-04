@@ -1,0 +1,15 @@
+Installing dependencies from lock file (including require-dev)
+Verifying lock file contents can be installed on current platform.
+Your lock file does not contain a compatible set of packages. Please run composer update.
+
+  Problem 1
+    - symfony/filesystem is locked to version v8.2.0 and an update of this package was not requested.
+    - symfony/filesystem v8.2.0 requires php >=8.4.1 -> your php version (8.3.37) does not satisfy that requirement.
+  Problem 2
+    - symfony/var-exporter is locked to version v8.2.0 and an update of this package was not requested.
+    - symfony/var-exporter v8.2.0 requires php >=8.4.1 -> your php version (8.3.37) does not satisfy that requirement.
+  Problem 3
+    - symfony/config is locked to version v7.4.24 and an update of this package was not requested.
+    - symfony/config v7.4.24 requires symfony/filesystem ^7.1|^8.0 -> satisfiable by symfony/filesystem[v8.2.0].
+    - symfony/filesystem v8.2.0 requires php >=8.4.1 -> your php version (8.3.37) does not satisfy that requirement.
+

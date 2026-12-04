@@ -1,0 +1,1 @@
+{"php":"8.3.37","php_version_id":80337,"sapi":"cli","xdebug_mode":"","opcache_enable_cli":"0","runtime":"full","ok":false,"load_resolve_ns":105387,"phase":"load","error_class":"ParseError","error_message":"syntax error, unexpected token \"->\", expecting \";\"","error_file":"/app/generated/JoosSpikeContainer.php","error_line":71,"resolved_before_error":[]}

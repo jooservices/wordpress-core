@@ -1,0 +1,21 @@
+{
+    "name": "joos/spike-container",
+    "description": "JOOWP-76 measurement spike. Not a shipped package and not the Core kernel.",
+    "type": "project",
+    "require": {
+        "php": ">=8.3",
+        "psr/container": "^2.0"
+    },
+    "require-dev": {
+        "symfony/config": "^7.4",
+        "symfony/dependency-injection": "^7.4"
+    },
+    "autoload": {
+        "classmap": [
+            "graph/Graph.php"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

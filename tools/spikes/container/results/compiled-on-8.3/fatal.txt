@@ -1,0 +1,10 @@
+
+Fatal error: Uncaught Error: Call to undefined method Symfony\Component\VarExporter\ProxyHelper::generateLazyGhost() in /app/vendor/symfony/dependency-injection/LazyProxy/PhpDumper/LazyServiceDumper.php:61
+Stack trace:
+#0 /app/vendor/symfony/dependency-injection/Dumper/PhpDumper.php(2421): Symfony\Component\DependencyInjection\LazyProxy\PhpDumper\LazyServiceDumper->isProxyCandidate(Object(Symfony\Component\DependencyInjection\Definition), false, 'Joos\\Spike\\Cont...')
+#1 /app/vendor/symfony/dependency-injection/Dumper/PhpDumper.php(936): Symfony\Component\DependencyInjection\Dumper\PhpDumper->isProxyCandidate(Object(Symfony\Component\DependencyInjection\Definition), false, 'Joos\\Spike\\Cont...')
+#2 /app/vendor/symfony/dependency-injection/Dumper/PhpDumper.php(1135): Symfony\Component\DependencyInjection\Dumper\PhpDumper->addService('Joos\\Spike\\Cont...', Object(Symfony\Component\DependencyInjection\Definition))
+#3 /app/vendor/symfony/dependency-injection/Dumper/PhpDumper.php(225): Symfony\Component\DependencyInjection\Dumper\PhpDumper->addServices(Array)
+#4 /app/compile.php(51): Symfony\Component\DependencyInjection\Dumper\PhpDumper->dump(Array)
+#5 {main}
+  thrown in /app/vendor/symfony/dependency-injection/LazyProxy/PhpDumper/LazyServiceDumper.php on line 61

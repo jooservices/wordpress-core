@@ -1,0 +1,1 @@
+{"php":"8.4.28","php_version_id":80428,"sapi":"cli","xdebug_mode":"","opcache_enable_cli":"0","runtime":"psr","ok":false,"load_resolve_ns":272578,"phase":"load","error_class":"Error","error_message":"Class \"Symfony\\Component\\DependencyInjection\\Container\" not found","error_file":"/app/generated/JoosSpikeContainer.php","error_line":17,"resolved_before_error":[]}

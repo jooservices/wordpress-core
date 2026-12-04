@@ -1,0 +1,9 @@
+sha256:0aef6da39f5c7f236939891e0375448f5fb21afb56b6c98391deb6b852697b17
+PHP 8.5.13 (cli) (built: Nov 24 2026 04:20:21) (NTS)
+Copyright (c) The PHP Group
+Built by https://github.com/docker-library/php
+Zend Engine v4.5.13, Copyright (c) Zend Technologies
+    with Xdebug v3.5.3, Copyright (c) 2002-2026, by Derick Rethans
+    with Zend OPcache v8.5.13, Copyright (c), by Zend Technologies
+xdebug.mode=''
+opcache.enable_cli='0'
