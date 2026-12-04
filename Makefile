@@ -1,4 +1,4 @@
-.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 vendor-prefix vendor-prefix-check
+.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 vendor-prefix vendor-prefix-check spike-prefixed-tree
 
 precheck: validate error-catalogue-check lint test
 
@@ -66,3 +66,8 @@ vendor-prefix:
 vendor-prefix-check:
 	php tools/check-vendor-prefix build/vendor-prefixed
 	php tools/vendor-prefix-probe.php build/vendor-prefixed
+
+# Disposable site with the pinned WooCommerce and Yoast releases and the prefixed
+# tree. Records docs/evidence/prefixed-tree-woocommerce-yoast.md.
+spike-prefixed-tree:
+	tools/spikes/prefixed-tree/run.sh
