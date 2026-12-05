@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace JOOservices\Core\Tests\Unit\Adapter\WordPress\Rest;
 
 use JOOservices\Core\Adapter\WordPress\Rest\CapabilityRestRegistrar;
+use JOOservices\Core\Adapter\WordPress\Rest\RestExposureAdapter;
 use JOOservices\Core\Capability\Pipeline\CapabilityDispatcher;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
-use JOOservices\Core\Container\CoreServiceGraph;
-use JOOservices\Core\Container\RuntimeContainer;
 use JOOservices\Core\Http\Problem\ProblemRenderer;
+use JOOservices\Core\Tests\Unit\Capability\Pipeline\IdentityFixtures;
 use JOOservices\Core\Tests\Unit\Fixtures\RestProbe;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -35,14 +35,29 @@ final class CapabilityRestRegistrarTest extends TestCase
         unset($GLOBALS['wpdb']);
     }
 
-    public function testItHooksTheAdapterUsingTheCoreServiceGraph(): void
+    public function testItHooksTheAdapterUsingTheRegistrysServices(): void
     {
-        $definitions = CoreServiceGraph::definitions();
-        $container = new RuntimeContainer($definitions['services'], $definitions['aliases']);
+        $registry = new CapabilityRegistry();
+        $registry->register(IdentityFixtures::contract('manage_options'), IdentityFixtures::handlerContainer());
 
-        CapabilityRestRegistrar::register($container);
+        CapabilityRestRegistrar::register($this->container($this->services($registry)));
 
         self::assertSame(['rest_api_init'], array_column(RestProbe::$actions, 0));
+        self::assertSame([], RestProbe::$routes);
+
+        RestProbe::$currentAction = 'rest_api_init';
+        RestProbe::$actions[0][1]();
+
+        self::assertSame(['/capabilities/profile/get/v1'], $this->registeredRoutes());
+    }
+
+    public function testASiteWithoutAWordPressDatabaseHooksNothingAndReadsNoService(): void
+    {
+        unset($GLOBALS['wpdb']);
+
+        CapabilityRestRegistrar::register($this->container([]));
+
+        self::assertSame([], RestProbe::$actions);
     }
 
     /**
@@ -60,15 +75,44 @@ final class CapabilityRestRegistrarTest extends TestCase
     #[DataProvider('invalidServices')]
     public function testAnInvalidCoreServiceIsRefused(string $invalidService): void
     {
-        $definitions = CoreServiceGraph::definitions();
-        $container = new RuntimeContainer($definitions['services'], $definitions['aliases']);
-        $services = [
-            CapabilityRegistry::class => $container->get(CapabilityRegistry::class),
-            CapabilityDispatcher::class => $container->get(CapabilityDispatcher::class),
-            ProblemRenderer::class => $container->get(ProblemRenderer::class),
-        ];
+        $services = $this->services();
         $services[$invalidService] = new \stdClass();
-        $adapterContainer = new class ($services) implements ContainerInterface {
+        $adapterContainer = $this->container($services);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage($invalidService);
+
+        CapabilityRestRegistrar::register($adapterContainer);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function registeredRoutes(): array
+    {
+        return array_keys(RestProbe::$routes[RestExposureAdapter::NAMESPACE] ?? []);
+    }
+
+    /**
+     * @return array<class-string, object>
+     */
+    private function services(?CapabilityRegistry $registry = null): array
+    {
+        $registry ??= new CapabilityRegistry();
+
+        return [
+            CapabilityRegistry::class => $registry,
+            CapabilityDispatcher::class => StubbedDispatcher::over($registry),
+            ProblemRenderer::class => new ProblemRenderer(),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $services
+     */
+    private function container(array $services): ContainerInterface
+    {
+        return new class ($services) implements ContainerInterface {
             /** @param array<string, mixed> $services */
             public function __construct(private readonly array $services)
             {
@@ -84,10 +128,5 @@ final class CapabilityRestRegistrarTest extends TestCase
                 return isset($this->services[$id]);
             }
         };
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage($invalidService);
-
-        CapabilityRestRegistrar::register($adapterContainer);
     }
 }

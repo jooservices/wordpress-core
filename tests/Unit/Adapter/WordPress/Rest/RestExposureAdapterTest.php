@@ -53,6 +53,11 @@ final class RestExposureAdapterTest extends TestCase
 
         self::assertSame(['rest_api_init'], array_column(RestProbe::$actions, 0));
         self::assertSame([], RestProbe::$routes);
+
+        RestProbe::$currentAction = RestExposureAdapter::REGISTER_HOOK;
+        RestProbe::$actions[0][1]();
+
+        self::assertSame([], RestProbe::$routes, 'An empty registry has no routes to register.');
     }
 
     public function testNewlyAddedContractsAreWalkedAndUnexposedContractsAreSkipped(): void
@@ -221,6 +226,25 @@ final class RestExposureAdapterTest extends TestCase
         self::assertSame('joos.internal', $body['code']);
         self::assertSame($path, $body['instance']);
         self::assertStringNotContainsString('private implementation detail', json_encode($body, JSON_THROW_ON_ERROR));
+    }
+
+    public function testAFailureWhileBuildingTheResponseBecomesAnInternalProblemWithoutLeakingItsMessage(): void
+    {
+        $contract = $this->contract('reports.summary@v1');
+        $adapter = $this->adapter([$contract], [['id' => 1]]);
+        $path = RestExposureAdapter::NAMESPACE . CapabilityRoute::path($contract->key);
+        $callback = $this->restCallback($adapter, $contract);
+        RestProbe::$restUrlFailure = new RuntimeException('private link detail');
+
+        $response = $callback(new \WP_REST_Request('GET', $path));
+        $body = $response->get_data();
+        self::assertIsArray($body);
+
+        self::assertSame(500, $response->get_status());
+        self::assertSame('joos.internal', $body['code']);
+        self::assertSame($path, $body['instance']);
+        self::assertSame(RestProbe::$requestId, $response->get_headers()['x-request-id']);
+        self::assertStringNotContainsString('private link detail', json_encode($body, JSON_THROW_ON_ERROR));
     }
 
     /** @param list<CapabilityContract> $contracts */

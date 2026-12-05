@@ -59,13 +59,12 @@ final class SchemaValidator
      */
     private function unexpectedProperties(ValidationError $error): array
     {
-        if ($error->keyword() !== 'additionalProperties') {
-            return [];
-        }
-
         $named = $error->args()['properties'] ?? [];
 
-        if (!is_array($named)) {
+        // Opis types its arguments as mixed, and for this keyword it always sets a list of
+        // names. The type check only narrows that for the analyser, so it shares the one
+        // refusal below instead of standing as a branch of its own.
+        if ($error->keyword() !== 'additionalProperties' || !is_array($named)) {
             return [];
         }
 

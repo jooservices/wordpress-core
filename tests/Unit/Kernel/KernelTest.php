@@ -7,7 +7,9 @@ namespace JOOservices\Core\Tests\Unit\Kernel;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Container\RuntimeContainer;
 use JOOservices\Core\Http\Problem\ProblemRenderer;
+use JOOservices\Core\Tests\Unit\Capability\Pipeline\IdentityFixtures;
 use JOOservices\Core\Tests\Unit\Cli\WpCliProbe;
+use JOOservices\Core\Tests\Unit\Fixtures\RestRouteRecorder;
 use JOOservices\Core\Kernel\Kernel;
 use ReflectionMethod;
 use PHPUnit\Framework\TestCase;
@@ -47,6 +49,7 @@ final class KernelTest extends TestCase
     public function testBootLoadsFallbackAndRegistersWordPressAdaptersOnce(): void
     {
         $this->defineWordPressStubs();
+        require_once __DIR__ . '/../Fixtures/RestRouteRecorder.php';
         $GLOBALS['joos_actions'] = [];
         WpCliProbe::reset();
 
@@ -79,6 +82,23 @@ final class KernelTest extends TestCase
             ['admin_notices', 'admin_notices', 'rest_api_init'],
             array_column((array) $GLOBALS['joos_actions'], 0),
         );
+
+        // The hook the boot registered is what turns the kernel's own registry into routes.
+        $registry = Kernel::container()->get(CapabilityRegistry::class);
+        self::assertInstanceOf(CapabilityRegistry::class, $registry);
+        $registry->register(IdentityFixtures::contract('manage_options'), IdentityFixtures::handlerContainer());
+        $restHook = array_column($actions, 1)[2] ?? null;
+        self::assertIsCallable($restHook);
+
+        $restHook();
+
+        self::assertSame(['joos/v1/capabilities/profile/get/v1'], RestRouteRecorder::$routes);
+
+        RestRouteRecorder::$accepts = false;
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('profile.get@v1');
+
+        $restHook();
     }
 
     public function testBootTakesNoArgumentSoAWordPressHookCannotChangeWhereItLooks(): void

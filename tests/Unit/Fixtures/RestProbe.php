@@ -20,6 +20,8 @@ namespace JOOservices\Core\Tests\Unit\Fixtures {
 
     public static bool $routeRegistrationSucceeds = true;
 
+    public static ?\Throwable $restUrlFailure = null;
+
     public static function reset(): void
     {
         self::$actions = [];
@@ -28,6 +30,7 @@ namespace JOOservices\Core\Tests\Unit\Fixtures {
         self::$currentAction = '';
         self::$requestId = 'd34fda7e-f098-4ce0-b71e-50335c9a6a2a';
         self::$routeRegistrationSucceeds = true;
+        self::$restUrlFailure = null;
     }
     }
 }
@@ -128,6 +131,10 @@ namespace {
 
     function rest_url(string $route): string
     {
+        if (RestProbe::$restUrlFailure !== null) {
+            throw RestProbe::$restUrlFailure;
+        }
+
         return 'https://site.test/wp-json' . $route;
     }
 
