@@ -6,6 +6,10 @@ namespace JOOservices\Core\Tests\Unit\Module;
 
 use JOOservices\Core\Capability\Contract\AbilityExposure;
 use JOOservices\Core\Capability\Contract\CapabilityContract;
+use JOOservices\Core\Capability\Contract\CapabilityHandlerReference;
+use JOOservices\Core\Container\RuntimeContainer;
+use JOOservices\Core\Container\ServiceDefinition;
+use JOOservices\Core\Tests\Unit\Capability\Pipeline\Fixtures\StaticCapabilityHandler;
 use JOOservices\Core\Capability\Contract\CapabilityKey;
 use JOOservices\Core\Capability\Contract\ExposureFlags;
 use JOOservices\Core\Capability\Contract\IdempotencyRule;
@@ -106,7 +110,12 @@ final class ManifestValidatorTest extends TestCase
         $coreVersion = CoreVersion::fromPluginHeader($this->pluginFile());
         $registry = new CapabilityRegistry();
         $ledger = $this->accept($registry, $coreVersion, 'ledger', ['invoice.issue@v1'], []);
-        $registry->register($this->contract('invoice.issue@v1'));
+        $registry->register(
+            $this->contract('invoice.issue@v1'),
+            new RuntimeContainer([
+                new ServiceDefinition(StaticCapabilityHandler::class, StaticCapabilityHandler::class, [[]]),
+            ]),
+        );
 
         $exception = $this->refusal($this->validator($coreVersion, $registry, $ledger), $fixture);
 
@@ -120,7 +129,12 @@ final class ManifestValidatorTest extends TestCase
     public function testACapabilityRegisteredByCoreNamesCoreAndTheAskingModule(): void
     {
         $registry = new CapabilityRegistry();
-        $registry->register($this->contract('invoice.issue@v1'));
+        $registry->register(
+            $this->contract('invoice.issue@v1'),
+            new RuntimeContainer([
+                new ServiceDefinition(StaticCapabilityHandler::class, StaticCapabilityHandler::class, [[]]),
+            ]),
+        );
         $payload = $this->payload();
         $payload['capabilities'] = ['invoice.issue@v1'];
 
@@ -604,6 +618,7 @@ final class ManifestValidatorTest extends TestCase
     {
         return new CapabilityContract(
             CapabilityKey::fromString($key),
+            new CapabilityHandlerReference(StaticCapabilityHandler::class),
             new SchemaReference('invoice/issue-input.json'),
             new SchemaReference('invoice/issue-output.json'),
             new PolicyRequirement('invoice.issue'),
