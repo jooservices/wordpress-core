@@ -34,11 +34,60 @@ final class CheckVendorPrefixTest extends TestCase
         $this->write($tree . '/vendor/opis/json-schema/NOTICE', "Opis Json Schema\n");
         $this->write($tree . '/vendor/opis/json-schema/src/Validator.php', $this->namespaced('JsonSchema'));
         $this->write($tree . '/src/SchemaLoader.php', $this->imported('Validator'));
+        $this->write($tree . '/jooservices-core.php', self::entry());
+        $this->write($tree . '/vendor/psr/container/src/ContainerInterface.php', "<?php\n");
 
         [$code, $output] = $this->check($tree);
 
         self::assertSame(0, $code, $output);
         self::assertStringContainsString('PASS', $output);
+    }
+
+    public function testATreeWithoutThePsrContainerPackageIsRefused(): void
+    {
+        // Core's container implements Psr\Container\ContainerInterface, so a tree that does
+        // not ship it cannot boot. The integration suite found exactly that after the
+        // container landed: "Interface Psr\Container\ContainerInterface not found" inside
+        // the site, with every structural check passing.
+        $tree = $this->tree();
+        $this->write($tree . '/NOTICE', self::notice());
+        $this->write($tree . '/vendor/opis/json-schema/LICENSE', "Apache License, Version 2.0\n");
+        $this->write($tree . '/vendor/opis/json-schema/NOTICE', "Opis Json Schema\n");
+        $this->write($tree . '/vendor/opis/json-schema/src/Validator.php', $this->namespaced('JsonSchema'));
+        $this->write($tree . '/src/SchemaLoader.php', $this->imported('Validator'));
+        $this->write($tree . '/jooservices-core.php', self::entry());
+
+        [$code, $output] = $this->check($tree);
+
+        self::assertSame(1, $code, $output);
+        self::assertStringContainsString('psr/container', $output);
+    }
+
+    public function testFailsWhenTheEntryFileIsMissing(): void
+    {
+        $tree = $this->tree();
+        $this->write($tree . '/NOTICE', self::notice());
+        $this->write($tree . '/vendor/opis/json-schema/LICENSE', "Apache License, Version 2.0\n");
+        $this->write($tree . '/vendor/opis/json-schema/NOTICE', "Opis Json Schema\n");
+
+        [$code, $output] = $this->check($tree);
+
+        self::assertNotSame(0, $code);
+        self::assertStringContainsString('jooservices-core.php', $output);
+    }
+
+    public function testFailsWhenTheEntryStillRequiresTheVendorAutoloader(): void
+    {
+        $tree = $this->tree();
+        $this->write($tree . '/NOTICE', self::notice());
+        $this->write($tree . '/vendor/opis/json-schema/LICENSE', "Apache License, Version 2.0\n");
+        $this->write($tree . '/vendor/opis/json-schema/NOTICE', "Opis Json Schema\n");
+        $this->write($tree . '/jooservices-core.php', self::vendorAutoloadEntry());
+
+        [$code, $output] = $this->check($tree);
+
+        self::assertNotSame(0, $code);
+        self::assertStringContainsString('vendor/autoload.php', $output);
     }
 
     public function testFailsWhenTheOriginalNamespaceRemains(): void
@@ -106,6 +155,18 @@ final class CheckVendorPrefixTest extends TestCase
     {
         return 'The namespaces of the bundled Opis packages were prefixed to '
             . self::TARGET . " at build time.\n";
+    }
+
+    private static function entry(): string
+    {
+        return "<?php\n\n/**\n * Plugin Name: JOOservices WordPress Core\n * Version: 0.1.0\n"
+            . " * Text Domain: jooservices-core\n */\n\n\$autoload = __DIR__ . '/autoload.php';\n";
+    }
+
+    private static function vendorAutoloadEntry(): string
+    {
+        return "<?php\n\n/**\n * Plugin Name: JOOservices WordPress Core\n * Version: 0.1.0\n"
+            . " * Text Domain: jooservices-core\n */\n\n\$autoload = __DIR__ . '/vendor/autoload.php';\n";
     }
 
     private function namespaced(string $package): string
