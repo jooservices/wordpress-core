@@ -88,5 +88,17 @@
         "title": "Setting not exposed",
         "status": 403,
         "detail": "Core does not answer for that setting key."
+    },
+    {
+        "code": "joos.module.duplicate",
+        "title": "Module already registered",
+        "status": 409,
+        "detail": "Two modules registered the same key; the second registration was refused."
+    },
+    {
+        "code": "joos.module.registry_closed",
+        "title": "Module registry is closed",
+        "status": 409,
+        "detail": "A module was registered after the register_modules hook had finished."
     }
 ]
