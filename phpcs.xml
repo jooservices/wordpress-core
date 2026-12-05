@@ -7,4 +7,8 @@
     <file>tests</file>
     <!-- Stand-ins that imitate WordPress symbols and so cannot follow PSR naming. -->
     <exclude-pattern>tests/Unit/Fixtures/*</exclude-pattern>
+    <!-- Overrides two WP_Ability methods, whose snake_case names WordPress dictates. -->
+    <rule ref="PSR1.Methods.CamelCapsMethodName">
+        <exclude-pattern>src/Adapter/WordPress/Abilities/CallerScopedAbility.php</exclude-pattern>
+    </rule>
 </ruleset>

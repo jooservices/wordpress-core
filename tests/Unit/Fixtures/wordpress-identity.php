@@ -21,11 +21,7 @@ if (!class_exists('WP_User')) {
     }
 }
 
-if (!class_exists('WP_Error')) {
-    class WP_Error
-    {
-    }
-}
+require_once __DIR__ . '/WpError.php';
 
 if (!function_exists('wp_validate_auth_cookie')) {
     function wp_validate_auth_cookie(string $cookie = '', string $scheme = ''): int|false
