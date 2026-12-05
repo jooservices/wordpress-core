@@ -140,6 +140,13 @@ if (!is_file($entry)) {
     }
 }
 
+// Core's container implements Psr\Container\ContainerInterface, so a tree without that
+// package cannot boot: the class loads, the interface does not, and WordPress fatals. It
+// is shipped unprefixed on purpose, a PSR interface being a shared contract.
+if (!is_file($tree . '/vendor/psr/container/src/ContainerInterface.php')) {
+    $problems[] = 'psr/container is not shipped in the tree, so the container cannot load';
+}
+
 if ($problems !== []) {
     foreach ($problems as $problem) {
         fwrite(STDERR, 'vendor prefix check: ' . $problem . "\n");

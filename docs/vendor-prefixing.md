@@ -91,3 +91,17 @@ then does nothing at all.
   capability resolved.
 
 `build/` is git-ignored build output; it is not committed.
+
+## psr/container is shipped, and is not prefixed
+
+Core's container implements `Psr\Container\ContainerInterface`, so the tree ships
+`vendor/psr/container` and the standalone autoloader knows that namespace. It is **not** prefixed: a
+PSR interface package is a shared contract, and prefixing it would defeat the interoperability it
+exists for. Several plugins may each ship it, the interfaces being identical, so whichever loads
+first serves them all.
+
+This was not an abstraction. The container landed after the prefixing step, and the emitted plugin
+then installed, activated and fatalled inside WordPress with `Interface
+Psr\Container\ContainerInterface not found`, while every structural check passed. The check now
+refuses a tree that does not ship it.
+
