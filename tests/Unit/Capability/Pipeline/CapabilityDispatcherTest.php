@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use RuntimeException;
 use JOOservices\Core\Capability\Contract\AbilityExposure;
 use JOOservices\Core\Capability\Contract\CapabilityContract;
+use JOOservices\Core\Capability\Contract\CapabilityHandlerReference;
 use JOOservices\Core\Capability\Contract\CapabilityKey;
 use JOOservices\Core\Capability\Contract\ExposureFlags;
 use JOOservices\Core\Capability\Contract\IdempotencyRule;
@@ -25,7 +26,11 @@ use JOOservices\Core\Capability\Pipeline\PipelineResponse;
 use JOOservices\Core\Capability\Pipeline\PolicyStage;
 use JOOservices\Core\Capability\Pipeline\ValidationStage;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Container\RuntimeContainer;
+use JOOservices\Core\Container\ServiceDefinition;
+use JOOservices\Core\Tests\Unit\Capability\Pipeline\Fixtures\StaticCapabilityHandler;
 use JOOservices\Core\Error\ProblemException;
+use JOOservices\Core\Error\FieldError;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use Throwable;
@@ -89,6 +94,21 @@ final class CapabilityDispatcherTest extends TestCase
 
         self::assertSame(['authentication', 'audit'], $calls->events());
         self::assertSame('joos.unauthenticated', $response->problemCode);
+    }
+
+    public function testProblemExceptionKeepsItsValidationFieldErrorsInThePipelineResponse(): void
+    {
+        $calls = new RecordingLog();
+        $fieldError = new FieldError('/email', 'invalid', 'The email is not valid.');
+        $dispatcher = $this->dispatcher(
+            $calls,
+            failures: ['validation' => ProblemException::validation([$fieldError])],
+        );
+
+        $response = $dispatcher->dispatch(CapabilityKey::fromString('settings.save@v1'), []);
+
+        self::assertSame('joos.validation_failed', $response->problemCode);
+        self::assertSame([$fieldError], $response->fieldErrors);
     }
 
     public function testSubsetPipelineCanBeComposedForTests(): void
@@ -244,6 +264,7 @@ final class CapabilityDispatcherTest extends TestCase
         $registry = new CapabilityRegistry();
         $registry->register(new CapabilityContract(
             CapabilityKey::fromString('settings.save@v1'),
+            new CapabilityHandlerReference(StaticCapabilityHandler::class),
             new SchemaReference('settings/save-input.json'),
             new SchemaReference('settings/save-output.json'),
             new PolicyRequirement('settings.write'),
@@ -251,7 +272,9 @@ final class CapabilityDispatcherTest extends TestCase
             TransactionMode::OPTIONAL,
             IdempotencyRule::IDEMPOTENT,
             new ExposureFlags(true, new AbilityExposure(true, true), true),
-        ));
+        ), new RuntimeContainer([
+            new ServiceDefinition(StaticCapabilityHandler::class, StaticCapabilityHandler::class, [[]]),
+        ]));
 
         return $registry;
     }

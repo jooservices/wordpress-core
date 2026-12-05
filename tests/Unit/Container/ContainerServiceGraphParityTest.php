@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace JOOservices\Core\Tests\Unit\Container;
 
 use JOOservices\Core\Container\CoreServiceGraph;
+use JOOservices\Core\Capability\Schema\SchemaLoader;
+use Opis\JsonSchema\Schema;
 use PHPUnit\Framework\TestCase;
+use ReflectionObject;
 use RuntimeException;
 
 final class ContainerServiceGraphParityTest extends TestCase
@@ -13,6 +16,34 @@ final class ContainerServiceGraphParityTest extends TestCase
     private const TOOL = __DIR__ . '/../../../tools/container-compile';
 
     private string $root;
+
+    public function testCurrentRequestActorResolverKeepsOnlyStringServerKeys(): void
+    {
+        $original = $_SERVER;
+
+        try {
+            $_SERVER = [];
+            self::assertSame(
+                [],
+                $this->serverBag(CoreServiceGraph::currentActorResolver()),
+            );
+            $_SERVER = ['SERVER_NAME' => 'site.test', 0 => 'numeric key'];
+            self::assertSame(
+                ['SERVER_NAME' => 'site.test'],
+                $this->serverBag(CoreServiceGraph::currentActorResolver()),
+            );
+        } finally {
+            $_SERVER = $original;
+        }
+    }
+
+    public function testSchemaLoaderFactoryLoadsSchemasBelowTheCoreInstallationRoot(): void
+    {
+        $loader = CoreServiceGraph::schemaLoader();
+
+        self::assertInstanceOf(SchemaLoader::class, $loader);
+        self::assertInstanceOf(Schema::class, $loader->load('tests/Unit/Capability/Schema/fixtures/root.json'));
+    }
 
     protected function setUp(): void
     {
@@ -70,6 +101,10 @@ final class ContainerServiceGraphParityTest extends TestCase
             $contractClass = implode(chr(92), ['JOOservices', 'Core', 'Capability', 'Contract', 'CapabilityContract']);
             $keyClass = implode(chr(92), ['JOOservices', 'Core', 'Capability', 'Contract', 'CapabilityKey']);
             $schemaClass = implode(chr(92), ['JOOservices', 'Core', 'Capability', 'Contract', 'SchemaReference']);
+            $handlerReferenceClass = implode(
+                chr(92),
+                ['JOOservices', 'Core', 'Capability', 'Contract', 'CapabilityHandlerReference'],
+            );
             $policyClass = implode(chr(92), ['JOOservices', 'Core', 'Capability', 'Contract', 'PolicyRequirement']);
             $sideEffectClass = implode(chr(92), ['JOOservices', 'Core', 'Capability', 'Contract', 'SideEffectClass']);
             $transactionClass = implode(chr(92), ['JOOservices', 'Core', 'Capability', 'Contract', 'TransactionMode']);
@@ -77,8 +112,22 @@ final class ContainerServiceGraphParityTest extends TestCase
             $exposureClass = implode(chr(92), ['JOOservices', 'Core', 'Capability', 'Contract', 'ExposureFlags']);
             $abilityClass = implode(chr(92), ['JOOservices', 'Core', 'Capability', 'Contract', 'AbilityExposure']);
             $registryClass = implode(chr(92), ['JOOservices', 'Core', 'Capability', 'Registry', 'CapabilityRegistry']);
+            $dispatcherClass = implode(
+                chr(92),
+                ['JOOservices', 'Core', 'Capability', 'Pipeline', 'CapabilityDispatcher'],
+            );
+            $handlerClass = implode(
+                chr(92),
+                [
+                    'JOOservices', 'Core', 'Tests', 'Unit', 'Capability', 'Pipeline', 'Fixtures',
+                    'StaticCapabilityHandler',
+                ],
+            );
+            $runtimeContainerClass = implode(chr(92), ['JOOservices', 'Core', 'Container', 'RuntimeContainer']);
+            $serviceDefinitionClass = implode(chr(92), ['JOOservices', 'Core', 'Container', 'ServiceDefinition']);
             $contract = new $contractClass(
                 $keyClass::fromString('kernel.probe@v1'),
+                new $handlerReferenceClass($handlerClass),
                 new $schemaClass('probe/input.json'),
                 new $schemaClass('probe/output.json'),
                 new $policyClass('probe.read'),
@@ -94,8 +143,13 @@ final class ContainerServiceGraphParityTest extends TestCase
             $key = $contract->key;
             $runtimeRegistry = $runtime->get($registryClass);
             $compiledRegistry = $compiled->get($registryClass);
-            $runtimeRegistry->register($contract);
-            $compiledRegistry->register($contract);
+            $runtimeDispatcher = $runtime->get($dispatcherClass);
+            $compiledDispatcher = $compiled->get($dispatcherClass);
+            $handlerContainer = new $runtimeContainerClass([
+                new $serviceDefinitionClass($handlerClass, $handlerClass, [[]]),
+            ]);
+            $runtimeRegistry->register($contract, $handlerContainer);
+            $compiledRegistry->register($contract, $handlerContainer);
 
             echo json_encode([
                 'compiledIds' => $compiledIds,
@@ -103,6 +157,8 @@ final class ContainerServiceGraphParityTest extends TestCase
                 'classes' => $classes,
                 'runtimeCapability' => $runtimeRegistry->resolve($key)->key->toString(),
                 'compiledCapability' => $compiledRegistry->resolve($key)->key->toString(),
+                'runtimeDispatcher' => $runtimeDispatcher::class,
+                'compiledDispatcher' => $compiledDispatcher::class,
             ], JSON_THROW_ON_ERROR);
             PHP,
         );
@@ -119,6 +175,8 @@ final class ContainerServiceGraphParityTest extends TestCase
         $classes = $decoded['classes'] ?? null;
         $runtimeCapability = $decoded['runtimeCapability'] ?? null;
         $compiledCapability = $decoded['compiledCapability'] ?? null;
+        $runtimeDispatcher = $decoded['runtimeDispatcher'] ?? null;
+        $compiledDispatcher = $decoded['compiledDispatcher'] ?? null;
 
         if (
             !is_array($compiledIds)
@@ -126,6 +184,8 @@ final class ContainerServiceGraphParityTest extends TestCase
             || !is_array($classes)
             || !is_string($runtimeCapability)
             || !is_string($compiledCapability)
+            || !is_string($runtimeDispatcher)
+            || !is_string($compiledDispatcher)
         ) {
             throw new RuntimeException('The graph probe returned an incomplete result.');
         }
@@ -139,6 +199,8 @@ final class ContainerServiceGraphParityTest extends TestCase
         self::assertSame($expectedIds, $runtimeIds);
         self::assertSame('kernel.probe@v1', $runtimeCapability);
         self::assertSame($runtimeCapability, $compiledCapability);
+        self::assertSame('JOOservices\\Core\\Capability\\Pipeline\\CapabilityDispatcher', $runtimeDispatcher);
+        self::assertSame($runtimeDispatcher, $compiledDispatcher);
 
         foreach ($expectedIds as $id) {
             $resolved = $classes[$id] ?? null;
@@ -202,5 +264,12 @@ final class ContainerServiceGraphParityTest extends TestCase
         }
 
         rmdir($path);
+    }
+
+    private function serverBag(object $resolver): mixed
+    {
+        $property = (new ReflectionObject($resolver))->getProperty('server');
+
+        return $property->getValue($resolver);
     }
 }

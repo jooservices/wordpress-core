@@ -81,8 +81,11 @@ final class AuthenticationAndPolicyChainTest extends TestCase
         $audit = new ActorRecordingAudit($actors);
         $fieldPolicy = new FieldPolicy(new FieldRule('secret', new PolicyRequirement('manage_options')));
         $registry = new CapabilityRegistry();
-        $registry->register(IdentityFixtures::contract('read', $fieldPolicy));
-        $registry->register(IdentityFixtures::contract('manage_options', $fieldPolicy, 'profile.admin@v1'));
+        $registry->register(IdentityFixtures::contract('read', $fieldPolicy), IdentityFixtures::handlerContainer());
+        $registry->register(
+            IdentityFixtures::contract('manage_options', $fieldPolicy, 'profile.admin@v1'),
+            IdentityFixtures::handlerContainer(),
+        );
 
         $dispatcher = new CapabilityDispatcher(
             $registry,

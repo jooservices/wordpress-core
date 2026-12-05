@@ -8,6 +8,7 @@ final readonly class CapabilityContract
 {
     public function __construct(
         public CapabilityKey $key,
+        public CapabilityHandlerReference $handler,
         public SchemaReference $inputSchema,
         public SchemaReference $outputSchema,
         public PolicyRequirement $requiredPolicy,

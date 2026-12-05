@@ -52,8 +52,10 @@ final class Pipeline
 
     private static function responseFor(Throwable $failure): PipelineResponse
     {
-        $code = $failure instanceof ProblemException ? $failure->problemCode() : 'joos.internal';
+        if ($failure instanceof ProblemException) {
+            return PipelineResponse::refusal($failure->problemCode(), $failure->fieldErrors());
+        }
 
-        return PipelineResponse::refusal($code);
+        return PipelineResponse::refusal('joos.internal');
     }
 }

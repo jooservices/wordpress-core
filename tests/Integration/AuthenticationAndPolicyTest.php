@@ -20,6 +20,8 @@ final class AuthenticationAndPolicyTest extends TestCase
         use JOOservices\Core\Adapter\WordPress\Identity\WordPressPolicyAuthority;
         use JOOservices\Core\Capability\Contract\AbilityExposure;
         use JOOservices\Core\Capability\Contract\CapabilityContract;
+        use JOOservices\Core\Capability\Contract\CapabilityHandler;
+        use JOOservices\Core\Capability\Contract\CapabilityHandlerReference;
         use JOOservices\Core\Capability\Contract\CapabilityKey;
         use JOOservices\Core\Capability\Contract\ExposureFlags;
         use JOOservices\Core\Capability\Contract\FieldPolicy;
@@ -40,6 +42,8 @@ final class AuthenticationAndPolicyTest extends TestCase
         use JOOservices\Core\Capability\Pipeline\ResolvedActors;
         use JOOservices\Core\Capability\Pipeline\ValidationStage;
         use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+        use Psr\Container\ContainerInterface;
+        use JOOservices\Core\Container\NotFoundException;
 
         require_once WP_PLUGIN_DIR . '/jooservices-core/vendor/autoload.php';
 
@@ -47,10 +51,38 @@ final class AuthenticationAndPolicyTest extends TestCase
         // adapter honours that, so the disposable site is declared one that offers them.
         add_filter('wp_is_application_passwords_available', '__return_true');
 
+        final class JoosIntegrationHandler implements CapabilityHandler
+        {
+            public function handle(mixed $input): mixed
+            {
+                return $input;
+            }
+        }
+
+        function joos_handler_container(): ContainerInterface
+        {
+            return new class implements ContainerInterface {
+                public function get(string $id): mixed
+                {
+                    if (!$this->has($id)) {
+                        throw NotFoundException::for($id);
+                    }
+
+                    return new JoosIntegrationHandler();
+                }
+
+                public function has(string $id): bool
+                {
+                    return $id === 'joos.integration.handler';
+                }
+            };
+        }
+
         function joos_contract(string $key, string $policy): CapabilityContract
         {
             return new CapabilityContract(
                 CapabilityKey::fromString($key),
+                new CapabilityHandlerReference('joos.integration.handler'),
                 new SchemaReference('profile/input.json'),
                 new SchemaReference('profile/output.json'),
                 new PolicyRequirement($policy),
@@ -73,9 +105,10 @@ final class AuthenticationAndPolicyTest extends TestCase
         function joos_dispatch(array $server, string $key): array
         {
             $registry = new CapabilityRegistry();
-            $registry->register(joos_contract('profile.get@v1', 'read'));
-            $registry->register(joos_contract('profile.admin@v1', 'manage_options'));
-            $registry->register(joos_contract('profile.public@v1', 'public'));
+            $handlers = joos_handler_container();
+            $registry->register(joos_contract('profile.get@v1', 'read'), $handlers);
+            $registry->register(joos_contract('profile.admin@v1', 'manage_options'), $handlers);
+            $registry->register(joos_contract('profile.public@v1', 'public'), $handlers);
 
             $actors = new ResolvedActors();
             $authority = new WordPressPolicyAuthority();
