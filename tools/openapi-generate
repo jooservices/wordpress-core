@@ -1,0 +1,67 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Generate contracts/openapi.json from the registry.
+ *
+ * Usage: php tools/openapi-generate [registry.php] [schemaDir] [catalogue.json] [output.json]
+ *
+ * Reads the capability contracts from the registry bootstrap, the error responses
+ * from the error catalogue, and the schemas through SchemaLoader, and writes an
+ * OpenAPI 3.1 document. Nothing is written per operation, and the same inputs
+ * produce byte-identical output.
+ */
+
+declare(strict_types=1);
+
+use JOOservices\Core\OpenApi\OpenApiGenerator;
+
+require __DIR__ . '/openapi-lib.php';
+
+$root = openapi_root();
+$registry = $argv[1] ?? $root . '/contracts/registry.php';
+$schemaDir = $argv[2] ?? $root;
+$catalogue = $argv[3] ?? $root . '/src/Error/catalogue.json';
+$output = $argv[4] ?? $root . '/contracts/openapi.json';
+
+$autoload = openapi_autoload();
+
+if (!is_file($autoload)) {
+    fwrite(STDERR, "openapi-generate: the dependencies are not installed; run `composer install` first.\n");
+    exit(1);
+}
+
+require $autoload;
+
+try {
+    $contracts = openapi_contracts($registry);
+    $entries = openapi_catalogue($catalogue);
+    $loader = openapi_schema_loader($schemaDir);
+    $document = (new OpenApiGenerator($loader, $schemaDir, $entries))->generate($contracts);
+    $json = json_encode(
+        $document,
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+    ) . "\n";
+
+    $directory = dirname($output);
+
+    if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+        fwrite(STDERR, sprintf("openapi-generate: could not create %s.\n", $directory));
+        exit(1);
+    }
+
+    if (file_put_contents($output, $json) === false) {
+        fwrite(STDERR, sprintf("openapi-generate: could not write %s.\n", $output));
+        exit(1);
+    }
+
+    $paths = $document['paths'];
+    $operationCount = is_array($paths) ? count($paths) : 0;
+    $responseCount = count($document['components']['responses']);
+
+    printf("openapi-generate: wrote %s (%d operation(s), %d error response(s)).\n", $output, $operationCount, $responseCount);
+    exit(0);
+} catch (Throwable $failure) {
+    fwrite(STDERR, 'openapi-generate: ' . $failure->getMessage() . "\n");
+    exit(1);
+}
