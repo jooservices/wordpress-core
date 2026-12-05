@@ -1,0 +1,50 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * The drift gate: fail unless every REST-exposed capability keeps its schema,
+ * its test and its OpenAPI entry in step.
+ *
+ * Usage: php tools/openapi-drift [registry.php] [schemaDir] [testsDir] [openapi.json]
+ *
+ * Exits 0 and prints PASS, or exits 1 and prints each failure naming the
+ * capability that drifted.
+ */
+
+declare(strict_types=1);
+
+use JOOservices\Core\OpenApi\DriftGate;
+
+require __DIR__ . '/openapi-lib.php';
+
+$root = openapi_root();
+$registry = $argv[1] ?? $root . '/contracts/registry.php';
+$schemaDir = $argv[2] ?? $root;
+$testsDir = $argv[3] ?? $root . '/tests';
+$openApiFile = $argv[4] ?? $root . '/contracts/openapi.json';
+
+$autoload = openapi_autoload();
+
+if (!is_file($autoload)) {
+    fwrite(STDERR, "openapi-drift: the dependencies are not installed; run `composer install` first.\n");
+    exit(1);
+}
+
+require $autoload;
+
+try {
+    $contracts = openapi_contracts($registry);
+    $loader = openapi_schema_loader($schemaDir);
+    $failures = (new DriftGate($loader, $testsDir, $openApiFile))->failures($contracts);
+
+    if ($failures !== []) {
+        fwrite(STDERR, "openapi-drift: FAIL\n  " . implode("\n  ", $failures) . "\n");
+        exit(1);
+    }
+
+    fwrite(STDOUT, "openapi-drift: PASS\n");
+    exit(0);
+} catch (Throwable $failure) {
+    fwrite(STDERR, 'openapi-drift: ' . $failure->getMessage() . "\n");
+    exit(1);
+}
