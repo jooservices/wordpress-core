@@ -98,4 +98,25 @@ final class CapabilityRegistryTest extends TestCase
             ]),
         );
     }
+
+    public function testEveryRegisteredContractCanBeWalkedAndTheListCannotBeChanged(): void
+    {
+        // This is what lets a transport generate itself from the registry instead of each
+        // capability carrying route code. Without it the REST adapter cannot exist.
+        $registry = new CapabilityRegistry();
+
+        self::assertSame([], $registry->contracts());
+
+        $first = $this->contract('settings.get@v1', 'settings/get-v1-output.json');
+        $second = $this->contract('settings.set@v1', 'settings/set-v1-output.json');
+        $this->register($registry, $first);
+        $this->register($registry, $second);
+
+        self::assertSame([$first, $second], $registry->contracts());
+
+        $taken = $registry->contracts();
+        $taken[] = $this->contract('nothing.added@v1', 'settings/get-v1-output.json');
+
+        self::assertSame([$first, $second], $registry->contracts());
+    }
 }
