@@ -42,8 +42,9 @@ final class OpenApiGeneratorTest extends TestCase
 
     public function testPathAndOperationIdAreDerivedFromTheKey(): void
     {
-        self::assertSame('/joos/v1/settings.get/v1', OpenApiGenerator::path(CapabilityKey::fromString('settings.get@v1')));
-        self::assertSame('settings_get_v1', OpenApiGenerator::operationId(CapabilityKey::fromString('settings.get@v1')));
+        $settings = CapabilityKey::fromString('settings.get@v1');
+        self::assertSame('/joos/v1/settings.get/v1', OpenApiGenerator::path($settings));
+        self::assertSame('settings_get_v1', OpenApiGenerator::operationId($settings));
         self::assertSame('/joos/v1/my-cap/v3', OpenApiGenerator::path(CapabilityKey::fromString('my-cap@v3')));
         self::assertSame('my_cap_v3', OpenApiGenerator::operationId(CapabilityKey::fromString('my-cap@v3')));
     }
@@ -54,7 +55,7 @@ final class OpenApiGeneratorTest extends TestCase
 
         self::assertSame('3.1.0', $document['openapi']);
         self::assertSame('JOOservices Core REST API', $document['info']['title']);
-        self::assertSame([], array_keys((array) $document['paths']));
+        self::assertSame([], $document['paths']);
         self::assertArrayHasKey('Problem', $document['components']['schemas']);
         self::assertArrayHasKey('FieldError', $document['components']['schemas']);
         self::assertArrayHasKey('Error400', $document['components']['responses']);
@@ -72,10 +73,10 @@ final class OpenApiGeneratorTest extends TestCase
         self::assertSame('Invoke settings.get@v1', $operation['summary']);
         self::assertTrue($operation['requestBody']['required']);
 
-        /** @var object{type: string, required: list<string>} $inputSchema */
-        $inputSchema = $operation['requestBody']['content']['application/json']['schema'];
-        self::assertSame('object', $inputSchema->type);
-        self::assertSame(['name'], $inputSchema->required);
+        self::assertEquals(
+            json_decode(self::INPUT),
+            $operation['requestBody']['content']['application/json']['schema'],
+        );
 
         self::assertSame('#/components/responses/settings_get_v1', $operation['responses']['200']['$ref']);
         self::assertSame('#/components/responses/Error400', $operation['responses']['400']['$ref']);
@@ -84,9 +85,7 @@ final class OpenApiGeneratorTest extends TestCase
         $success = $document['components']['responses']['settings_get_v1'];
         self::assertSame('Successful invocation of settings.get@v1', $success['description']);
 
-        /** @var object{type: string} $outputSchema */
-        $outputSchema = $success['content']['application/json']['schema'];
-        self::assertSame('object', $outputSchema->type);
+        self::assertEquals(json_decode(self::OUTPUT), $success['content']['application/json']['schema']);
     }
 
     public function testErrorResponsesGroupTheCatalogueCodesByStatus(): void
@@ -112,8 +111,52 @@ final class OpenApiGeneratorTest extends TestCase
     {
         $document = $this->generator->generate([Fixtures::contract('hidden.run@v1', rest: false)]);
 
-        self::assertSame([], array_keys((array) $document['paths']));
+        self::assertSame([], $document['paths']);
         self::assertArrayNotHasKey('hidden_run_v1', $document['components']['responses']);
+    }
+
+    public function testAnEmptyDocumentEncodesPathsAsAnObject(): void
+    {
+        $json = OpenApiGenerator::encode($this->generator->generate([]));
+
+        self::assertStringContainsString('"paths": {}', $json);
+        self::assertStringEndsWith("}\n", $json);
+    }
+
+    public function testASchemaThatIsNotAnObjectFailsNamingTheCapability(): void
+    {
+        file_put_contents($this->dir . '/scalar.json', 'true');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(
+            'Capability "scalar.run@v1" references a schema that is not a JSON object: scalar.json',
+        );
+
+        $this->generator->generate([Fixtures::contract('scalar.run@v1', input: 'scalar.json')]);
+    }
+
+    public function testASchemaThatCannotBeReadFailsNamingTheCapability(): void
+    {
+        $generator = $this->generatorReadingFrom($this->dir . '/elsewhere');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('Capability "read.run@v1" references a schema that cannot be read: input.json');
+
+        $generator->generate([Fixtures::contract('read.run@v1')]);
+    }
+
+    public function testASchemaThatIsNotJsonFailsNamingTheCapability(): void
+    {
+        mkdir($this->dir . '/broken');
+        file_put_contents($this->dir . '/broken/input.json', '{not json');
+        $generator = $this->generatorReadingFrom($this->dir . '/broken');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(
+            'Capability "json.run@v1" references a schema that is not valid JSON: input.json',
+        );
+
+        $generator->generate([Fixtures::contract('json.run@v1')]);
     }
 
     public function testAMissingSchemaFailsNamingTheCapability(): void
@@ -121,9 +164,22 @@ final class OpenApiGeneratorTest extends TestCase
         $contract = Fixtures::contract('broken.run@v1', input: 'missing.json');
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Capability "broken.run@v1" references a schema that cannot be loaded: missing.json');
+        $this->expectExceptionMessage(
+            'Capability "broken.run@v1" references a schema that cannot be loaded: missing.json',
+        );
 
         $this->generator->generate([$contract]);
+    }
+
+    /**
+     * A generator whose loader validates the schemas in the fixture directory but
+     * whose own read goes to another one, so the read and decode failures are reachable.
+     */
+    private function generatorReadingFrom(string $directory): OpenApiGenerator
+    {
+        $loader = new SchemaLoader('https://schemas.jooservices.com/core/', $this->dir);
+
+        return new OpenApiGenerator($loader, $directory, $this->catalogue());
     }
 
     /**

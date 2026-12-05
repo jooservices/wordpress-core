@@ -38,10 +38,7 @@ try {
     $entries = openapi_catalogue($catalogue);
     $loader = openapi_schema_loader($schemaDir);
     $document = (new OpenApiGenerator($loader, $schemaDir, $entries))->generate($contracts);
-    $json = json_encode(
-        $document,
-        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
-    ) . "\n";
+    $json = OpenApiGenerator::encode($document);
 
     $directory = dirname($output);
 
@@ -55,8 +52,7 @@ try {
         exit(1);
     }
 
-    $paths = $document['paths'];
-    $operationCount = is_array($paths) ? count($paths) : 0;
+    $operationCount = count($document['paths']);
     $responseCount = count($document['components']['responses']);
 
     printf("openapi-generate: wrote %s (%d operation(s), %d error response(s)).\n", $output, $operationCount, $responseCount);

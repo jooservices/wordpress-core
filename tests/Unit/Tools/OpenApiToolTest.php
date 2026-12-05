@@ -24,8 +24,14 @@ final class OpenApiToolTest extends TestCase
         mkdir($this->dir);
         mkdir($this->dir . '/schemas');
         mkdir($this->dir . '/tests');
-        file_put_contents($this->dir . '/schemas/input.json', '{"type":"object","properties":{"name":{"type":"string"}}}');
-        file_put_contents($this->dir . '/schemas/output.json', '{"type":"object","properties":{"id":{"type":"integer"}}}');
+        file_put_contents(
+            $this->dir . '/schemas/input.json',
+            '{"type":"object","properties":{"name":{"type":"string"}}}',
+        );
+        file_put_contents(
+            $this->dir . '/schemas/output.json',
+            '{"type":"object","properties":{"id":{"type":"integer"}}}',
+        );
         file_put_contents($this->dir . '/tests/SettingsTest.php', "<?php // 'settings.get@v1'\n");
         file_put_contents($this->dir . '/catalogue.json', json_encode([
             ['code' => 'joos.one', 'title' => 'One', 'status' => 400, 'detail' => 'One.'],
@@ -80,7 +86,10 @@ final class OpenApiToolTest extends TestCase
         [$status, $output] = $this->runTool(self::DRIFT, $this->driftArgs());
 
         self::assertNotSame(0, $status);
-        self::assertStringContainsString('Capability "settings.get@v1" is missing its input schema "input.json".', $output);
+        self::assertStringContainsString(
+            'Capability "settings.get@v1" is missing its input schema "input.json".',
+            $output,
+        );
     }
 
     public function testTheDriftGateNamesTheCapabilityWhenItsEntryIsRemoved(): void
@@ -101,7 +110,10 @@ final class OpenApiToolTest extends TestCase
         [$status, $output] = $this->runTool(self::PARITY, $this->parityArgs());
 
         self::assertNotSame(0, $status);
-        self::assertStringContainsString('Capability "settings.get@v1" is marked for Abilities exposure but is not registered.', $output);
+        self::assertStringContainsString(
+            'Capability "settings.get@v1" is marked for Abilities exposure but is not registered.',
+            $output,
+        );
     }
 
     /**
@@ -115,7 +127,8 @@ final class OpenApiToolTest extends TestCase
             $items .= "    new \\JOOservices\\Core\\Capability\\Contract\\CapabilityContract(\n"
                 . '        \\JOOservices\\Core\\Capability\\Contract\\CapabilityKey::fromString('
                 . var_export($capability['key'], true) . "),\n"
-                . "        new \\JOOservices\\Core\\Capability\\Contract\\CapabilityHandlerReference('settings.get.handler'),\n"
+                . "        new \\JOOservices\\Core\\Capability\\Contract\\"
+                . "CapabilityHandlerReference('settings.get.handler'),\n"
                 . "        new \\JOOservices\\Core\\Capability\\Contract\\SchemaReference('input.json'),\n"
                 . "        new \\JOOservices\\Core\\Capability\\Contract\\SchemaReference('output.json'),\n"
                 . "        new \\JOOservices\\Core\\Capability\\Contract\\PolicyRequirement('public'),\n"
@@ -130,7 +143,8 @@ final class OpenApiToolTest extends TestCase
                 . "    ),\n";
         }
 
-        file_put_contents($this->dir . '/registry.php', "<?php\n\ndeclare(strict_types=1);\n\nreturn [\n" . $items . "];\n");
+        $header = "<?php\n\ndeclare(strict_types=1);\n\nreturn [\n";
+        file_put_contents($this->dir . '/registry.php', $header . $items . "];\n");
     }
 
     /**
@@ -187,7 +201,8 @@ final class OpenApiToolTest extends TestCase
      */
     private function runTool(string $tool, array $arguments): array
     {
-        $process = proc_open(array_merge([PHP_BINARY, $tool], $arguments), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $process = proc_open(array_merge([PHP_BINARY, $tool], $arguments), $descriptors, $pipes);
         self::assertIsResource($process);
 
         $output = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);

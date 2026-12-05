@@ -58,7 +58,9 @@ final class DriftGate
         $key = $contract->key->toString();
         $failures = [];
 
-        foreach (['input' => $contract->inputSchema->fileName, 'output' => $contract->outputSchema->fileName] as $kind => $fileName) {
+        $schemas = ['input' => $contract->inputSchema->fileName, 'output' => $contract->outputSchema->fileName];
+
+        foreach ($schemas as $kind => $fileName) {
             try {
                 $this->loader->load($fileName);
             } catch (SchemaException) {
