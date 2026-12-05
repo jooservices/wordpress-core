@@ -5,14 +5,20 @@ declare(strict_types=1);
 namespace JOOservices\Core\Capability\Registry;
 
 use JOOservices\Core\Capability\Contract\CapabilityContract;
+use JOOservices\Core\Capability\Contract\CapabilityHandler;
 use JOOservices\Core\Capability\Contract\CapabilityKey;
+use Psr\Container\ContainerInterface;
+use Throwable;
 
 final class CapabilityRegistry
 {
     /** @var array<string, CapabilityContract> */
     private array $contracts = [];
 
-    public function register(CapabilityContract $contract): void
+    /** @var array<string, ContainerInterface> */
+    private array $handlerContainers = [];
+
+    public function register(CapabilityContract $contract, ContainerInterface $handlers): void
     {
         $key = $contract->key->toString();
 
@@ -20,7 +26,9 @@ final class CapabilityRegistry
             throw new DuplicateCapabilityException($contract->key);
         }
 
+        $this->resolveHandlerFrom($contract, $handlers);
         $this->contracts[$key] = $contract;
+        $this->handlerContainers[$key] = $handlers;
     }
 
     public function resolve(CapabilityKey $key): CapabilityContract
@@ -32,5 +40,43 @@ final class CapabilityRegistry
         }
 
         return $this->contracts[$versionedKey];
+    }
+
+    public function resolveHandler(CapabilityContract $contract): CapabilityHandler
+    {
+        $key = $contract->key->toString();
+
+        if (!isset($this->handlerContainers[$key])) {
+            throw new UnknownCapabilityException($contract->key);
+        }
+
+        return $this->resolveHandlerFrom($contract, $this->handlerContainers[$key]);
+    }
+
+    private function resolveHandlerFrom(
+        CapabilityContract $contract,
+        ContainerInterface $handlers,
+    ): CapabilityHandler {
+        $serviceId = $contract->handler->serviceId;
+
+        try {
+            if (!$handlers->has($serviceId)) {
+                throw new UnresolvableCapabilityHandlerException($serviceId, $contract->key);
+            }
+
+            $handler = $handlers->get($serviceId);
+        } catch (Throwable $failure) {
+            if ($failure instanceof UnresolvableCapabilityHandlerException) {
+                throw $failure;
+            }
+
+            throw new UnresolvableCapabilityHandlerException($serviceId, $contract->key, $failure);
+        }
+
+        if (!$handler instanceof CapabilityHandler) {
+            throw new UnresolvableCapabilityHandlerException($serviceId, $contract->key);
+        }
+
+        return $handler;
     }
 }

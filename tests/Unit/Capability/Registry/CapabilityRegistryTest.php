@@ -6,6 +6,7 @@ namespace JOOservices\Core\Tests\Unit\Capability\Registry;
 
 use JOOservices\Core\Capability\Contract\AbilityExposure;
 use JOOservices\Core\Capability\Contract\CapabilityContract;
+use JOOservices\Core\Capability\Contract\CapabilityHandlerReference;
 use JOOservices\Core\Capability\Contract\CapabilityKey;
 use JOOservices\Core\Capability\Contract\ExposureFlags;
 use JOOservices\Core\Capability\Contract\IdempotencyRule;
@@ -16,6 +17,9 @@ use JOOservices\Core\Capability\Contract\TransactionMode;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Capability\Registry\DuplicateCapabilityException;
 use JOOservices\Core\Capability\Registry\UnknownCapabilityException;
+use JOOservices\Core\Container\RuntimeContainer;
+use JOOservices\Core\Container\ServiceDefinition;
+use JOOservices\Core\Tests\Unit\Capability\Pipeline\Fixtures\StaticCapabilityHandler;
 use PHPUnit\Framework\TestCase;
 
 final class CapabilityRegistryTest extends TestCase
@@ -26,8 +30,8 @@ final class CapabilityRegistryTest extends TestCase
         $versionOne = $this->contract('settings.get@v1', 'settings/get-v1-output.json');
         $versionTwo = $this->contract('settings.get@v2', 'settings/get-v2-output.json');
 
-        $registry->register($versionOne);
-        $registry->register($versionTwo);
+        $this->register($registry, $versionOne);
+        $this->register($registry, $versionTwo);
 
         self::assertSame($versionOne, $registry->resolve($versionOne->key));
         self::assertSame($versionTwo, $registry->resolve($versionTwo->key));
@@ -40,8 +44,8 @@ final class CapabilityRegistryTest extends TestCase
     public function testUnknownThirdVersionHasAStableErrorCode(): void
     {
         $registry = new CapabilityRegistry();
-        $registry->register($this->contract('settings.get@v1', 'settings/get-v1-output.json'));
-        $registry->register($this->contract('settings.get@v2', 'settings/get-v2-output.json'));
+        $this->register($registry, $this->contract('settings.get@v1', 'settings/get-v1-output.json'));
+        $this->register($registry, $this->contract('settings.get@v2', 'settings/get-v2-output.json'));
 
         try {
             $registry->resolve(CapabilityKey::fromString('settings.get@v3'));
@@ -57,10 +61,10 @@ final class CapabilityRegistryTest extends TestCase
     public function testDuplicateKeyAndVersionHasAStableErrorCode(): void
     {
         $registry = new CapabilityRegistry();
-        $registry->register($this->contract('settings.get@v1', 'settings/get-v1-output.json'));
+        $this->register($registry, $this->contract('settings.get@v1', 'settings/get-v1-output.json'));
 
         try {
-            $registry->register($this->contract('settings.get@v1', 'settings/get-v1-output.json'));
+            $this->register($registry, $this->contract('settings.get@v1', 'settings/get-v1-output.json'));
         } catch (DuplicateCapabilityException $exception) {
             self::assertSame('joos.capability.duplicate', $exception->errorCode());
 
@@ -74,6 +78,7 @@ final class CapabilityRegistryTest extends TestCase
     {
         return new CapabilityContract(
             CapabilityKey::fromString($key),
+            new CapabilityHandlerReference(StaticCapabilityHandler::class),
             new SchemaReference('settings/get-input.json'),
             new SchemaReference($outputSchema),
             new PolicyRequirement('settings.read'),
@@ -81,6 +86,16 @@ final class CapabilityRegistryTest extends TestCase
             TransactionMode::NONE,
             IdempotencyRule::IDEMPOTENT,
             new ExposureFlags(false, new AbilityExposure(false, false), false),
+        );
+    }
+
+    private function register(CapabilityRegistry $registry, CapabilityContract $contract): void
+    {
+        $registry->register(
+            $contract,
+            new RuntimeContainer([
+                new ServiceDefinition(StaticCapabilityHandler::class, StaticCapabilityHandler::class, [[]]),
+            ]),
         );
     }
 }

@@ -6,6 +6,7 @@ namespace JOOservices\Core\Tests\Unit\Capability\Contract;
 
 use JOOservices\Core\Capability\Contract\AbilityExposure;
 use JOOservices\Core\Capability\Contract\CapabilityContract;
+use JOOservices\Core\Capability\Contract\CapabilityHandlerReference;
 use JOOservices\Core\Capability\Contract\CapabilityKey;
 use JOOservices\Core\Capability\Contract\ExposureFlags;
 use JOOservices\Core\Capability\Contract\FieldPolicy;
@@ -19,9 +20,10 @@ use PHPUnit\Framework\TestCase;
 
 final class CapabilityContractTest extends TestCase
 {
-    public function testContractStoresItsEightTypedMembers(): void
+    public function testContractStoresItsTypedMembersIncludingTheHandlerReference(): void
     {
         $key = CapabilityKey::fromString('settings.get@v1');
+        $handler = new CapabilityHandlerReference('settings.get');
         $inputSchema = new SchemaReference('settings/get-input.json');
         $outputSchema = new SchemaReference('settings/get-output.json');
         $requiredPolicy = new PolicyRequirement('settings.read');
@@ -29,6 +31,7 @@ final class CapabilityContractTest extends TestCase
 
         $contract = new CapabilityContract(
             $key,
+            $handler,
             $inputSchema,
             $outputSchema,
             $requiredPolicy,
@@ -39,6 +42,7 @@ final class CapabilityContractTest extends TestCase
         );
 
         self::assertSame($key, $contract->key);
+        self::assertSame($handler, $contract->handler);
         self::assertSame($inputSchema, $contract->inputSchema);
         self::assertSame($outputSchema, $contract->outputSchema);
         self::assertSame($requiredPolicy, $contract->requiredPolicy);
@@ -58,6 +62,25 @@ final class CapabilityContractTest extends TestCase
         $restricted = $this->contract($policy);
 
         self::assertSame($policy, $restricted->fieldPolicy);
+    }
+
+    public function testHandlerReferencesRejectEmptyAndUntrimmedServiceIds(): void
+    {
+        try {
+            new CapabilityHandlerReference('');
+        } catch (\InvalidArgumentException $failure) {
+            self::assertStringContainsString('non-empty', $failure->getMessage());
+        }
+
+        try {
+            new CapabilityHandlerReference(' settings.get');
+        } catch (\InvalidArgumentException $failure) {
+            self::assertStringContainsString('trimmed', $failure->getMessage());
+
+            return;
+        }
+
+        self::fail('A handler service id with leading whitespace must be refused.');
     }
 
     public function testEnumsExposeTheirClosedSets(): void
@@ -80,6 +103,7 @@ final class CapabilityContractTest extends TestCase
     {
         $arguments = [
             CapabilityKey::fromString('settings.get@v1'),
+            new CapabilityHandlerReference('settings.get'),
             new SchemaReference('settings/get-input.json'),
             new SchemaReference('settings/get-output.json'),
             new PolicyRequirement('settings.read'),

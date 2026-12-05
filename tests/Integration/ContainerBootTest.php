@@ -152,8 +152,34 @@ final class ContainerBootTest extends TestCase
         return <<<'PHP'
         $container = \JOOservices\Core\Kernel\Kernel::container();
         $registry = $container->get(\JOOservices\Core\Capability\Registry\CapabilityRegistry::class);
+        $handler = new class implements \JOOservices\Core\Capability\Contract\CapabilityHandler {
+            public function handle(mixed $input): mixed
+            {
+                return $input;
+            }
+        };
+        $handlers = new class($handler) implements \Psr\Container\ContainerInterface {
+            public function __construct(private object $handler)
+            {
+            }
+
+            public function get(string $id): mixed
+            {
+                if (!$this->has($id)) {
+                    throw new RuntimeException('Unknown integration handler.');
+                }
+
+                return $this->handler;
+            }
+
+            public function has(string $id): bool
+            {
+                return $id === 'kernel.integration.handler';
+            }
+        };
         $contract = new \JOOservices\Core\Capability\Contract\CapabilityContract(
             \JOOservices\Core\Capability\Contract\CapabilityKey::fromString('kernel.boot@v1'),
+            new \JOOservices\Core\Capability\Contract\CapabilityHandlerReference('kernel.integration.handler'),
             new \JOOservices\Core\Capability\Contract\SchemaReference('kernel/input.json'),
             new \JOOservices\Core\Capability\Contract\SchemaReference('kernel/output.json'),
             new \JOOservices\Core\Capability\Contract\PolicyRequirement('kernel.read'),
@@ -166,7 +192,7 @@ final class ContainerBootTest extends TestCase
                 false,
             ),
         );
-        $registry->register($contract);
+        $registry->register($contract, $handlers);
         $key = $contract->key;
         $admin = get_user_by('login', 'joos_core_admin');
 
