@@ -99,4 +99,32 @@ final class SchemaValidatorTest extends TestCase
 
         return null;
     }
+
+    public function testAnUnexpectedPropertyIsReportedAtItsOwnPointer(): void
+    {
+        // additionalProperties fails on the object, so the violation used to arrive with
+        // the object's pointer and the offending name only inside the sentence, which a
+        // caller branching on paths could not act on.
+        file_put_contents(
+            self::FIXTURES . '/closed.json',
+            '{"$schema":"https://json-schema.org/draft/2020-12/schema",'
+            . '"$id":"https://joos.test/schemas/closed.json","type":"object",'
+            . '"properties":{"name":{"type":"string"}},"additionalProperties":false}',
+        );
+
+        try {
+            $violations = $this->validator->validate(
+                ['name' => 'Ada', 'extra' => 1, 'other' => 2],
+                $this->loader->load('closed.json'),
+            );
+
+            self::assertSame(['/extra', '/other'], $this->pointers($violations));
+
+            foreach ($violations as $violation) {
+                self::assertStringContainsString('Additional object properties', $violation->message);
+            }
+        } finally {
+            unlink(self::FIXTURES . '/closed.json');
+        }
+    }
 }
