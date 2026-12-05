@@ -62,6 +62,31 @@ final class Catalogue
             'status' => 404,
             'detail' => 'The requested capability is not registered.',
         ],
+        'joos.capability.duplicate' => [
+            'title' => 'Capability already registered',
+            'status' => 500,
+            'detail' => 'Two capabilities claim the same key and version, which is a fault in the installation.',
+        ],
+        'joos.module.core_range' => [
+            'title' => 'Module requires another Core',
+            'status' => 409,
+            'detail' => 'The module declares a Core version range the running Core does not satisfy.',
+        ],
+        'joos.module.capability_collision' => [
+            'title' => 'Capability already claimed',
+            'status' => 409,
+            'detail' => 'The module claims a capability key another owner already holds.',
+        ],
+        'joos.module.table_collision' => [
+            'title' => 'Table already claimed',
+            'status' => 409,
+            'detail' => 'The module claims a table another owner already holds.',
+        ],
+        'joos.module.malformed' => [
+            'title' => 'Malformed module manifest',
+            'status' => 422,
+            'detail' => 'The module manifest is missing a required field or a field has the wrong shape.',
+        ],
     ];
 
     public static function has(string $code): bool

@@ -1,0 +1,12 @@
+{
+    "key": "billing",
+    "version": "latest",
+    "core": "*",
+    "requires": {
+        "php": "^8.3"
+    },
+    "owns": {
+        "tables": []
+    },
+    "capabilities": []
+}
