@@ -19,9 +19,39 @@ final class InstallableArtifactTest extends TestCase
     private const PROBE = <<<'PHP'
         $data = get_plugin_data(WP_PLUGIN_DIR . '/jooservices-core/jooservices-core.php', false, false);
 
+        // The handler is resolved from the container the registry is given, which is how a
+        // capability declares what performs it since JOOWP-172. Both are defined here
+        // rather than in a fixture file, because only the emitted artifact is installed on
+        // the site and a fixture of this repository would not be there to load.
+        $handler = new class () implements \JOOservices\Core\Capability\Contract\CapabilityHandler {
+            public function handle(mixed $input): mixed
+            {
+                return $input;
+            }
+        };
+        $handlers = new class ($handler) implements \Psr\Container\ContainerInterface {
+            public function __construct(private object $handler)
+            {
+            }
+
+            public function get(string $id): mixed
+            {
+                if ($id !== 'install.handler') {
+                    throw new \JOOservices\Core\Container\NotFoundException('No service ' . $id . '.');
+                }
+
+                return $this->handler;
+            }
+
+            public function has(string $id): bool
+            {
+                return $id === 'install.handler';
+            }
+        };
         $registry = new \JOOservices\Core\Capability\Registry\CapabilityRegistry();
         $registry->register(new \JOOservices\Core\Capability\Contract\CapabilityContract(
             \JOOservices\Core\Capability\Contract\CapabilityKey::fromString('install.answer@v1'),
+            new \JOOservices\Core\Capability\Contract\CapabilityHandlerReference('install.handler'),
             new \JOOservices\Core\Capability\Contract\SchemaReference('input.json'),
             new \JOOservices\Core\Capability\Contract\SchemaReference('output.json'),
             new \JOOservices\Core\Capability\Contract\PolicyRequirement('install.read'),
@@ -33,7 +63,7 @@ final class InstallableArtifactTest extends TestCase
                 new \JOOservices\Core\Capability\Contract\AbilityExposure(false, false),
                 false,
             ),
-        ));
+        ), $handlers);
         $resolved = $registry->resolve(
             \JOOservices\Core\Capability\Contract\CapabilityKey::fromString('install.answer@v1'),
         );
