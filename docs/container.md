@@ -65,5 +65,23 @@ factories, shared and non-shared services, which the kernel wiring will exercise
   and removes stale files, and `tests/Unit/Tools/ContainerCompileToolTest` runs it twice and
   asserts the same hash and identical bytes.
 
-`build/` is git-ignored build output; it is not committed. The runtime fallback container, which
-the kernel story delivers, is out of scope for this build step.
+`build/` is git-ignored build output; it is not committed. The runtime loader and fallback are
+implemented by JOOWP-87 and documented in [kernel.md](kernel.md).
+
+## Runtime loading and fallback
+
+`ContainerLoader` computes the active module hash and loads only
+`build/container-<current-hash>.php`. The file must declare the expected generated PSR-11 container
+from that artifact. A missing file, an artifact for an older hash, an unreadable manifest, or an
+unusable generated class selects `RuntimeContainer` instead.
+
+The fallback builds the Core graph in memory and does not create or write under `build/`. Core
+continues to boot and an administrator sees a warning that the container is not compiled. This is
+a degraded state, not a boot error.
+
+An artifact named for a different module hash is ignored. `ContainerHash` covers module names and
+versions, so this detects changes to the active module set. The loader also compares compiled
+service-id and alias-id sets with `CoreServiceGraph`; a same-hash artifact with a different set
+falls back instead of failing during kernel boot. The hash cannot detect changed implementations or
+arguments when ids stay the same. The release build must regenerate the artifact for those changes;
+bump a module version when its hash must distinguish the new graph.

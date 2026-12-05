@@ -22,6 +22,7 @@ use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Container\AliasDefinition;
 use JOOservices\Core\Container\ContainerCompiler;
 use JOOservices\Core\Container\ContainerHash;
+use JOOservices\Core\Container\CoreServiceGraph;
 use JOOservices\Core\Container\ServiceDefinition;
 use JOOservices\Core\Container\ServiceReference;
 use JOOservices\Core\Http\Problem\ProblemRenderer;
@@ -132,13 +133,36 @@ function readModules(string $path): array
 }
 
 /**
- * The service graph Core ships with. Modules contribute their own services in the
- * kernel story; the build step wires Core's own here.
+ * The service graph Core ships with, read from the one place that declares it.
+ *
+ * It is not repeated here. The runtime fallback container builds from the same
+ * CoreServiceGraph, and the two paths must resolve the same graph: a list kept in this
+ * file as well would drift, and a service present in one path and absent in the other
+ * is the failure the parity test exists to catch.
  */
 function registerServices(ContainerBuilder $builder): void
 {
-    $builder->register(CapabilityRegistry::class, CapabilityRegistry::class)->setPublic(true);
-    $builder->register(ProblemRenderer::class, ProblemRenderer::class)->setPublic(true);
+    $graph = CoreServiceGraph::definitions();
+
+    foreach ($graph['services'] as $service) {
+        $definition = $builder->register($service->id, $service->class)->setPublic(true);
+        $definition->setShared($service->shared);
+
+        if ($service->factory !== null) {
+            $definition->setFactory($service->factory);
+        }
+
+        foreach ($service->arguments as $index => $argument) {
+            $definition->setArgument(
+                $index,
+                $argument instanceof ServiceReference ? new Reference($argument->id) : $argument,
+            );
+        }
+    }
+
+    foreach ($graph['aliases'] as $alias) {
+        $builder->setAlias($alias->id, $alias->target)->setPublic(true);
+    }
 }
 
 /**
