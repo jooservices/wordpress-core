@@ -53,16 +53,18 @@ assets:
 assets-check:
 	tools/check-reproducible
 
-# Prefixes the runtime dependencies under JOOservices\Core\Vendor and proves the
-# three acceptance criteria (no original namespace, licence/notice retained, no
-# prefixing tool shipped).
+# Prefixes the runtime dependencies under JOOservices\Core\Vendor, emits the plugin
+# entry re-pointed at the tree's standalone autoloader, and proves the acceptance
+# criteria (no original namespace, licence/notice retained, no prefixing tool shipped,
+# installable plugin entry).
 vendor-prefix:
 	php tools/vendor-prefix
 
 # Two checks of one tree. The first reads the files, which is what a fixture can
 # stand in for; the second loads the tree's own autoloader in a separate process and
 # makes it compile and validate, because a tree can pass every structural check and
-# still be unusable.
+# still be unusable. The first also fails when the installable plugin entry is missing
+# or still requires Composer's vendor/autoload.php.
 vendor-prefix-check:
 	php tools/check-vendor-prefix build/vendor-prefixed
 	php tools/vendor-prefix-probe.php build/vendor-prefixed
