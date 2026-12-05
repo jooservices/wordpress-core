@@ -18,12 +18,28 @@ use stdClass;
  * contracts, the schema files each contract references, and the error catalogue:
  * the three inputs that already declare a capability's shape and behaviour.
  *
- * @phpstan-type MediaType array{schema: mixed}
+ * @phpstan-type MediaType array{schema: stdClass|array<string, mixed>}
  * @phpstan-type Content array<string, MediaType>
  * @phpstan-type ResponseObject array{description: string, content: Content}
  * @phpstan-type ReferenceObject array{'$ref': string}
- * @phpstan-type Operation array{operationId: string, summary: string, requestBody: array{required: bool, content: Content}, responses: array<string, ReferenceObject>}
+ * @phpstan-type RequestBody array{required: bool, content: Content}
+ * @phpstan-type Operation array{
+ *     operationId: string,
+ *     summary: string,
+ *     requestBody: RequestBody,
+ *     responses: array<int, ReferenceObject>,
+ * }
  * @phpstan-type PathItem array{post: Operation}
+ * @phpstan-type Components array{
+ *     schemas: array<string, array<string, mixed>>,
+ *     responses: array<string, ResponseObject>,
+ * }
+ * @phpstan-type Document array{
+ *     openapi: string,
+ *     info: array{title: string, version: string},
+ *     paths: array<string, PathItem>,
+ *     components: Components,
+ * }
  */
 final class OpenApiGenerator
 {
@@ -53,12 +69,7 @@ final class OpenApiGenerator
 
     /**
      * @param list<CapabilityContract> $contracts
-     * @return array{
-     *     openapi: string,
-     *     info: array{title: string, version: string},
-     *     paths: array<string, PathItem>|stdClass,
-     *     components: array{schemas: array<string, array<string, mixed>>, responses: array<string, ResponseObject>},
-     * }
+     * @return Document
      */
     public function generate(array $contracts): array
     {
@@ -76,6 +87,26 @@ final class OpenApiGenerator
                 'responses' => $this->componentResponses($rest),
             ],
         ];
+    }
+
+    /**
+     * The document as the JSON the contract file holds. An empty `paths` must be an
+     * object, not the list an empty PHP array would become.
+     *
+     * @param Document $document
+     */
+    public static function encode(array $document): string
+    {
+        $encodable = $document;
+
+        if ($document['paths'] === []) {
+            $encodable['paths'] = new stdClass();
+        }
+
+        return json_encode(
+            $encodable,
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        ) . "\n";
     }
 
     public static function path(CapabilityKey $key): string
@@ -107,9 +138,9 @@ final class OpenApiGenerator
 
     /**
      * @param list<CapabilityContract> $contracts
-     * @return array<string, PathItem>|stdClass
+     * @return array<string, PathItem>
      */
-    private function paths(array $contracts): array|stdClass
+    private function paths(array $contracts): array
     {
         $paths = [];
 
@@ -119,7 +150,7 @@ final class OpenApiGenerator
             ];
         }
 
-        return $paths === [] ? new stdClass() : $paths;
+        return $paths;
     }
 
     /**
@@ -145,7 +176,7 @@ final class OpenApiGenerator
     }
 
     /**
-     * @return array<string, ReferenceObject>
+     * @return array<int, ReferenceObject>
      */
     private function operationResponses(CapabilityContract $contract): array
     {
@@ -153,8 +184,8 @@ final class OpenApiGenerator
             '200' => ['$ref' => '#/components/responses/' . self::operationId($contract->key)],
         ];
 
-        foreach ($this->errorStatuses() as $status => $codes) {
-            $responses[(string) $status] = [
+        foreach (array_keys($this->errorStatuses()) as $status) {
+            $responses[$status] = [
                 '$ref' => '#/components/responses/' . $this->errorResponseName($status),
             ];
         }
@@ -302,7 +333,7 @@ final class OpenApiGenerator
         return 'Error' . $status;
     }
 
-    private function schema(string $fileName, string $key): mixed
+    private function schema(string $fileName, string $key): stdClass
     {
         try {
             $this->loader->load($fileName);
@@ -327,6 +358,12 @@ final class OpenApiGenerator
         if (json_last_error() !== JSON_ERROR_NONE) {
             throw new RuntimeException(
                 sprintf('Capability "%s" references a schema that is not valid JSON: %s', $key, $fileName),
+            );
+        }
+
+        if (!$decoded instanceof stdClass) {
+            throw new RuntimeException(
+                sprintf('Capability "%s" references a schema that is not a JSON object: %s', $key, $fileName),
             );
         }
 

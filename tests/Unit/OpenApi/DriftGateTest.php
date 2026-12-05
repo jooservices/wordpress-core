@@ -115,13 +115,15 @@ final class DriftGateTest extends TestCase
 
     public function testAMalformedOpenApiFileTreatsEveryEntryAsMissing(): void
     {
-        foreach ([
+        foreach (
+            [
             '{not json',
             '{"paths":"x"}',
             '{"paths":["x"]}',
             '{"paths":{"/x":{"get":{}}}}',
             '{"paths":{"/x":{"post":{"operationId":1}}}}',
-        ] as $contents) {
+            ] as $contents
+        ) {
             file_put_contents($this->dir . '/openapi.json', $contents);
 
             self::assertSame(
