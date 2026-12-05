@@ -1,6 +1,6 @@
-.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 vendor-prefix vendor-prefix-check spike-prefixed-tree container-compile container-compile-check
+.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 vendor-prefix vendor-prefix-check spike-prefixed-tree container-compile container-compile-check openapi openapi-validate openapi-drift openapi-parity openapi-check
 
-precheck: validate error-catalogue-check lint test
+precheck: validate error-catalogue-check lint test openapi-check
 
 verify: validate error-catalogue-check lint coverage-check
 
@@ -85,3 +85,25 @@ container-compile:
 container-compile-check:
 	php tools/check-container-compile
 	php tools/container-compile-probe.php
+
+# Generates contracts/openapi.json from the registry. The same inputs produce the
+# same bytes, which the OpenAPI tool test and the CI job both assert.
+openapi:
+	php tools/openapi-generate
+
+# AC1: the generated document validates against the OpenAPI 3.1 schema.
+openapi-validate:
+	php tools/openapi-validate
+
+# AC3: the drift gate fails a REST-exposed capability missing a schema, a test or
+# its entry, naming the capability.
+openapi-drift:
+	php tools/openapi-drift
+
+# AC4: the parity gate fails a capability marked for Abilities exposure that is
+# not registered, naming the capability.
+openapi-parity:
+	php tools/openapi-parity
+
+# The three checks of the contract, run in CI and by `make precheck`.
+openapi-check: openapi-drift openapi-parity openapi-validate

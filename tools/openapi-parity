@@ -1,0 +1,48 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * The parity gate: fail unless every capability marked for Abilities exposure
+ * is registered as an ability.
+ *
+ * Usage: php tools/openapi-parity [registry.php] [registered-abilities.php]
+ *
+ * Exits 0 and prints PASS, or exits 1 and prints each failure naming the
+ * capability that is marked but not registered.
+ */
+
+declare(strict_types=1);
+
+use JOOservices\Core\OpenApi\ParityGate;
+
+require __DIR__ . '/openapi-lib.php';
+
+$root = openapi_root();
+$registry = $argv[1] ?? $root . '/contracts/registry.php';
+$registeredFile = $argv[2] ?? $root . '/contracts/registered-abilities.php';
+
+$autoload = openapi_autoload();
+
+if (!is_file($autoload)) {
+    fwrite(STDERR, "openapi-parity: the dependencies are not installed; run `composer install` first.\n");
+    exit(1);
+}
+
+require $autoload;
+
+try {
+    $contracts = openapi_contracts($registry);
+    $registered = openapi_registered_abilities($registeredFile);
+    $failures = (new ParityGate($registered))->failures($contracts);
+
+    if ($failures !== []) {
+        fwrite(STDERR, "openapi-parity: FAIL\n  " . implode("\n  ", $failures) . "\n");
+        exit(1);
+    }
+
+    fwrite(STDOUT, "openapi-parity: PASS\n");
+    exit(0);
+} catch (Throwable $failure) {
+    fwrite(STDERR, 'openapi-parity: ' . $failure->getMessage() . "\n");
+    exit(1);
+}
