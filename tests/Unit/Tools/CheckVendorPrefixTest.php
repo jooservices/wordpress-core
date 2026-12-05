@@ -35,11 +35,32 @@ final class CheckVendorPrefixTest extends TestCase
         $this->write($tree . '/vendor/opis/json-schema/src/Validator.php', $this->namespaced('JsonSchema'));
         $this->write($tree . '/src/SchemaLoader.php', $this->imported('Validator'));
         $this->write($tree . '/jooservices-core.php', self::entry());
+        $this->write($tree . '/vendor/psr/container/src/ContainerInterface.php', "<?php\n");
 
         [$code, $output] = $this->check($tree);
 
         self::assertSame(0, $code, $output);
         self::assertStringContainsString('PASS', $output);
+    }
+
+    public function testATreeWithoutThePsrContainerPackageIsRefused(): void
+    {
+        // Core's container implements Psr\Container\ContainerInterface, so a tree that does
+        // not ship it cannot boot. The integration suite found exactly that after the
+        // container landed: "Interface Psr\Container\ContainerInterface not found" inside
+        // the site, with every structural check passing.
+        $tree = $this->tree();
+        $this->write($tree . '/NOTICE', self::notice());
+        $this->write($tree . '/vendor/opis/json-schema/LICENSE', "Apache License, Version 2.0\n");
+        $this->write($tree . '/vendor/opis/json-schema/NOTICE', "Opis Json Schema\n");
+        $this->write($tree . '/vendor/opis/json-schema/src/Validator.php', $this->namespaced('JsonSchema'));
+        $this->write($tree . '/src/SchemaLoader.php', $this->imported('Validator'));
+        $this->write($tree . '/jooservices-core.php', self::entry());
+
+        [$code, $output] = $this->check($tree);
+
+        self::assertSame(1, $code, $output);
+        self::assertStringContainsString('psr/container', $output);
     }
 
     public function testFailsWhenTheEntryFileIsMissing(): void
