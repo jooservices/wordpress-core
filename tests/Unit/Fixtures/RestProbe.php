@@ -18,6 +18,9 @@ namespace JOOservices\Core\Tests\Unit\Fixtures {
 
     public static string $requestId = 'd34fda7e-f098-4ce0-b71e-50335c9a6a2a';
 
+    /** @var list<string> the request ids the audit stage was given, newest last */
+    public static array $auditedRequestIds = [];
+
     public static bool $routeRegistrationSucceeds = true;
 
     public static ?\Throwable $restUrlFailure = null;
@@ -29,6 +32,7 @@ namespace JOOservices\Core\Tests\Unit\Fixtures {
         self::$inputs = [];
         self::$currentAction = '';
         self::$requestId = 'd34fda7e-f098-4ce0-b71e-50335c9a6a2a';
+        self::$auditedRequestIds = [];
         self::$routeRegistrationSucceeds = true;
         self::$restUrlFailure = null;
     }

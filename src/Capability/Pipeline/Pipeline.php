@@ -50,7 +50,7 @@ final class Pipeline
             $response = self::responseFor($failure);
         }
 
-        return $response;
+        return $response->identifiedBy($context->requestId);
     }
 
     private static function responseFor(Throwable $failure): PipelineResponse

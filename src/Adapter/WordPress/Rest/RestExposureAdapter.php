@@ -10,6 +10,7 @@ use JOOservices\Core\Capability\Pipeline\CapabilityDispatcher;
 use JOOservices\Core\Capability\Pipeline\PipelineResponse;
 use JOOservices\Core\Error\ProblemException;
 use JOOservices\Core\Http\Problem\Problem;
+use JOOservices\Core\Http\CapabilityRoute;
 use JOOservices\Core\Http\Problem\ProblemRenderer;
 use LogicException;
 use RuntimeException;
@@ -79,10 +80,15 @@ final class RestExposureAdapter
         string $method,
         WP_REST_Request $request,
     ): WP_REST_Response {
+        // A failure before the dispatch answers still has to carry an identifier, so the
+        // transport starts with one of its own and replaces it with the dispatch's as
+        // soon as there is one: what the caller is told, what X-Request-ID carries and
+        // what the audit trail holds are then the same value.
         $requestId = wp_generate_uuid4();
 
         try {
             $response = $this->dispatcher->dispatch($contract->key, $this->input($method, $request));
+            $requestId = $response->requestId;
 
             if ($response->problemCode !== null) {
                 return $this->problem(

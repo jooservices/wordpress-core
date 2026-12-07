@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace JOOservices\Core\Tests\Unit\Adapter\WordPress\Rest;
+namespace JOOservices\Core\Tests\Unit\Http;
 
-use JOOservices\Core\Adapter\WordPress\Rest\CapabilityRoute;
+use JOOservices\Core\Http\CapabilityRoute;
 use JOOservices\Core\Capability\Contract\AbilityExposure;
 use JOOservices\Core\Capability\Contract\CapabilityContract;
 use JOOservices\Core\Capability\Contract\CapabilityHandlerReference;
