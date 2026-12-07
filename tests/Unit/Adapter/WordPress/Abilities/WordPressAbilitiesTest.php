@@ -82,6 +82,20 @@ final class WordPressAbilitiesTest extends TestCase
         self::assertSame([], AbilitiesProbe::$actions);
     }
 
+    public function testRegisteringTheCategoryTwiceLeavesTheFirstOneAlone(): void
+    {
+        // The kernel registers on every request and two plugins may each ship Core, so a
+        // category that is already there must be left alone rather than refused.
+        $this->defineWordPress();
+        AbilitiesProbe::$currentAction = 'wp_abilities_api_categories_init';
+        $adapter = $this->adapter([]);
+
+        $adapter->registerCategory();
+        $adapter->registerCategory();
+
+        self::assertCount(1, AbilitiesProbe::$categories);
+    }
+
     public function testTheCategoryIsRegisteredOnItsOwnHook(): void
     {
         $this->defineWordPress();
@@ -146,6 +160,21 @@ final class WordPressAbilitiesTest extends TestCase
         $this->expectException(AbilityRegistrationException::class);
 
         $this->adapter([AbilityContracts::make()])->registerAbilities();
+    }
+
+    public function testRegisteringAnAbilityTwiceLeavesTheFirstOneAlone(): void
+    {
+        // Same reason as the category: the kernel registers on every request. What a
+        // caller may see is decided per request by CallerScopedAbility, not by which
+        // registration won.
+        $this->defineWordPress();
+        AbilitiesProbe::$currentAction = 'wp_abilities_api_init';
+        $adapter = $this->adapter([AbilityContracts::make('profile.get@v1')]);
+
+        $adapter->registerAbilities();
+        $adapter->registerAbilities();
+
+        self::assertCount(1, AbilitiesProbe::$abilities);
     }
 
     public function testOnlyCapabilitiesThatEnabledAbilitiesExposureAreRegistered(): void

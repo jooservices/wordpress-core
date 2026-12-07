@@ -87,3 +87,30 @@ function wp_register_ability_category(string $slug, array $args): ?WP_Ability_Ca
 
     return new WP_Ability_Category();
 }
+
+/**
+ * The adapter asks before registering, because a name that is already there is not a
+ * failure. The stub answers from what this fixture has recorded.
+ */
+function wp_get_ability(string $name): ?WP_Ability
+{
+    foreach (AbilitiesProbe::$abilities as $registered) {
+        if ($registered['name'] === $name) {
+            return new WP_Ability($name, $registered['args']);
+        }
+    }
+
+    return null;
+}
+
+function wp_get_ability_category(string $slug): ?WP_Ability_Category
+{
+    foreach (AbilitiesProbe::$categories as $registered) {
+        if ($registered['slug'] === $slug) {
+            return new WP_Ability_Category();
+        }
+    }
+
+    return null;
+}
+

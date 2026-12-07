@@ -6,6 +6,14 @@ namespace JOOservices\Core\Adapter\WordPress\Admin;
 
 use JOOservices\Core\Adapter\WordPress\Cli\WpCliRegistrar;
 use JOOservices\Core\Adapter\WordPress\Rest\CapabilityRestRegistrar;
+use JOOservices\Core\Adapter\WordPress\Abilities\AbilityDefinition;
+use JOOservices\Core\Adapter\WordPress\Abilities\WordPressAbilities;
+use JOOservices\Core\Adapter\WordPress\Cli\Capability\CapabilityCliRegistrar;
+use JOOservices\Core\Capability\Pipeline\CapabilityDispatcher;
+use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Capability\Schema\SchemaLoader;
+use JOOservices\Core\Identity\PolicyAuthority;
+use LogicException;
 use JOOservices\Core\Kernel\KernelBootRegistrar;
 use Psr\Container\ContainerInterface;
 
@@ -14,6 +22,19 @@ use Psr\Container\ContainerInterface;
  */
 final class WordPressKernelRegistrar implements KernelBootRegistrar
 {
+    /**
+     * The services are injected rather than resolved here. The container declares their
+     * types in CoreServiceGraph, so there is nothing to check at this end: a resolution
+     * with a guard would be a branch no installation can take.
+     */
+    public function __construct(
+        private readonly CapabilityRegistry $registry,
+        private readonly SchemaLoader $schemas,
+        private readonly CapabilityDispatcher $dispatcher,
+        private readonly PolicyAuthority $authority,
+    ) {
+    }
+
     public function register(bool $containerCompiled, ContainerInterface $container): void
     {
         global $wpdb;
@@ -26,5 +47,15 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
         ContainerNotCompiledNotice::registerOnSite($containerCompiled);
         WpCliRegistrar::register();
         CapabilityRestRegistrar::register($container);
+        CapabilityCliRegistrar::register($this->registry->contracts(), $this->schemas, $this->dispatcher);
+
+        // listen() hooks nothing and reports false on a WordPress with no Abilities API,
+        // which is not an error: there is then no surface to expose.
+        (new WordPressAbilities(
+            fn (): array => $this->registry->contracts(),
+            new AbilityDefinition($this->schemas),
+            $this->authority,
+            $this->dispatcher,
+        ))->listen();
     }
 }

@@ -112,6 +112,12 @@ final class CoreServiceGraph
                 new ServiceDefinition(
                     KernelBootRegistrar::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Admin\\WordPressKernelRegistrar',
+                    [
+                        new ServiceReference(CapabilityRegistry::class),
+                        new ServiceReference(SchemaLoader::class),
+                        new ServiceReference(CapabilityDispatcher::class),
+                        new ServiceReference(PolicyAuthority::class),
+                    ],
                 ),
             ],
             'aliases' => [],
