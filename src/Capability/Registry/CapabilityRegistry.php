@@ -42,6 +42,21 @@ final class CapabilityRegistry
         return $this->contracts[$versionedKey];
     }
 
+    /**
+     * Every registered contract, in the order it was registered.
+     *
+     * This is what lets a transport generate itself from the registry instead of each
+     * capability carrying route code. It is read-only on purpose: the array is returned
+     * by value and the contracts are immutable, so a caller can walk them and cannot add,
+     * remove or replace one.
+     *
+     * @return list<CapabilityContract>
+     */
+    public function contracts(): array
+    {
+        return array_values($this->contracts);
+    }
+
     public function resolveHandler(CapabilityContract $contract): CapabilityHandler
     {
         $key = $contract->key->toString();

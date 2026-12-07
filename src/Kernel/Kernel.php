@@ -42,7 +42,7 @@ final class Kernel
         self::$container = $loaded->container;
         self::$containerCompiled = $loaded->compiled;
         $registrar = (new KernelBootRegistrarResolver())->resolve(self::$container);
-        $registrar->register(self::$containerCompiled);
+        $registrar->register(self::$containerCompiled, self::$container);
         self::$booted = true;
     }
 
