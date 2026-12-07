@@ -216,7 +216,7 @@
                 }
             },
             "Error409": {
-                "description": "Conflict; Capability already claimed; Module requires another Core; Table already claimed",
+                "description": "Conflict; Capability already claimed; Module requires another Core; Module already registered; Module registry is closed; Table already claimed",
                 "content": {
                     "application/problem+json": {
                         "schema": {
@@ -232,6 +232,8 @@
                                                 "joos.conflict",
                                                 "joos.module.capability_collision",
                                                 "joos.module.core_range",
+                                                "joos.module.duplicate",
+                                                "joos.module.registry_closed",
                                                 "joos.module.table_collision"
                                             ]
                                         }

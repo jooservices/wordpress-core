@@ -107,5 +107,18 @@ openapi-drift:
 openapi-parity:
 	php tools/openapi-parity
 
-# The three checks of the contract, run in CI and by `make precheck`.
-openapi-check: openapi-drift openapi-parity openapi-validate
+# The committed contract must be exactly what the registry and the catalogue
+# generate. CI compared the bytes and nothing local did, so a branch that added an
+# error code could pass every local gate and fail in CI for a file it never touched.
+openapi-regenerate-check:
+	@committed=$$(sha256sum contracts/openapi.json); \
+	$(MAKE) --no-print-directory openapi >/dev/null; \
+	regenerated=$$(sha256sum contracts/openapi.json); \
+	if [ "$$committed" != "$$regenerated" ]; then \
+		echo "openapi: contracts/openapi.json is not what the generator produces; run make openapi and commit it."; \
+		exit 1; \
+	fi
+	@echo "openapi-regenerate-check: PASS"
+
+# The checks of the contract, run in CI and by `make precheck`.
+openapi-check: openapi-drift openapi-parity openapi-validate openapi-regenerate-check
