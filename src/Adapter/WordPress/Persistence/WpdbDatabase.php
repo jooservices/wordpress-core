@@ -14,11 +14,27 @@ use wpdb;
  */
 final class WpdbDatabase implements Database
 {
+    private const TABLES_WITHOUT_TRANSACTIONS = 'SELECT TABLE_NAME FROM information_schema.TABLES'
+        . ' WHERE TABLE_SCHEMA = DATABASE() AND FIND_IN_SET(TABLE_NAME, %s) > 0'
+        . ' AND ENGINE IS NOT NULL AND ENGINE <> %s ORDER BY TABLE_NAME';
+
     private wpdb $wpdb;
 
     public function __construct(wpdb $wpdb)
     {
         $this->wpdb = $wpdb;
+    }
+
+    /**
+     * The port over the connection of the running WordPress, for the service graph,
+     * which cannot name a global.
+     */
+    public static function current(): self
+    {
+        /** @var wpdb $wpdb */
+        global $wpdb;
+
+        return new self($wpdb);
     }
 
     public function table(string $name): string
@@ -56,6 +72,16 @@ final class WpdbDatabase implements Database
         );
     }
 
+    public function rows(string $sql, array $arguments = []): array
+    {
+        return $this->fetched($sql, $arguments);
+    }
+
+    public function row(string $sql, array $arguments = []): ?array
+    {
+        return $this->fetched($sql, $arguments)[0] ?? null;
+    }
+
     public function execute(string $sql, array $arguments = []): int
     {
         $affected = $this->wpdb->query($this->prepared($sql, $arguments));
@@ -84,17 +110,17 @@ final class WpdbDatabase implements Database
 
     public function savepoint(string $name): void
     {
-        $this->execute('SAVEPOINT ' . $this->savepointName($name));
+        $this->execute('SAVEPOINT %i', [$this->savepointName($name)]);
     }
 
     public function releaseSavepoint(string $name): void
     {
-        $this->execute('RELEASE SAVEPOINT ' . $this->savepointName($name));
+        $this->execute('RELEASE SAVEPOINT %i', [$this->savepointName($name)]);
     }
 
     public function rollBackToSavepoint(string $name): void
     {
-        $this->execute('ROLLBACK TO SAVEPOINT ' . $this->savepointName($name));
+        $this->execute('ROLLBACK TO SAVEPOINT %i', [$this->savepointName($name)]);
     }
 
     public function tablesWithoutTransactions(array $tables): array
@@ -103,16 +129,13 @@ final class WpdbDatabase implements Database
             return [];
         }
 
-        // One information_schema read over the named tables. ENGINE is NULL for a view,
-        // which a transaction does not concern, and for a table that does not exist,
-        // which cannot be written either.
-        $placeholders = implode(', ', array_fill(0, count($tables), '%s'));
-
+        // One information_schema read over the named tables, passed as a single
+        // comma list so the statement stays one constant whatever their number. ENGINE
+        // is NULL for a view, which a transaction does not concern, and for a table
+        // that does not exist, which cannot be written either.
         return $this->column(
-            'SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()'
-            . ' AND TABLE_NAME IN (' . $placeholders . ')'
-            . ' AND ENGINE IS NOT NULL AND ENGINE <> %s ORDER BY TABLE_NAME',
-            [...$tables, 'InnoDB'],
+            self::TABLES_WITHOUT_TRANSACTIONS,
+            [implode(',', $tables), 'InnoDB'],
         );
     }
 
@@ -122,6 +145,33 @@ final class WpdbDatabase implements Database
         $tables = $this->wpdb->tables('all');
 
         return array_values($tables);
+    }
+
+    /**
+     * @param list<int|string> $arguments
+     * @return list<array<string, string|null>>
+     */
+    private function fetched(string $sql, array $arguments): array
+    {
+        $results = $this->wpdb->get_results($this->prepared($sql, $arguments), ARRAY_A);
+
+        if (!is_array($results)) {
+            return [];
+        }
+
+        $rows = [];
+
+        foreach ($results as $result) {
+            $row = [];
+
+            foreach ((array) $result as $name => $value) {
+                $row[(string) $name] = is_scalar($value) ? (string) $value : null;
+            }
+
+            $rows[] = $row;
+        }
+
+        return $rows;
     }
 
     private function savepointName(string $name): string

@@ -6,6 +6,10 @@ declare(strict_types=1);
  * Stand-in for WordPress's database class, so the adapter can be tested without
  * WordPress. It answers from values a test sets and records every call.
  */
+if (!defined('ARRAY_A')) {
+    define('ARRAY_A', 'ARRAY_A');
+}
+
 if (!class_exists('wpdb')) {
     class wpdb
     {
@@ -19,6 +23,9 @@ if (!class_exists('wpdb')) {
 
         /** @var array<int, mixed> */
         public array $colResult = [];
+
+        /** @var array<int, mixed>|null */
+        public ?array $resultsResult = [];
 
         public int|bool $queryResult = 0;
 
@@ -77,6 +84,16 @@ if (!class_exists('wpdb')) {
             $this->queries[] = $query;
 
             return $this->colResult;
+        }
+
+        /**
+         * @return array<int, mixed>|null
+         */
+        public function get_results(string $query, string $output = 'OBJECT'): ?array
+        {
+            $this->queries[] = $query;
+
+            return $this->resultsResult;
         }
 
         public function query(string $query): int|bool

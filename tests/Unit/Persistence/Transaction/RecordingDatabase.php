@@ -45,6 +45,16 @@ final class RecordingDatabase implements Database
         return [];
     }
 
+    public function rows(string $sql, array $arguments = []): array
+    {
+        return [];
+    }
+
+    public function row(string $sql, array $arguments = []): ?array
+    {
+        return null;
+    }
+
     public function execute(string $sql, array $arguments = []): int
     {
         return 0;

@@ -41,6 +41,21 @@ final class WpdbDatabaseTest extends TestCase
         self::assertSame('wp_3_joos_jobs', $this->database->table('joos_jobs'));
     }
 
+    public function testTheCurrentDatabaseWrapsTheGlobalConnection(): void
+    {
+        global $wpdb;
+        $previous = $wpdb ?? null;
+        $wpdb = $this->wpdb;
+
+        try {
+            $this->wpdb->blogPrefix = 'wp_9_';
+
+            self::assertSame('wp_9_joos_jobs', WpdbDatabase::current()->table('joos_jobs'));
+        } finally {
+            $wpdb = $previous;
+        }
+    }
+
     public function testCharsetAndCollationComeFromTheSite(): void
     {
         self::assertSame(
@@ -77,6 +92,41 @@ final class WpdbDatabaseTest extends TestCase
 
         self::assertSame(['a', '12', ''], $this->database->column('SELECT x FROM %i WHERE y = %s', ['t', 'v']));
         self::assertSame(['SELECT x FROM %i WHERE y = %s /* t|v */'], $this->wpdb->queries);
+    }
+
+    public function testRowsReturnEveryRowWithNullsKeptAndValuesAsStrings(): void
+    {
+        $this->wpdb->resultsResult = [
+            ['id' => 4, 'note' => null, 'name' => 'a'],
+            (object) ['id' => '5', 'note' => ['x'], 'name' => 'b'],
+        ];
+
+        self::assertSame(
+            [
+                ['id' => '4', 'note' => null, 'name' => 'a'],
+                ['id' => '5', 'note' => null, 'name' => 'b'],
+            ],
+            $this->database->rows('SELECT * FROM %i WHERE a = %s', ['t', 'v']),
+        );
+        self::assertSame(['SELECT * FROM %i WHERE a = %s /* t|v */'], $this->wpdb->queries);
+    }
+
+    public function testRowsAreEmptyWhenTheDriverAnswersNothing(): void
+    {
+        $this->wpdb->resultsResult = null;
+
+        self::assertSame([], $this->database->rows('SELECT 1'));
+    }
+
+    public function testRowIsTheFirstRowOrNull(): void
+    {
+        $this->wpdb->resultsResult = [['id' => 1], ['id' => 2]];
+
+        self::assertSame(['id' => '1'], $this->database->row('SELECT id FROM %i', ['t']));
+
+        $this->wpdb->resultsResult = [];
+
+        self::assertNull($this->database->row('SELECT id FROM %i', ['t']));
     }
 
     public function testAStatementWithoutArgumentsIsNotPrepared(): void
@@ -128,8 +178,8 @@ final class WpdbDatabaseTest extends TestCase
 
         self::assertSame(
             [
-                'START TRANSACTION', 'SAVEPOINT joos_sp_1', 'RELEASE SAVEPOINT joos_sp_1',
-                'ROLLBACK TO SAVEPOINT joos_sp_2', 'COMMIT', 'ROLLBACK',
+                'START TRANSACTION', 'SAVEPOINT %i /* joos_sp_1 */', 'RELEASE SAVEPOINT %i /* joos_sp_1 */',
+                'ROLLBACK TO SAVEPOINT %i /* joos_sp_2 */', 'COMMIT', 'ROLLBACK',
             ],
             $this->wpdb->queries,
         );
@@ -156,7 +206,7 @@ final class WpdbDatabaseTest extends TestCase
         // The named tables are what the query asks about: no prefix wildcard, so a
         // table nothing in the transaction writes is never examined.
         self::assertStringNotContainsString('LIKE', $this->wpdb->queries[0]);
-        self::assertStringEndsWith('/* wp_joos_jobs|wp_legacy|InnoDB */', $this->wpdb->queries[0]);
+        self::assertStringEndsWith('/* wp_joos_jobs,wp_legacy|InnoDB */', $this->wpdb->queries[0]);
     }
 
     public function testNoNamedTableMeansNoQuery(): void
