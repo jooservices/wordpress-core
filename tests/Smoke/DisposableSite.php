@@ -89,6 +89,7 @@ final class DisposableSite
             ['docker', 'exec', $id, 'mkdir', '-p', $dest],
             ['docker', 'cp', $root . '/jooservices-core.php', $id . ':' . $dest . '/jooservices-core.php'],
             ['docker', 'cp', $root . '/src', $id . ':' . $dest . '/src'],
+            ['docker', 'cp', $root . '/schemas', $id . ':' . $dest . '/schemas'],
             // Composer autoload files require the installed packages as soon as the autoload loads.
             ['docker', 'cp', $root . '/vendor', $id . ':' . $dest . '/vendor'],
             ['docker', 'exec', $id, 'chmod', '-R', 'a+rX', $dest],
