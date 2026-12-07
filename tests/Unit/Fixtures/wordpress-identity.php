@@ -69,6 +69,13 @@ if (!function_exists('wp_validate_auth_cookie')) {
             : new WP_User(WordPressIdentity::$applicationPasswordUser);
     }
 
+    function get_current_user_id(): int
+    {
+        WordPressIdentity::$calls[] = 'get_current_user_id';
+
+        return WordPressIdentity::$currentUser;
+    }
+
     function user_can(int $user, string $capability): bool
     {
         WordPressIdentity::$calls[] = 'user_can:' . $user . ':' . $capability;

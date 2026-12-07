@@ -21,6 +21,9 @@ final class WordPressIdentity
     /** @var array<int, list<string>> capabilities by user id */
     public static array $capabilities = [];
 
+    /** @var int what get_current_user_id returns */
+    public static int $currentUser = 0;
+
     /** @var list<string> */
     public static array $calls = [];
 
@@ -34,6 +37,7 @@ final class WordPressIdentity
         self::$nonceResult = false;
         self::$applicationPasswordUser = null;
         self::$capabilities = [];
+        self::$currentUser = 0;
         self::$calls = [];
         self::$filterActiveDuringAuthentication = false;
         self::$filterActive = false;

@@ -9,6 +9,8 @@ use JOOservices\Core\Error\ProblemException;
 use JOOservices\Core\Identity\ActorResolver;
 use JOOservices\Core\Identity\Mechanism;
 use JOOservices\Core\Tests\Unit\Fixtures\WordPressIdentity;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 final class WordPressActorResolverTest extends TestCase
@@ -23,6 +25,40 @@ final class WordPressActorResolverTest extends TestCase
     protected function setUp(): void
     {
         WordPressIdentity::reset();
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testUnderWpCliTheActorIsTheUserWpCliWasToldToRunAs(): void
+    {
+        WordPressIdentity::$currentUser = 7;
+        // A command line carries no application password and no cookie, so without this
+        // the operator would be refused however they identified themselves to WP-CLI.
+        $resolver = $this->resolver(['PHP_AUTH_USER' => 'ada', 'PHP_AUTH_PW' => 'abcd efgh'], wpCli: true);
+
+        $actor = $resolver->resolve();
+
+        self::assertSame(7, $actor->id);
+        self::assertSame(Mechanism::WP_CLI, $actor->mechanism);
+        self::assertNotContains('wp_validate_auth_cookie:logged_in', WordPressIdentity::$calls);
+        self::assertNotContains('wp_authenticate_application_password:ada:abcd efgh', WordPressIdentity::$calls);
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testACommandRunWithoutAUserIsRefusedRatherThanRunAsNobody(): void
+    {
+        WordPressIdentity::$currentUser = 0;
+        $resolver = $this->resolver([], wpCli: true);
+
+        $this->expectException(ProblemException::class);
+
+        try {
+            $resolver->resolve();
+        } catch (ProblemException $refusal) {
+            self::assertSame('joos.unauthenticated', $refusal->problemCode());
+            throw $refusal;
+        }
     }
 
     public function testAValidApplicationPasswordResolvesToItsUser(): void
@@ -126,8 +162,17 @@ final class WordPressActorResolverTest extends TestCase
     /**
      * @param array<string, mixed> $server
      */
-    private function resolver(array $server): WordPressActorResolver
+    /**
+     * @param array<string, mixed> $server
+     */
+    private function resolver(array $server, bool $wpCli = false): WordPressActorResolver
     {
+        if ($wpCli) {
+            // WP-CLI defines this constant before WordPress loads; a constant cannot be
+            // undefined, which is why the tests that set it run in their own process.
+            define('WP_CLI', true);
+        }
+
         return new WordPressActorResolver($server);
     }
 }
