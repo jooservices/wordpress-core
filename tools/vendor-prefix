@@ -73,6 +73,11 @@ copyDirectory($root . '/vendor/opis/string/res', $output . '/vendor/opis/string/
 
 rewriteSourceTree($root . '/src', $output . '/src');
 
+// The capability schemas are part of the product, not of the build: without them a
+// contract cannot be validated, so a tree that omits them installs and then refuses
+// every call.
+copyDirectory($root . '/schemas', $output . '/schemas');
+
 // The plugin entry is the repository's, with its autoloader path re-pointed at the
 // tree's standalone autoload.php. A step beside this tool owns that one-line rewrite
 // so it can assert what it found and fail loudly when the entry changes underneath it.

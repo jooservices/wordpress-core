@@ -90,6 +90,7 @@ final class Site
                     $id . ':' . self::PLUGIN_DIR . '/jooservices-core.php',
                 ],
                 ['docker', 'cp', $root . '/src', $id . ':' . self::PLUGIN_DIR . '/src'],
+                ['docker', 'cp', $root . '/schemas', $id . ':' . self::PLUGIN_DIR . '/schemas'],
                 ['docker', 'cp', $root . '/vendor', $id . ':' . self::PLUGIN_DIR . '/vendor'],
                 ['docker', 'cp', $probe, $id . ':' . self::MU_PLUGIN],
                 ['docker', 'exec', $id, 'chmod', '-R', 'a+rX', self::PLUGIN_DIR, self::MU_PLUGIN],

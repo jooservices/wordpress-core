@@ -87,6 +87,11 @@ final class Catalogue
             'status' => 422,
             'detail' => 'The module manifest is missing a required field or a field has the wrong shape.',
         ],
+        'joos.setting.not_exposed' => [
+            'title' => 'Setting not exposed',
+            'status' => 403,
+            'detail' => 'Core does not answer for that setting key.',
+        ],
     ];
 
     public static function has(string $code): bool

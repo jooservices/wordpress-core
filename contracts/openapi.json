@@ -4,7 +4,56 @@
         "title": "JOOservices Core REST API",
         "version": "1.0.0"
     },
-    "paths": {},
+    "paths": {
+        "/joos/v1/capabilities/settings/get/v1": {
+            "get": {
+                "operationId": "settings_get_v1",
+                "summary": "Invoke settings.get@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/settings_get_v1"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "key",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 191,
+                            "description": "The setting to read. Core answers only for an allowlisted key."
+                        }
+                    }
+                ]
+            }
+        }
+    },
     "components": {
         "schemas": {
             "Problem": {
@@ -65,6 +114,33 @@
             }
         },
         "responses": {
+            "settings_get_v1": {
+                "description": "Successful invocation of settings.get@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/settings/get-output.json",
+                            "title": "settings.get output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "key",
+                                "value"
+                            ],
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "description": "The setting that was read, echoed so a batched caller can match answers."
+                                },
+                                "value": {
+                                    "description": "The stored value, or null when the site has none."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "Error401": {
                 "description": "Authentication required",
                 "content": {
@@ -90,7 +166,7 @@
                 }
             },
             "Error403": {
-                "description": "Permission denied",
+                "description": "Permission denied; Setting not exposed",
                 "content": {
                     "application/problem+json": {
                         "schema": {
@@ -103,7 +179,8 @@
                                     "properties": {
                                         "code": {
                                             "enum": [
-                                                "joos.forbidden"
+                                                "joos.forbidden",
+                                                "joos.setting.not_exposed"
                                             ]
                                         }
                                     }

@@ -11,6 +11,7 @@ use JOOservices\Core\Adapter\WordPress\Abilities\WordPressAbilities;
 use JOOservices\Core\Adapter\WordPress\Cli\Capability\CapabilityCliRegistrar;
 use JOOservices\Core\Capability\Pipeline\CapabilityDispatcher;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Capability\Registry\CoreCapabilities;
 use JOOservices\Core\Capability\Schema\SchemaLoader;
 use JOOservices\Core\Identity\PolicyAuthority;
 use LogicException;
@@ -42,6 +43,10 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
         if (!$wpdb instanceof \wpdb) {
             return;
         }
+
+        // The capabilities are registered before any surface is wired, because each
+        // surface generates itself from what the registry holds at that moment.
+        CoreCapabilities::registerInto($this->registry, $container);
 
         PendingMigrationNotice::registerOnSite();
         ContainerNotCompiledNotice::registerOnSite($containerCompiled);

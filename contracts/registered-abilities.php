@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /**
- * The versioned keys of the capabilities an abilities adapter has registered.
- * JOOWP-98 owns the adapter and fills this list; the parity gate fails any
- * contract marked for Abilities exposure whose key is missing here.
+ * The versioned keys of the capabilities the abilities adapter registers. The adapter
+ * registers every contract whose exposure enables abilities, so this list is that same
+ * set written down for the parity gate, which fails any marked contract missing here.
  */
-return [];
+return ['settings.get@v1'];

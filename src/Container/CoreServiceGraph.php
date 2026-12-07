@@ -24,6 +24,9 @@ use JOOservices\Core\Http\Problem\ProblemRenderer;
 use JOOservices\Core\Identity\ActorResolver;
 use JOOservices\Core\Identity\PolicyAuthority;
 use JOOservices\Core\Kernel\KernelBootRegistrar;
+use JOOservices\Core\Settings\ExposedSettings;
+use JOOservices\Core\Settings\SettingsGetHandler;
+use JOOservices\Core\Settings\SettingsReader;
 
 /**
  * The service definitions used by both the build compiler and runtime fallback.
@@ -31,6 +34,25 @@ use JOOservices\Core\Kernel\KernelBootRegistrar;
 final class CoreServiceGraph
 {
     private const SCHEMA_BASE_URI = 'https://schemas.jooservices.com/core/';
+
+    /**
+     * The settings Core answers for through settings.get@v1.
+     *
+     * They are the site's own description and formatting, which WordPress already
+     * shows to any visitor; nothing here reveals more than the rendered page does.
+     * A key outside this list is refused, so an option another plugin stores a secret
+     * in can never be read through Core.
+     *
+     * @var list<string>
+     */
+    private const EXPOSED_SETTINGS = [
+        'blogname',
+        'blogdescription',
+        'timezone_string',
+        'date_format',
+        'time_format',
+        'start_of_week',
+    ];
 
     /**
      * @return array{services: list<ServiceDefinition>, aliases: list<AliasDefinition>}
@@ -111,6 +133,20 @@ final class CoreServiceGraph
                         new ServiceReference(ExecutionStage::class),
                         new ServiceReference(AuditStage::class),
                     ],
+                ),
+                new ServiceDefinition(
+                    ExposedSettings::class,
+                    ExposedSettings::class,
+                    [self::EXPOSED_SETTINGS],
+                ),
+                new ServiceDefinition(
+                    SettingsReader::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Settings\\WordPressSettingsReader',
+                ),
+                new ServiceDefinition(
+                    SettingsGetHandler::class,
+                    SettingsGetHandler::class,
+                    [new ServiceReference(ExposedSettings::class), new ServiceReference(SettingsReader::class)],
                 ),
                 new ServiceDefinition(ProblemRenderer::class, ProblemRenderer::class),
                 new ServiceDefinition(
