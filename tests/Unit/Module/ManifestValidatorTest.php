@@ -252,6 +252,18 @@ final class ManifestValidatorTest extends TestCase
                 $this->replaceNested('requires', 'php', ''),
                 sprintf(ManifestException::FIELD_EMPTY, 'requires.php'),
             ],
+            'requires.modules type' => [
+                $this->replaceNested('requires', 'modules', 'billing'),
+                sprintf(ManifestException::FIELD_TYPE, 'requires.modules'),
+            ],
+            'requires.modules item' => [
+                $this->replaceNested('requires', 'modules', [1]),
+                sprintf(ManifestException::FIELD_TYPE, 'requires.modules'),
+            ],
+            'requires.modules empty item' => [
+                $this->replaceNested('requires', 'modules', ['']),
+                sprintf(ManifestException::FIELD_EMPTY, 'requires.modules'),
+            ],
             'owns type' => [$this->replace('owns', []), sprintf(ManifestException::FIELD_TYPE, 'owns')],
             'owns.tables type' => [
                 $this->replaceNested('owns', 'tables', 'joos_invoices'),
@@ -324,6 +336,14 @@ final class ManifestValidatorTest extends TestCase
                 $this->replaceNested('requires', 'php', 'nope'),
                 sprintf(ManifestException::FIELD_INVALID, 'requires.php'),
             ],
+            'module' => [
+                $this->replaceNested('requires', 'modules', ['Billing']),
+                sprintf(ManifestException::FIELD_INVALID, 'requires.modules'),
+            ],
+            'reserved module' => [
+                $this->replaceNested('requires', 'modules', [CoreMigrations::OWNER]),
+                sprintf(ManifestException::FIELD_INVALID, 'requires.modules'),
+            ],
             'capability' => [
                 $this->replace('capabilities', ['Invoice@v1']),
                 sprintf(ManifestException::FIELD_INVALID, 'capabilities'),
@@ -355,6 +375,8 @@ final class ManifestValidatorTest extends TestCase
         $capabilities['capabilities'] = ['invoice.issue@v1', 'invoice.issue@v1'];
         $tables = $this->payload();
         $tables['owns']['tables'] = ['joos_invoices', 'joos_invoices'];
+        $modules = $this->payload();
+        $modules['requires']['modules'] = ['shipping', 'shipping'];
 
         self::assertSame(
             sprintf(ManifestException::FIELD_DUPLICATE, 'capabilities', 'invoice.issue@v1'),
@@ -364,6 +386,20 @@ final class ManifestValidatorTest extends TestCase
             sprintf(ManifestException::FIELD_DUPLICATE, 'owns.tables', 'joos_invoices'),
             $this->refusal($this->validator('1.4.0'), $this->write($tables, 'tables.json'))->getMessage(),
         );
+        self::assertSame(
+            sprintf(ManifestException::FIELD_DUPLICATE, 'requires.modules', 'shipping'),
+            $this->refusal($this->validator('1.4.0'), $this->write($modules, 'modules.json'))->getMessage(),
+        );
+    }
+
+    public function testTheModulesAManifestDependsOnAreReturnedInDeclaredOrder(): void
+    {
+        $payload = $this->payload();
+        $payload['requires']['modules'] = ['shipping', 'joos/tax'];
+
+        $manifest = $this->validator('1.4.0')->boot($this->write($payload));
+
+        self::assertSame(['shipping', 'joos/tax'], $manifest->modules);
     }
 
     public function testAPhpRangeIsCheckedForSyntaxOnly(): void
@@ -514,7 +550,7 @@ final class ManifestValidatorTest extends TestCase
      *     key: string,
      *     version: string,
      *     core: string,
-     *     requires: array{php: string},
+     *     requires: array{php: string, modules: list<string>},
      *     owns: array{tables: list<string>},
      *     capabilities: list<string>
      * }
@@ -525,7 +561,7 @@ final class ManifestValidatorTest extends TestCase
             'key' => 'billing',
             'version' => '1.0.0',
             'core' => '*',
-            'requires' => ['php' => '^8.3'],
+            'requires' => ['php' => '^8.3', 'modules' => []],
             'owns' => ['tables' => []],
             'capabilities' => [],
         ];
@@ -550,7 +586,9 @@ final class ManifestValidatorTest extends TestCase
         $payload = $this->loose();
 
         if ($field === 'requires.php') {
-            $payload['requires'] = new stdClass();
+            $payload['requires'] = ['modules' => []];
+        } elseif ($field === 'requires.modules') {
+            $payload['requires'] = ['php' => '^8.3'];
         } elseif ($field === 'owns.tables') {
             $payload['owns'] = new stdClass();
         } else {

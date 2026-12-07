@@ -109,7 +109,7 @@ final class ModuleRegistryValidatorTest extends TestCase
             'key' => $key,
             'version' => '1.0.0',
             'core' => '*',
-            'requires' => ['php' => '^8.3'],
+            'requires' => ['php' => '^8.3', 'modules' => []],
             'owns' => ['tables' => $tables],
             'capabilities' => [],
         ];

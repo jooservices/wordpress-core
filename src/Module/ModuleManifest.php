@@ -17,6 +17,7 @@ final readonly class ModuleManifest
         'core',
         'requires',
         'requires.php',
+        'requires.modules',
         'owns',
         'owns.tables',
         'capabilities',
@@ -25,6 +26,7 @@ final readonly class ModuleManifest
     /**
      * @param list<string> $capabilities
      * @param list<string> $tables
+     * @param list<string> $modules keys of the modules this one must boot after
      */
     public function __construct(
         public string $key,
@@ -33,6 +35,7 @@ final readonly class ModuleManifest
         public string $php,
         public array $capabilities,
         public array $tables,
+        public array $modules,
     ) {
     }
 }

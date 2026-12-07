@@ -34,10 +34,11 @@ final class ClaimLedgerTest extends TestCase
             '^8.3',
             ['invoice.issue@v1'],
             ['joos_invoices'],
+            [],
         );
 
         $next = $core->withModule($module);
-        $empty = $core->withModule(new ModuleManifest('shipping', '1.0.0', '*', '^8.3', [], []));
+        $empty = $core->withModule(new ModuleManifest('shipping', '1.0.0', '*', '^8.3', [], [], []));
 
         self::assertNull($core->tableOwner('joos_invoices'));
         self::assertNull($core->capabilityOwner('invoice.issue@v1'));

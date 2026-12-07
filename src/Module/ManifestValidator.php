@@ -50,6 +50,7 @@ final class ManifestValidator
         $core = $this->stringField($data, 'core');
         $requires = $this->objectField($data, 'requires');
         $php = $this->stringField($requires, 'php', 'requires.php');
+        $modules = $this->listField($requires, 'modules', 'requires.modules');
         $owns = $this->objectField($data, 'owns');
         $tables = $this->listField($owns, 'tables', 'owns.tables');
         $capabilities = $this->listField($data, 'capabilities');
@@ -62,13 +63,14 @@ final class ManifestValidator
         $this->assertVersion($version);
         $coreRange = $this->parseRange($core, 'core');
         $this->parseRange($php, 'requires.php');
+        $this->assertModules($modules);
         $this->assertCapabilities($capabilities);
         $this->assertTables($tables);
         $this->assertCore($coreRange, $core);
         $this->assertCapabilityClaims($capabilities, $key);
         $this->assertTableClaims($tables, $key);
 
-        return new ModuleManifest($key, $version, $core, $php, $capabilities, $tables);
+        return new ModuleManifest($key, $version, $core, $php, $capabilities, $tables, $modules);
     }
 
     private function read(string $manifestFile): stdClass
@@ -213,7 +215,7 @@ final class ManifestValidator
 
     private function assertKey(string $key): void
     {
-        if (preg_match('/\A[a-z][a-z0-9]*(?:[._\/-][a-z0-9]+)*\z/', $key) !== 1 || $key === CoreMigrations::OWNER) {
+        if (!$this->isModuleKey($key)) {
             $this->refuse(sprintf(ManifestException::FIELD_INVALID, 'key'), ManifestException::CODE_MALFORMED);
         }
     }
@@ -242,6 +244,30 @@ final class ManifestValidator
                 $exception,
             );
         }
+    }
+
+    /**
+     * A dependency is named by the key a module registers under, so it has to be shaped like one.
+     *
+     * @param list<string> $modules
+     */
+    private function assertModules(array $modules): void
+    {
+        foreach ($modules as $module) {
+            if (!$this->isModuleKey($module)) {
+                $this->refuse(
+                    sprintf(ManifestException::FIELD_INVALID, 'requires.modules'),
+                    ManifestException::CODE_MALFORMED,
+                );
+            }
+        }
+
+        $this->rejectDuplicates($modules, 'requires.modules');
+    }
+
+    private function isModuleKey(string $key): bool
+    {
+        return preg_match('/\A[a-z][a-z0-9]*(?:[._\/-][a-z0-9]+)*\z/', $key) === 1 && $key !== CoreMigrations::OWNER;
     }
 
     /**

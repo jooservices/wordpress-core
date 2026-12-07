@@ -3,7 +3,8 @@
     "version": "1.0.0",
     "core": "*",
     "requires": {
-        "php": "^8.3"
+        "php": "^8.3",
+        "modules": []
     },
     "owns": {
         "tables": []
