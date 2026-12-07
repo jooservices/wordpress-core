@@ -27,6 +27,13 @@ use JOOservices\Core\Kernel\KernelBootRegistrar;
 use JOOservices\Core\Settings\ExposedSettings;
 use JOOservices\Core\Settings\SettingsGetHandler;
 use JOOservices\Core\Settings\SettingsReader;
+use JOOservices\Core\Persistence\Cache\CachePort;
+use JOOservices\Core\Persistence\Database;
+use JOOservices\Core\Persistence\Repository\AuditRepository;
+use JOOservices\Core\Persistence\Repository\IdempotencyRepository;
+use JOOservices\Core\Persistence\Repository\JobRepository;
+use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
+use JOOservices\Core\Persistence\Repository\TokenRepository;
 
 /**
  * The service definitions used by both the build compiler and runtime fallback.
@@ -147,6 +154,39 @@ final class CoreServiceGraph
                     SettingsGetHandler::class,
                     SettingsGetHandler::class,
                     [new ServiceReference(ExposedSettings::class), new ServiceReference(SettingsReader::class)],
+                    Database::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Persistence\\WpdbDatabase',
+                    [],
+                    ['JOOservices\\Core\\Adapter\\WordPress\\Persistence\\WpdbDatabase', 'current'],
+                ),
+                new ServiceDefinition(
+                    CachePort::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Persistence\\WordPressCachePort',
+                ),
+                new ServiceDefinition(
+                    AuditRepository::class,
+                    AuditRepository::class,
+                    [new ServiceReference(Database::class)],
+                ),
+                new ServiceDefinition(
+                    TokenRepository::class,
+                    TokenRepository::class,
+                    [new ServiceReference(Database::class), new ServiceReference(CachePort::class)],
+                ),
+                new ServiceDefinition(
+                    IdempotencyRepository::class,
+                    IdempotencyRepository::class,
+                    [new ServiceReference(Database::class), new ServiceReference(CachePort::class)],
+                ),
+                new ServiceDefinition(
+                    ModuleStateRepository::class,
+                    ModuleStateRepository::class,
+                    [new ServiceReference(Database::class), new ServiceReference(CachePort::class)],
+                ),
+                new ServiceDefinition(
+                    JobRepository::class,
+                    JobRepository::class,
+                    [new ServiceReference(Database::class)],
                 ),
                 new ServiceDefinition(ProblemRenderer::class, ProblemRenderer::class),
                 new ServiceDefinition(

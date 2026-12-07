@@ -49,6 +49,16 @@ final class FakeDatabase implements Database
         return $this->log[(string) $arguments[1]] ?? [];
     }
 
+    public function rows(string $sql, array $arguments = []): array
+    {
+        return [];
+    }
+
+    public function row(string $sql, array $arguments = []): ?array
+    {
+        return null;
+    }
+
     public function execute(string $sql, array $arguments = []): int
     {
         $owner = (string) $arguments[1];

@@ -40,6 +40,23 @@ interface Database
     public function column(string $sql, array $arguments = []): array;
 
     /**
+     * Every row of a query, each as column name => value. A SQL NULL arrives as
+     * null and every other value as a string, which is how the driver reports it.
+     *
+     * @param list<int|string> $arguments
+     * @return list<array<string, string|null>>
+     */
+    public function rows(string $sql, array $arguments = []): array;
+
+    /**
+     * The first row of a query, or null when it matched nothing.
+     *
+     * @param list<int|string> $arguments
+     * @return array<string, string|null>|null
+     */
+    public function row(string $sql, array $arguments = []): ?array;
+
+    /**
      * Run a statement and return the number of rows it affected.
      *
      * @param list<int|string> $arguments

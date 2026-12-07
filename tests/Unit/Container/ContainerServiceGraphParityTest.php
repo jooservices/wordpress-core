@@ -73,6 +73,10 @@ final class ContainerServiceGraphParityTest extends TestCase
             "<?php\n"
             . 'require ' . var_export(dirname(__DIR__, 3) . '/vendor/autoload.php', true) . ";\n"
             . 'require ' . var_export($files[0], true) . ";\n"
+            // The Database service wraps the running site's connection; this process has no
+            // WordPress, so the stand-in the adapter tests use takes its place.
+            . 'require ' . var_export(dirname(__DIR__) . '/Fixtures/wpdb.php', true) . ";\n"
+            . "\$GLOBALS['wpdb'] = new wpdb();\n"
             . <<<'PHP'
 
             $graphClass = implode(chr(92), ['JOOservices', 'Core', 'Container', 'CoreServiceGraph']);

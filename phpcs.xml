@@ -11,4 +11,8 @@
     <rule ref="PSR1.Methods.CamelCapsMethodName">
         <exclude-pattern>src/Adapter/WordPress/Abilities/CallerScopedAbility.php</exclude-pattern>
     </rule>
+    <!-- Every SQL given to the Database port is fixed text: values travel as placeholders. -->
+    <rule ref="tools/phpcs/JOOservices/Sniffs/Persistence/PreparedSqlSniff.php">
+        <exclude-pattern>tests/*</exclude-pattern>
+    </rule>
 </ruleset>
