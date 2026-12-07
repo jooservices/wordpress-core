@@ -154,6 +154,8 @@ final class CoreServiceGraph
                     SettingsGetHandler::class,
                     SettingsGetHandler::class,
                     [new ServiceReference(ExposedSettings::class), new ServiceReference(SettingsReader::class)],
+                ),
+                new ServiceDefinition(
                     Database::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Persistence\\WpdbDatabase',
                     [],

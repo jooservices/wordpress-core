@@ -70,6 +70,31 @@ final class PreparedSqlSniffTest extends TestCase
         self::assertSame([], $this->errorsIn($this->snippet($body)));
     }
 
+    public function testAPortCalledSomethingElseIsJudgedByItsDeclaredType(): void
+    {
+        // The receiver's name was once the whole rule, so a repository that called its
+        // port anything but $database or $db escaped the gate entirely.
+        $code = "<?php\ndeclare(strict_types=1);\nnamespace A;\n"
+            . "use JOOservices\\Core\\Persistence\\Database;\n"
+            . "final class Repo\n{\n"
+            . "    public function __construct(private readonly Database \$connection)\n    {\n    }\n\n"
+            . "    public function go(string \$table): void\n    {\n"
+            . "        \$this->connection->execute('DELETE FROM ' . \$table);\n    }\n}\n";
+
+        self::assertSame([self::SNIFF . '.NotLiteral'], $this->errorsIn($code));
+    }
+
+    public function testAnUntypedReceiverWithAnotherNameIsNotJudged(): void
+    {
+        // Nothing in the file says this is the port, and a sniff cannot resolve types
+        // across files: the limit is recorded rather than guessed at.
+        $code = "<?php\ndeclare(strict_types=1);\nnamespace A;\nfinal class Repo\n{\n"
+            . "    public function go(\$connection, string \$sql): void\n    {\n"
+            . "        \$connection->execute(\$sql);\n    }\n}\n";
+
+        self::assertSame([], $this->errorsIn($code));
+    }
+
     public function testTheOnlyViolationInAClassImplementingDatabaseIsFoundThroughThis(): void
     {
         $code = "<?php\ndeclare(strict_types=1);\nnamespace A;\n"
