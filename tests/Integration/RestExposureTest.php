@@ -121,7 +121,10 @@ final class RestExposureTest extends TestCase
             $actual[$route] = is_array($methods) ? $methods : [];
         }
 
+        // settings.get@v1 is Core's own capability, registered by the boot on every
+        // site; the three below are this test's.
         self::assertSame([
+            '/joos/v1/capabilities/settings/get/v1' => ['GET'],
             '/joos/v1/capabilities/joowp96/admin/report/v1' => ['GET'],
             '/joos/v1/capabilities/joowp96/site/update/v1' => ['POST'],
             '/joos/v1/capabilities/joowp96/external/sync/v1' => ['DELETE'],
@@ -141,10 +144,9 @@ final class RestExposureTest extends TestCase
         self::assertIsArray($administratorMeta);
         $requestId = $administratorMeta['request_id'] ?? null;
         self::assertIsString($requestId);
-        self::assertMatchesRegularExpression(
-            '/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/',
-            $requestId,
-        );
+        // The identifier is the dispatch's, which the audit record also holds, not a
+        // uuid the transport makes for itself.
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $requestId);
         self::assertSame($requestId, $administrator['headers']['x-request-id']);
         $links = $administrator['body']['links'] ?? null;
         self::assertIsArray($links);

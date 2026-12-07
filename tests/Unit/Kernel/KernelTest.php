@@ -67,7 +67,12 @@ final class KernelTest extends TestCase
         self::assertFalse(Kernel::containerIsCompiled());
         self::assertInstanceOf(CapabilityRegistry::class, Kernel::container()->get(CapabilityRegistry::class));
         self::assertInstanceOf(ProblemRenderer::class, Kernel::container()->get(ProblemRenderer::class));
-        self::assertSame(['joos core migrate', 'joos core doctor'], array_column(WpCliProbe::$commands, 0));
+        // Core's own capabilities are registered by the boot itself, so every surface
+        // carries them on a site with no module installed at all.
+        self::assertSame(
+            ['joos core migrate', 'joos core doctor', 'joos core settings.get@v1'],
+            array_column(WpCliProbe::$commands, 0),
+        );
         $actions = $GLOBALS['joos_actions'];
         self::assertIsArray($actions);
         self::assertSame(['admin_notices', 'admin_notices', 'rest_api_init'], array_column($actions, 0));
@@ -77,7 +82,10 @@ final class KernelTest extends TestCase
         Kernel::boot();
 
         self::assertInstanceOf(RuntimeContainer::class, Kernel::container());
-        self::assertSame(['joos core migrate', 'joos core doctor'], array_column(WpCliProbe::$commands, 0));
+        self::assertSame(
+            ['joos core migrate', 'joos core doctor', 'joos core settings.get@v1'],
+            array_column(WpCliProbe::$commands, 0),
+        );
         self::assertSame(
             ['admin_notices', 'admin_notices', 'rest_api_init'],
             array_column((array) $GLOBALS['joos_actions'], 0),
@@ -92,11 +100,16 @@ final class KernelTest extends TestCase
 
         $restHook();
 
-        self::assertSame(['joos/v1/capabilities/profile/get/v1'], RestRouteRecorder::$routes);
+        self::assertSame(
+            ['joos/v1/capabilities/settings/get/v1', 'joos/v1/capabilities/profile/get/v1'],
+            RestRouteRecorder::$routes,
+        );
 
         RestRouteRecorder::$accepts = false;
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('profile.get@v1');
+        // The first route the hook registers is Core's own, so that is the capability a
+        // refusal names.
+        $this->expectExceptionMessage('settings.get@v1');
 
         $restHook();
     }

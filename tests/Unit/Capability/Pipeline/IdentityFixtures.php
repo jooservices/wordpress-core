@@ -41,9 +41,11 @@ final class IdentityFixtures
         );
     }
 
+    public const REQUEST_ID = '0123456789abcdef0123456789abcdef';
+
     public static function context(string $policy, ?FieldPolicy $fieldPolicy = null): PipelineContext
     {
-        return new PipelineContext(self::contract($policy, $fieldPolicy), []);
+        return new PipelineContext(self::contract($policy, $fieldPolicy), [], self::REQUEST_ID);
     }
 
     public static function handlerContainer(): RuntimeContainer

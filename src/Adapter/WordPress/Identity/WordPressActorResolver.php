@@ -31,6 +31,14 @@ final class WordPressActorResolver implements ActorResolver
 
     public function resolve(): Actor
     {
+        // WP-CLI is not an HTTP request: there is no application password to read and no
+        // cookie to check, so a capability run from the command line would be refused as
+        // unauthenticated however the operator identified themselves. WP-CLI sets the
+        // current user from its own --user option, and that is the identity to record.
+        if (defined('WP_CLI') && constant('WP_CLI')) {
+            return $this->fromCommandLine();
+        }
+
         $username = $this->server['PHP_AUTH_USER'] ?? null;
 
         if (is_string($username) && $username !== '') {
@@ -38,6 +46,22 @@ final class WordPressActorResolver implements ActorResolver
         }
 
         return $this->byCookie();
+    }
+
+    /**
+     * A command run without --user has no user, and WordPress answers no capability for
+     * user 0. Refusing says so plainly instead of letting the command fail later as a
+     * permission problem the operator cannot act on.
+     */
+    private function fromCommandLine(): Actor
+    {
+        $id = get_current_user_id();
+
+        if ($id < 1) {
+            throw new ProblemException('joos.unauthenticated');
+        }
+
+        return Actor::authenticated($id, Mechanism::WP_CLI);
     }
 
     private function byApplicationPassword(string $username): Actor

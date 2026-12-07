@@ -137,13 +137,14 @@ final class DriftGate
 
         $ids = [];
 
+        // Every method, not post alone: a capability without side effects is described
+        // under get, and reading one method would report an entry that is there as
+        // missing, which is the opposite of what this gate is for.
         foreach ($decoded['paths'] as $pathItem) {
-            if (!is_array($pathItem) || !is_array($pathItem['post'] ?? null)) {
-                continue;
-            }
-
-            if (is_string($pathItem['post']['operationId'] ?? null)) {
-                $ids[] = $pathItem['post']['operationId'];
+            foreach (is_array($pathItem) ? $pathItem : [] as $operation) {
+                if (is_array($operation) && is_string($operation['operationId'] ?? null)) {
+                    $ids[] = $operation['operationId'];
+                }
             }
         }
 

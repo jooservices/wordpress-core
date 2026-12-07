@@ -32,6 +32,7 @@ final class Fixtures
         bool $abilities = false,
         string $input = 'input.json',
         string $output = 'output.json',
+        SideEffectClass $sideEffect = SideEffectClass::PURE,
     ): CapabilityContract {
         return new CapabilityContract(
             CapabilityKey::fromString($key),
@@ -39,7 +40,7 @@ final class Fixtures
             new SchemaReference($input),
             new SchemaReference($output),
             new PolicyRequirement('public'),
-            SideEffectClass::PURE,
+            $sideEffect,
             TransactionMode::NONE,
             IdempotencyRule::IDEMPOTENT,
             new ExposureFlags($rest, new AbilityExposure($abilities, false), false),

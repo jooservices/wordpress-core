@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace JOOservices\Core\Tests\Unit\Adapter\WordPress\Rest;
 
 use Closure;
-use JOOservices\Core\Adapter\WordPress\Rest\CapabilityRoute;
+use JOOservices\Core\Http\CapabilityRoute;
 use JOOservices\Core\Adapter\WordPress\Rest\RestExposureAdapter;
 use JOOservices\Core\Capability\Contract\AbilityExposure;
 use JOOservices\Core\Capability\Contract\CapabilityContract;
@@ -120,12 +120,15 @@ final class RestExposureAdapterTest extends TestCase
         self::assertSame(
             [
                 'data' => [['id' => 1], ['id' => 2]],
-                'meta' => ['request_id' => RestProbe::$requestId],
+                'meta' => ['request_id' => self::audited()],
                 'links' => ['self' => 'https://site.test/wp-json' . $request->get_route()],
             ],
             $data,
         );
-        self::assertSame(RestProbe::$requestId, $response->get_headers()['x-request-id']);
+        // The caller is told the identifier the audit trail holds, not one the
+        // transport made up for itself.
+        self::assertSame(self::audited(), $response->get_headers()['x-request-id']);
+        self::assertNotSame(RestProbe::$requestId, self::audited());
         self::assertSame(
             ['scope' => 'public'],
             RestProbe::$inputs[0],
@@ -201,7 +204,7 @@ final class RestExposureAdapterTest extends TestCase
         self::assertSame($path, $body['instance']);
         $meta = $body['meta'] ?? null;
         self::assertIsArray($meta);
-        self::assertSame(RestProbe::$requestId, $meta['request_id'] ?? null);
+        self::assertSame(self::audited(), $meta['request_id'] ?? null);
         $errors = $body['errors'] ?? null;
         self::assertIsArray($errors);
         $firstError = $errors[0] ?? null;
@@ -243,11 +246,27 @@ final class RestExposureAdapterTest extends TestCase
         self::assertSame(500, $response->get_status());
         self::assertSame('joos.internal', $body['code']);
         self::assertSame($path, $body['instance']);
-        self::assertSame(RestProbe::$requestId, $response->get_headers()['x-request-id']);
+        // The caller is told the identifier the audit trail holds, not one the
+        // transport made up for itself.
+        self::assertSame(self::audited(), $response->get_headers()['x-request-id']);
+        self::assertNotSame(RestProbe::$requestId, self::audited());
         self::assertStringNotContainsString('private link detail', json_encode($body, JSON_THROW_ON_ERROR));
     }
 
     /** @param list<CapabilityContract> $contracts */
+    /**
+     * The one identifier the audit stage saw during this test.
+     */
+    private static function audited(): string
+    {
+        self::assertCount(1, RestProbe::$auditedRequestIds);
+
+        return RestProbe::$auditedRequestIds[0];
+    }
+
+    /**
+     * @param list<CapabilityContract> $contracts
+     */
     private function adapter(
         array $contracts,
         mixed $output = ['message' => 'ok'],
@@ -335,8 +354,9 @@ final class RestExposureAdapterTest extends TestCase
             }
         };
         $audit = new class implements AuditStage {
-            public function record(PipelineContext $context, PipelineResponse $response): void
+            public function record(PipelineContext $context, PipelineResponse $response, int $microseconds): void
             {
+                RestProbe::$auditedRequestIds[] = $context->requestId;
             }
         };
 

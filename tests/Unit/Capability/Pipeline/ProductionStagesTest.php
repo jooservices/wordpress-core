@@ -18,6 +18,9 @@ use JOOservices\Core\Capability\Pipeline\CapabilityExecution;
 use JOOservices\Core\Capability\Pipeline\PipelineContext;
 use JOOservices\Core\Capability\Pipeline\PipelineResponse;
 use JOOservices\Core\Capability\Pipeline\RecordingAuditStage as ProductionRecordingAuditStage;
+use JOOservices\Core\Capability\Pipeline\ResolvedActors;
+use JOOservices\Core\Identity\Actor;
+use JOOservices\Core\Identity\Mechanism;
 use JOOservices\Core\Capability\Pipeline\SchemaValidation;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Capability\Schema\SchemaLoader;
@@ -35,7 +38,7 @@ final class ProductionStagesTest extends TestCase
     public function testSchemaValidationRefusesEachViolationWithItsJsonPointer(): void
     {
         $loader = $this->loader();
-        $context = new PipelineContext($this->contract(), ['name' => 'A', 'age' => -1]);
+        $context = new PipelineContext($this->contract(), ['name' => 'A', 'age' => -1], 'test-request-id');
 
         $response = (new SchemaValidation($loader, new SchemaValidator($loader)))->process($context);
 
@@ -54,6 +57,7 @@ final class ProductionStagesTest extends TestCase
         $context = new PipelineContext(
             $this->contract(),
             ['name' => 'Ada Lovelace', 'age' => 36, 'address' => ['street' => '1 Main', 'zip' => '12345']],
+            'test-request-id',
         );
 
         self::assertNull((new SchemaValidation($loader, new SchemaValidator($loader)))->process($context));
@@ -63,7 +67,7 @@ final class ProductionStagesTest extends TestCase
     {
         $loader = $this->loader();
         $registry = $this->registry(['name' => 'Ada Lovelace', 'age' => 36]);
-        $context = new PipelineContext($this->contract(), ['name' => 'Ada Lovelace', 'age' => 36]);
+        $context = new PipelineContext($this->contract(), ['name' => 'Ada Lovelace', 'age' => 36], 'test-request-id');
 
         $response = (new CapabilityExecution($registry, $loader, new SchemaValidator($loader)))->process($context);
 
@@ -76,7 +80,7 @@ final class ProductionStagesTest extends TestCase
     {
         $loader = $this->loader();
         $registry = $this->registry(['name' => 'Ada Lovelace']);
-        $context = new PipelineContext($this->contract(), ['name' => 'Ada Lovelace', 'age' => 36]);
+        $context = new PipelineContext($this->contract(), ['name' => 'Ada Lovelace', 'age' => 36], 'test-request-id');
 
         $response = (new CapabilityExecution($registry, $loader, new SchemaValidator($loader)))->process($context);
 
@@ -86,15 +90,34 @@ final class ProductionStagesTest extends TestCase
         self::assertSame([], $response->fieldErrors);
     }
 
-    public function testRecordingAuditKeepsTheContextAndResponseItWasGiven(): void
+    public function testRecordingAuditKeepsTheActorRequestIdAndDurationOfTheDispatch(): void
     {
-        $context = new PipelineContext($this->contract(), ['name' => 'Ada Lovelace', 'age' => 36]);
-        $response = PipelineResponse::success(['name' => 'Ada Lovelace', 'age' => 36]);
-        $audit = new ProductionRecordingAuditStage();
+        $context = new PipelineContext($this->contract(), ['name' => 'Ada Lovelace', 'age' => 36], 'test-request-id');
+        $response = PipelineResponse::refusal('joos.forbidden');
+        $actors = new ResolvedActors();
+        $actor = Actor::authenticated(7, Mechanism::COOKIE);
+        $actors->remember($context, $actor);
+        $audit = new ProductionRecordingAuditStage($actors);
 
-        $audit->record($context, $response);
+        $audit->record($context, $response, 1234);
 
-        self::assertSame([['context' => $context, 'response' => $response]], $audit->records());
+        $records = $audit->records();
+        self::assertCount(1, $records);
+        self::assertSame('test-request-id', $records[0]->requestId);
+        self::assertSame('profile.lookup@v1', $records[0]->capability);
+        self::assertSame($actor, $records[0]->actor);
+        self::assertSame('joos.forbidden', $records[0]->refusal);
+        self::assertSame(1234, $records[0]->microseconds);
+    }
+
+    public function testRecordingAuditRecordsNoActorWhenTheChainEndedBeforeAuthentication(): void
+    {
+        $context = new PipelineContext($this->contract(), [], 'test-request-id');
+        $audit = new ProductionRecordingAuditStage(new ResolvedActors());
+
+        $audit->record($context, PipelineResponse::refusal('joos.internal'), 7);
+
+        self::assertNull($audit->records()[0]->actor);
     }
 
     private function loader(): SchemaLoader

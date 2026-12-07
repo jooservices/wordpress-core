@@ -40,11 +40,11 @@ final class AuthenticationAndPolicyChainTest extends TestCase
 
         self::assertSame(
             [['capability' => 'profile.get@v1', 'actor' => 1, 'mechanism' => 'cookie', 'code' => null]],
-            $administrator['audit']->rows,
+            self::identities($administrator),
         );
         self::assertSame(
             [['capability' => 'profile.get@v1', 'actor' => 2, 'mechanism' => 'application_password', 'code' => null]],
-            $subscriber['audit']->rows,
+            self::identities($subscriber),
         );
         self::assertSame(
             [[
@@ -53,7 +53,40 @@ final class AuthenticationAndPolicyChainTest extends TestCase
                 'mechanism' => 'anonymous',
                 'code' => 'joos.unauthenticated',
             ]],
-            $anonymous['audit']->rows,
+            self::identities($anonymous),
+        );
+    }
+
+    public function testEachDispatchIsAuditedUnderItsOwnRequestIdAndItsOwnDuration(): void
+    {
+        $first = $this->dispatch(Actor::authenticated(1, Mechanism::COOKIE), 'profile.get@v1');
+        $second = $this->dispatch(Actor::authenticated(1, Mechanism::COOKIE), 'profile.get@v1');
+
+        $one = $first['audit']->rows[0];
+        $other = $second['audit']->rows[0];
+
+        // Two identical requests are two attempts: an audit trail that cannot tell them
+        // apart cannot answer which one a caller is asking about.
+        self::assertNotSame($one['requestId'], $other['requestId']);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $one['requestId']);
+        self::assertGreaterThan(0, $one['microseconds']);
+    }
+
+    /**
+     * @param array{audit: ActorRecordingAudit, ...} $outcome
+     *
+     * @return list<array{capability: string, actor: ?int, mechanism: ?string, code: ?string}>
+     */
+    private static function identities(array $outcome): array
+    {
+        return array_map(
+            static fn (array $row): array => [
+                'capability' => $row['capability'],
+                'actor' => $row['actor'],
+                'mechanism' => $row['mechanism'],
+                'code' => $row['code'],
+            ],
+            $outcome['audit']->rows,
         );
     }
 

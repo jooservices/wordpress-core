@@ -12,6 +12,14 @@ namespace JOOservices\Core\Adapter\WordPress\Cli\Capability;
  */
 final class WpCliGateway
 {
+    /**
+     * Whether WP-CLI is running and can take a command.
+     */
+    public static function available(): bool
+    {
+        return is_callable(['WP_CLI', 'add_command']);
+    }
+
     public static function call(string $method, mixed ...$arguments): void
     {
         $callable = ['WP_CLI', $method];

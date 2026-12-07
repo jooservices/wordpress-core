@@ -8,6 +8,7 @@ use JOOservices\Core\Capability\Contract\CapabilityContract;
 use JOOservices\Core\Capability\Contract\CapabilityKey;
 use JOOservices\Core\Capability\Schema\Exception\SchemaException;
 use JOOservices\Core\Capability\Schema\SchemaLoader;
+use JOOservices\Core\Http\CapabilityRoute;
 use RuntimeException;
 use stdClass;
 
@@ -23,13 +24,15 @@ use stdClass;
  * @phpstan-type ResponseObject array{description: string, content: Content}
  * @phpstan-type ReferenceObject array{'$ref': string}
  * @phpstan-type RequestBody array{required: bool, content: Content}
+ * @phpstan-type QueryParameter array{name: string, in: string, required: bool, schema: mixed}
  * @phpstan-type Operation array{
  *     operationId: string,
  *     summary: string,
- *     requestBody: RequestBody,
  *     responses: array<int, ReferenceObject>,
+ *     requestBody?: RequestBody,
+ *     parameters?: list<QueryParameter>,
  * }
- * @phpstan-type PathItem array{post: Operation}
+ * @phpstan-type PathItem array<string, Operation>
  * @phpstan-type Components array{
  *     schemas: array<string, array<string, mixed>>,
  *     responses: array<string, ResponseObject>,
@@ -48,6 +51,9 @@ final class OpenApiGenerator
     private const TITLE = 'JOOservices Core REST API';
 
     private const VERSION = '1.0.0';
+
+    /** The REST namespace the adapter registers under, as it appears in a URL. */
+    private const NAMESPACE_PREFIX = '/joos/v1';
 
     /** @var array<string, array{code: string, title: string, status: int, detail: string}> */
     private array $catalogue;
@@ -109,9 +115,14 @@ final class OpenApiGenerator
         ) . "\n";
     }
 
+    /**
+     * The path a caller really sends to, built from the same rule the REST adapter
+     * registers with: a description that names a different path describes a route
+     * nobody can call.
+     */
     public static function path(CapabilityKey $key): string
     {
-        return sprintf('/joos/v1/%s/v%d', $key->name, $key->version);
+        return self::NAMESPACE_PREFIX . CapabilityRoute::path($key);
     }
 
     public static function operationId(CapabilityKey $key): string
@@ -146,7 +157,7 @@ final class OpenApiGenerator
 
         foreach ($contracts as $contract) {
             $paths[self::path($contract->key)] = [
-                'post' => $this->operation($contract),
+                strtolower(CapabilityRoute::method($contract)) => $this->operation($contract),
             ];
         }
 
@@ -160,19 +171,62 @@ final class OpenApiGenerator
     {
         $key = $contract->key->toString();
 
-        return [
+        $schema = $this->schema($contract->inputSchema->fileName, $key);
+        $operation = [
             'operationId' => self::operationId($contract->key),
             'summary' => sprintf('Invoke %s', $key),
-            'requestBody' => [
-                'required' => true,
-                'content' => [
-                    'application/json' => [
-                        'schema' => $this->schema($contract->inputSchema->fileName, $key),
-                    ],
-                ],
-            ],
             'responses' => $this->operationResponses($contract),
         ];
+
+        // A GET route reads its input from the query string, so describing a request
+        // body would tell a caller to send what WordPress never reads.
+        if (CapabilityRoute::method($contract) === 'GET') {
+            $operation['parameters'] = self::queryParameters($schema);
+
+            return $operation;
+        }
+
+        $operation['requestBody'] = [
+            'required' => true,
+            'content' => ['application/json' => ['schema' => $schema]],
+        ];
+
+        return $operation;
+    }
+
+    /**
+     * One query parameter per property the input schema declares, each carrying that
+     * property's own schema unchanged, so a caller reads the same constraints the
+     * validation stage enforces. The property is passed through as it was decoded:
+     * rebuilding it would turn an empty schema object into an empty array, which is
+     * not the same document.
+     *
+     * A schema that declares no properties describes no query, which is correct for a
+     * capability that takes no input.
+     *
+     * @return list<QueryParameter>
+     */
+    private static function queryParameters(stdClass $schema): array
+    {
+        $properties = $schema->properties ?? null;
+
+        if (!$properties instanceof stdClass) {
+            return [];
+        }
+
+        $required = (array) ($schema->required ?? []);
+        $parameters = [];
+
+        foreach (get_object_vars($properties) as $name => $property) {
+            $parameters[] = [
+                'name' => $name,
+                'in' => 'query',
+                'required' => in_array($name, $required, true),
+                'schema' => $property,
+            ];
+        }
+
+        return $parameters;
     }
 
     /**

@@ -70,6 +70,14 @@ final class WordPressAbilities
     {
         self::requireHook(self::CATEGORIES_HOOK, 'The ability category');
 
+        // A category that is already there is not a failure, and WordPress refuses a
+        // second registration of the same slug. Two plugins may each ship Core, and the
+        // kernel registers on every request, so throwing here would take a sound site
+        // down for a category that is present and correct.
+        if (wp_get_ability_category(self::CATEGORY) !== null) {
+            return;
+        }
+
         $category = wp_register_ability_category(self::CATEGORY, [
             'label' => 'JOOservices Core',
             'description' => 'Capabilities declared through JOOservices Core.',
@@ -98,7 +106,15 @@ final class WordPressAbilities
                 fn (): bool => $this->callerMayUse($contract),
             );
             $arguments['ability_class'] = CallerScopedAbility::class;
-            $name = AbilityName::for($contract->key);
+            $name = self::nameFor($contract);
+
+            // Already registered is not a failure, for the same reason the category is
+            // not: WordPress refuses a second registration of one name, the kernel
+            // registers on every request, and two plugins may each ship Core. What a
+            // caller may see is decided per request by CallerScopedAbility, not here.
+            if (wp_get_ability($name) !== null) {
+                continue;
+            }
 
             if (wp_register_ability($name, $arguments) === null) {
                 throw new AbilityRegistrationException(
@@ -106,6 +122,20 @@ final class WordPressAbilities
                 );
             }
         }
+    }
+
+    /**
+     * The ability name is read through this method, and not from AbilityName::for inline
+     * above, because PHP compiles a static call to a class that is already loaded one
+     * opcode shorter than the same call to a class that is not. Inline, the loop's
+     * compiled shape therefore depends on what else a process has loaded, and a coverage
+     * run that merges both shapes reports branches no test can reach: measured on PHP 8.3
+     * with Xdebug 3.5, registerAbilities reported 14 branches of which 4 were unreachable,
+     * against 10 that every test covers once the call sits here.
+     */
+    private static function nameFor(CapabilityContract $contract): string
+    {
+        return AbilityName::for($contract->key);
     }
 
     private static function requireHook(string $hook, string $what): void

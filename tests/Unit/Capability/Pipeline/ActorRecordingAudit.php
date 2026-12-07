@@ -14,14 +14,14 @@ use JOOservices\Core\Capability\Pipeline\ResolvedActors;
  */
 final class ActorRecordingAudit implements AuditStage
 {
-    /** @var list<array{capability: string, actor: ?int, mechanism: ?string, code: ?string}> */
+    /** @var list<array{capability: string, actor: ?int, mechanism: ?string, code: ?string, requestId: string, microseconds: int}> */
     public array $rows = [];
 
     public function __construct(private readonly ResolvedActors $actors)
     {
     }
 
-    public function record(PipelineContext $context, PipelineResponse $response): void
+    public function record(PipelineContext $context, PipelineResponse $response, int $microseconds): void
     {
         $actor = $this->actors->actorFor($context);
         $this->rows[] = [
@@ -29,6 +29,8 @@ final class ActorRecordingAudit implements AuditStage
             'actor' => $actor?->id,
             'mechanism' => $actor?->mechanism->value,
             'code' => $response->problemCode,
+            'requestId' => $context->requestId,
+            'microseconds' => $microseconds,
         ];
     }
 }

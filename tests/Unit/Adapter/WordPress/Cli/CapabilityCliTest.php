@@ -113,7 +113,7 @@ final class CapabilityCliTest extends TestCase
                 $actors,
                 $authority,
             ),
-            new RecordingAuditStage(),
+            new RecordingAuditStage($actors),
         );
         $this->echoCommand = new CapabilityCommand(
             CapabilityKey::fromString('profile.echo@v1'),
@@ -300,8 +300,13 @@ final class CapabilityCliTest extends TestCase
         );
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testAMissingSchemaIsRefusedBeforeACommandIsRegistered(): void
     {
+        // The registration only reads schemas under WP-CLI, so the refusal is what an
+        // operator running the command sees; a web request does not read them at all.
+        $this->defineWpCli();
         $this->expectException(SchemaNotFoundException::class);
 
         CapabilityCliRegistrar::register(
@@ -311,8 +316,11 @@ final class CapabilityCliTest extends TestCase
         );
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
     public function testAnIllegalFlagStopsRegistration(): void
     {
+        $this->defineWpCli();
         $this->expectException(\InvalidArgumentException::class);
 
         CapabilityCliRegistrar::register(
@@ -556,6 +564,13 @@ final class CapabilityCliTest extends TestCase
         self::assertSame([], CapabilityCliProbe::$commands);
         self::assertSame([], CapabilityCliProbe::$lines);
         self::assertSame([], CapabilityCliProbe::$halts);
+        // Nor is a schema read: a loader with no schema directory behind it would throw
+        // if the registration tried to describe a command, and nothing throws.
+        CapabilityCliRegistrar::register(
+            $this->exposedContracts(),
+            new SchemaLoader('https://schemas.jooservices.com/core/', __DIR__ . '/no-such-directory'),
+            $this->dispatcher,
+        );
 
         $withoutCli = $this->echoCommand->__invoke([], ['name' => 'Ada', 'age' => '1', 'format' => 'json']);
 

@@ -1,0 +1,16 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/settings/get-input.json",
+    "title": "settings.get input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["key"],
+    "properties": {
+        "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "The setting to read. Core answers only for an allowlisted key."
+        }
+    }
+}

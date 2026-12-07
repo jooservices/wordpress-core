@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Capability\Registry\CoreCapabilities;
 
 /**
- * The build-time capability registry. It is empty today because no Core
- * capability has shipped yet; modules register their contracts here as they
- * land. The OpenAPI generator and the drift and parity gates read whatever
- * this file returns, so a capability that is registered at runtime but missing
- * here is exactly the drift the gates exist to catch.
+ * The build-time view of the capability registry: the contracts Core ships, with no
+ * handler container, because nothing here is executed. The OpenAPI generator and the
+ * drift and parity gates read this; the kernel registers the same declaration at boot,
+ * so a capability that is described here and not registered there, or the other way
+ * round, is exactly the drift the gates catch.
  */
-return new CapabilityRegistry();
+return CoreCapabilities::contracts();

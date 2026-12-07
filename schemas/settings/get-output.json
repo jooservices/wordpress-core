@@ -1,0 +1,17 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/settings/get-output.json",
+    "title": "settings.get output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["key", "value"],
+    "properties": {
+        "key": {
+            "type": "string",
+            "description": "The setting that was read, echoed so a batched caller can match answers."
+        },
+        "value": {
+            "description": "The stored value, or null when the site has none."
+        }
+    }
+}

@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace JOOservices\Core\Tests\Unit\OpenApi;
 
 use JOOservices\Core\Capability\Contract\CapabilityKey;
+use JOOservices\Core\Capability\Contract\SideEffectClass;
+use JOOservices\Core\Http\CapabilityRoute;
 use JOOservices\Core\Capability\Schema\SchemaLoader;
 use JOOservices\Core\OpenApi\OpenApiGenerator;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 use RuntimeException;
 
 final class OpenApiGeneratorTest extends TestCase
@@ -43,10 +46,44 @@ final class OpenApiGeneratorTest extends TestCase
     public function testPathAndOperationIdAreDerivedFromTheKey(): void
     {
         $settings = CapabilityKey::fromString('settings.get@v1');
-        self::assertSame('/joos/v1/settings.get/v1', OpenApiGenerator::path($settings));
+        // The path is the REST namespace followed by the route the adapter registers,
+        // so a reader of the contract sends to a URL that exists.
+        self::assertSame('/joos/v1/capabilities/settings/get/v1', OpenApiGenerator::path($settings));
+        self::assertSame(
+            '/joos/v1' . CapabilityRoute::path($settings),
+            OpenApiGenerator::path($settings),
+        );
         self::assertSame('settings_get_v1', OpenApiGenerator::operationId($settings));
-        self::assertSame('/joos/v1/my-cap/v3', OpenApiGenerator::path(CapabilityKey::fromString('my-cap@v3')));
+        $other = CapabilityKey::fromString('my-cap@v3');
+        self::assertSame('/joos/v1/capabilities/my-cap/v3', OpenApiGenerator::path($other));
         self::assertSame('my_cap_v3', OpenApiGenerator::operationId(CapabilityKey::fromString('my-cap@v3')));
+    }
+
+    public function testACapabilityWhoseInputDeclaresNoPropertiesDescribesNoQuery(): void
+    {
+        file_put_contents($this->dir . '/empty-input.json', '{"type": "object"}');
+        $contract = Fixtures::contract('settings.ping@v1', input: 'empty-input.json');
+
+        $document = $this->generator->generate([$contract]);
+        $operation = $document['paths']['/joos/v1/capabilities/settings/ping/v1']['get'];
+
+        self::assertSame([], $operation['parameters'] ?? null);
+    }
+
+    public function testACapabilityThatWritesIsDescribedAsAPostWithARequestBody(): void
+    {
+        $contract = Fixtures::contract('settings.save@v1', sideEffect: SideEffectClass::LOCAL_WRITE);
+        $document = $this->generator->generate([$contract]);
+
+        $path = '/joos/v1/capabilities/settings/save/v1';
+        self::assertSame(['post'], array_keys($document['paths'][$path]));
+
+        $operation = $document['paths'][$path]['post'];
+        self::assertArrayNotHasKey('parameters', $operation);
+        $requestBody = $operation['requestBody'] ?? null;
+        self::assertIsArray($requestBody);
+        self::assertTrue($requestBody['required']);
+        self::assertEquals(json_decode(self::INPUT), $requestBody['content']['application/json']['schema']);
     }
 
     public function testAnEmptyRegistryProducesNoOperations(): void
@@ -63,20 +100,37 @@ final class OpenApiGeneratorTest extends TestCase
 
     public function testARestContractProducesOneOperationWithItsSchemasAndErrors(): void
     {
-        $document = $this->generator->generate([Fixtures::contract('settings.get@v1')]);
+        $contract = Fixtures::contract('settings.get@v1');
+        $document = $this->generator->generate([$contract]);
 
-        $path = '/joos/v1/settings.get/v1';
-        self::assertSame(['post'], array_keys($document['paths'][$path]));
+        $path = '/joos/v1/capabilities/settings/get/v1';
+        // A capability without side effects is a GET, as the adapter registers it, and
+        // a GET reads its input from the query string rather than from a body.
+        self::assertSame(['get'], array_keys($document['paths'][$path]));
 
-        $operation = $document['paths'][$path]['post'];
+        $operation = $document['paths'][$path]['get'];
         self::assertSame('settings_get_v1', $operation['operationId']);
         self::assertSame('Invoke settings.get@v1', $operation['summary']);
-        self::assertTrue($operation['requestBody']['required']);
+        self::assertArrayNotHasKey('requestBody', $operation);
 
-        self::assertEquals(
-            json_decode(self::INPUT),
-            $operation['requestBody']['content']['application/json']['schema'],
-        );
+        $declared = json_decode(self::INPUT);
+        self::assertInstanceOf(stdClass::class, $declared);
+        self::assertInstanceOf(stdClass::class, $declared->properties);
+        self::assertIsArray($declared->required);
+        $expected = [];
+
+        foreach (get_object_vars($declared->properties) as $name => $property) {
+            $expected[] = [
+                'name' => $name,
+                'in' => 'query',
+                'required' => in_array($name, $declared->required, true),
+                'schema' => $property,
+            ];
+        }
+
+        $parameters = $operation['parameters'] ?? null;
+        self::assertIsArray($parameters);
+        self::assertEquals($expected, $parameters);
 
         self::assertSame('#/components/responses/settings_get_v1', $operation['responses']['200']['$ref']);
         self::assertSame('#/components/responses/Error400', $operation['responses']['400']['$ref']);

@@ -25,6 +25,15 @@ final class CapabilityCliRegistrar
         SchemaLoader $schemas,
         CapabilityDispatcher $dispatcher,
     ): void {
+        // Nothing to add without WP-CLI, and the work below is not free: building a
+        // command's flags reads its input schema from disk, for every exposed
+        // capability, on every request. Doing that in a web request spends the time for
+        // commands nobody can run, and a schema that cannot be read throws out of the
+        // kernel's boot, which takes the whole site down instead of losing a command.
+        if (!WpCliGateway::available()) {
+            return;
+        }
+
         foreach ($contracts as $contract) {
             if (!$contract->exposure->wpCli) {
                 continue;
