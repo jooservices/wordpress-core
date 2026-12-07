@@ -1,0 +1,73 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Emit the installable plugin entry file.
+ *
+ * Reads the repository entry (jooservices-core.php) and writes the copy the
+ * prefixed tree ships. The two differ in exactly one line: the repository
+ * requires Composer's vendor/autoload.php, the tree requires its own standalone
+ * autoload.php. The rewrite asserts it found the line it is changing, that it
+ * changed nothing else, and that the plugin header, version and text domain are
+ * therefore the repository's unchanged.
+ *
+ * Usage: php tools/vendor-prefix-entry <source> <dest>
+ *
+ * Exits 0 and prints "entry_written" on success, otherwise exits 1 with the
+ * reason on standard error.
+ */
+
+declare(strict_types=1);
+
+$source = $argv[1] ?? '';
+$dest = $argv[2] ?? '';
+
+if ($source === '' || $dest === '') {
+    fwrite(STDERR, "vendor-prefix-entry: usage: vendor-prefix-entry <source> <dest>\n");
+    exit(1);
+}
+
+const AUTOLOAD_LINE = '$autoload = __DIR__ . \'/vendor/autoload.php\';';
+const REWRITTEN_AUTOLOAD_LINE = '$autoload = __DIR__ . \'/autoload.php\';';
+
+$original = file_get_contents($source);
+
+if ($original === false) {
+    fwrite(STDERR, sprintf("vendor-prefix-entry: could not read %s.\n", $source));
+    exit(1);
+}
+
+$count = 0;
+$rewritten = str_replace(AUTOLOAD_LINE, REWRITTEN_AUTOLOAD_LINE, $original, $count);
+
+if ($count !== 1) {
+    fwrite(STDERR, "vendor-prefix-entry: the autoloader line was not found exactly once; refusing to rewrite.\n");
+    exit(1);
+}
+
+if (str_contains($rewritten, AUTOLOAD_LINE)) {
+    fwrite(STDERR, "vendor-prefix-entry: the Composer autoloader path is still present after rewriting.\n");
+    exit(1);
+}
+
+// The entry is a file Core does not own at build time: prove nothing but the one
+// line changed, so the plugin header, version and text domain are the repository's.
+if (str_replace(REWRITTEN_AUTOLOAD_LINE, AUTOLOAD_LINE, $rewritten) !== $original) {
+    fwrite(STDERR, "vendor-prefix-entry: the rewrite changed more than the autoloader line.\n");
+    exit(1);
+}
+
+$directory = dirname($dest);
+
+if (!is_dir($directory) && !mkdir($directory, 0777, true) && !is_dir($directory)) {
+    fwrite(STDERR, sprintf("vendor-prefix-entry: could not create %s.\n", $directory));
+    exit(1);
+}
+
+if (file_put_contents($dest, $rewritten) === false) {
+    fwrite(STDERR, sprintf("vendor-prefix-entry: could not write %s.\n", $dest));
+    exit(1);
+}
+
+fwrite(STDOUT, "entry_written\n");
+exit(0);

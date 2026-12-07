@@ -73,7 +73,28 @@ copyDirectory($root . '/vendor/opis/string/res', $output . '/vendor/opis/string/
 
 rewriteSourceTree($root . '/src', $output . '/src');
 
+// The plugin entry is the repository's, with its autoloader path re-pointed at the
+// tree's standalone autoload.php. A step beside this tool owns that one-line rewrite
+// so it can assert what it found and fail loudly when the entry changes underneath it.
+$entryCommand = sprintf(
+    '%s %s %s %s 2>&1',
+    escapeshellarg(PHP_BINARY),
+    escapeshellarg($root . '/tools/vendor-prefix-entry'),
+    escapeshellarg($root . '/jooservices-core.php'),
+    escapeshellarg($output . '/jooservices-core.php'),
+);
+$entryOutput = [];
+$entryCode = 0;
+exec($entryCommand, $entryOutput, $entryCode);
+
+if ($entryCode !== 0) {
+    fwrite(STDERR, implode("\n", $entryOutput) . "\n");
+    exit($entryCode);
+}
+
 file_put_contents($output . '/NOTICE', noticeText());
+copyDirectory($root . '/vendor/psr/container/src', $output . '/vendor/psr/container/src');
+copyPackageLicence('psr/container', $output);
 file_put_contents($output . '/autoload.php', autoloadSource());
 
 $checkCommand = sprintf(
@@ -106,6 +127,26 @@ printf("%s\n", implode("\n", $checkOutput));
 /**
  * Copy a package's licence and notice files into the prefixed tree.
  */
+/**
+ * Copy the licence of a package shipped as it is, without prefixing.
+ */
+function copyPackageLicence(string $package, string $output): void
+{
+    $source = dirname(__DIR__) . '/vendor/' . $package;
+    $target = $output . '/vendor/' . $package;
+
+    foreach (['LICENSE', 'LICENSE.md'] as $name) {
+        if (is_file($source . '/' . $name)) {
+            copy($source . '/' . $name, $target . '/' . $name);
+
+            return;
+        }
+    }
+
+    fwrite(STDERR, sprintf("vendor-prefix: no licence file in %s.\n", $source));
+    exit(1);
+}
+
 function copyPackageMetadata(string $package, bool $hasNotice): void
 {
     $source = dirname(__DIR__) . '/vendor/opis/' . $package;
@@ -232,6 +273,12 @@ spl_autoload_register(static function (string $class): void {
         'JOOservices\\Core\\Vendor\\Opis\\String\\' => __DIR__ . '/vendor/opis/string/src/',
         'JOOservices\\Core\\Vendor\\Opis\\Uri\\' => __DIR__ . '/vendor/opis/uri/src/',
         'JOOservices\\Core\\' => __DIR__ . '/src/',
+        // Not prefixed, on purpose: a PSR interface package is a shared contract, and
+        // prefixing it would defeat the interoperability it exists for. Several plugins
+        // may each ship it; the interfaces are identical, so whichever loads first serves
+        // them all. Core's container implements ContainerInterface, so the shipped tree
+        // cannot boot without it.
+        'Psr\\Container\\' => __DIR__ . '/vendor/psr/container/src/',
     ];
 
     foreach ($prefixes as $prefix => $directory) {

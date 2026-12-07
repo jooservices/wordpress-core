@@ -33,6 +33,7 @@ const PREFIX = 'JOOservices\\Core\\Vendor\\';
 const TARGET_NAMESPACE = 'JOOservices\\Core\\Vendor\\Opis\\';
 const ORIGINAL_NAMESPACE = 'Opis\\';
 const PREFIXING_TOOL = 'vendor/humbug/php-scoper';
+const ENTRY_FILE = 'jooservices-core.php';
 
 $problems = [];
 
@@ -114,6 +115,36 @@ if (is_file($notice)) {
 // AC3 — the prefixing tool is a development dependency and is absent from the tree.
 if (is_dir($tree . '/' . PREFIXING_TOOL)) {
     $problems[] = sprintf('the prefixing tool is present at %s/%s', $tree, PREFIXING_TOOL);
+}
+
+// The tree is an installable plugin: its entry must be present and must point at
+// the standalone autoloader, not at Composer's, or a plugin assembled from the
+// tree would activate and then do nothing at all.
+$entry = $tree . '/' . ENTRY_FILE;
+
+if (!is_file($entry)) {
+    $problems[] = sprintf('no plugin entry file at %s', $entry);
+} else {
+    $entrySource = file_get_contents($entry);
+
+    if ($entrySource === false) {
+        $problems[] = sprintf('could not read the plugin entry file at %s', $entry);
+    } else {
+        if (str_contains($entrySource, '__DIR__ . \'/vendor/autoload.php\'')) {
+            $problems[] = sprintf('the entry at %s still requires vendor/autoload.php', $entry);
+        }
+
+        if (!str_contains($entrySource, '__DIR__ . \'/autoload.php\'')) {
+            $problems[] = sprintf('the entry at %s does not require the standalone autoload.php', $entry);
+        }
+    }
+}
+
+// Core's container implements Psr\Container\ContainerInterface, so a tree without that
+// package cannot boot: the class loads, the interface does not, and WordPress fatals. It
+// is shipped unprefixed on purpose, a PSR interface being a shared contract.
+if (!is_file($tree . '/vendor/psr/container/src/ContainerInterface.php')) {
+    $problems[] = 'psr/container is not shipped in the tree, so the container cannot load';
 }
 
 if ($problems !== []) {
