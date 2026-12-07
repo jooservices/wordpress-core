@@ -42,6 +42,16 @@ final class ManifestValidator
         $this->coreVersion = $coreVersion;
     }
 
+    /**
+     * The version the manifest declares, without accepting the rest of it.
+     * A failed module is skipped by comparing this with the recorded version, and
+     * that comparison has to happen before boot, because boot is what throws.
+     */
+    public function version(string $manifestFile): string
+    {
+        return $this->stringField($this->read($manifestFile), 'version');
+    }
+
     public function boot(string $manifestFile): ModuleManifest
     {
         $data = $this->read($manifestFile);

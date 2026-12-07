@@ -110,6 +110,7 @@ final class CreateCoreTables implements Migration
                 module varchar(64) NOT NULL,
                 state varchar(20) NOT NULL,
                 version varchar(32) NOT NULL,
+                message text DEFAULT NULL,
                 updated_at datetime NOT NULL,
                 PRIMARY KEY  (module)
                 SQL,

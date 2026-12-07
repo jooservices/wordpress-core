@@ -36,6 +36,27 @@ final class ModuleRegistrarTest extends TestCase
         );
     }
 
+    public function testAModuleCanHandOverTheBootItWillBeStartedWith(): void
+    {
+        $ran = false;
+        $registrar = new ModuleRegistrar();
+        $registrar->register(
+            'billing',
+            '/plugins/billing/joos-module.json',
+            static function () use (&$ran): void {
+                $ran = true;
+            },
+        );
+
+        $boot = $registrar->close()->all()[0]->boot;
+
+        self::assertNotNull($boot);
+
+        $boot();
+
+        self::assertTrue($ran);
+    }
+
     public function testTheSameKeyFromTwoPluginsIsRefusedAndTheDuplicateIsNamed(): void
     {
         $registrar = new ModuleRegistrar();

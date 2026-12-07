@@ -75,7 +75,10 @@ final class KernelTest extends TestCase
         );
         $actions = $GLOBALS['joos_actions'];
         self::assertIsArray($actions);
-        self::assertSame(['admin_notices', 'admin_notices', 'rest_api_init'], array_column($actions, 0));
+        self::assertSame(
+            ['admin_notices', 'admin_notices', 'admin_notices', 'rest_api_init'],
+            array_column($actions, 0),
+        );
 
         // The entry WordPress calls, after a boot: it must change nothing, which is what
         // keeps a second plugins_loaded from registering the adapters twice.
@@ -87,7 +90,7 @@ final class KernelTest extends TestCase
             array_column(WpCliProbe::$commands, 0),
         );
         self::assertSame(
-            ['admin_notices', 'admin_notices', 'rest_api_init'],
+            ['admin_notices', 'admin_notices', 'admin_notices', 'rest_api_init'],
             array_column((array) $GLOBALS['joos_actions'], 0),
         );
 
@@ -95,7 +98,7 @@ final class KernelTest extends TestCase
         $registry = Kernel::container()->get(CapabilityRegistry::class);
         self::assertInstanceOf(CapabilityRegistry::class, $registry);
         $registry->register(IdentityFixtures::contract('manage_options'), IdentityFixtures::handlerContainer());
-        $restHook = array_column($actions, 1)[2] ?? null;
+        $restHook = array_column($actions, 1)[3] ?? null;
         self::assertIsCallable($restHook);
 
         $restHook();
@@ -156,6 +159,22 @@ final class KernelTest extends TestCase
                 ): void
                 {
                     $GLOBALS['joos_actions'][] = [$hook_name, $callback, $priority, $accepted_args];
+                }
+                PHP,
+            );
+        }
+
+        if (!function_exists('add_filter')) {
+            $this->defineFunction(
+                <<<'PHP'
+                function add_filter(
+                    string $hook_name,
+                    callable $callback,
+                    int $priority = 10,
+                    int $accepted_args = 1,
+                ): void
+                {
+                    $GLOBALS['joos_filters'][] = [$hook_name, $callback, $priority, $accepted_args];
                 }
                 PHP,
             );

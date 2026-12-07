@@ -9,6 +9,7 @@ use JOOservices\Core\Adapter\WordPress\Rest\CapabilityRestRegistrar;
 use JOOservices\Core\Adapter\WordPress\Abilities\AbilityDefinition;
 use JOOservices\Core\Adapter\WordPress\Abilities\WordPressAbilities;
 use JOOservices\Core\Adapter\WordPress\Cli\Capability\CapabilityCliRegistrar;
+use JOOservices\Core\Adapter\WordPress\Module\WordPressModuleBoot;
 use JOOservices\Core\Capability\Pipeline\CapabilityDispatcher;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Capability\Registry\CoreCapabilities;
@@ -44,11 +45,15 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
             return;
         }
 
-        // The capabilities are registered before any surface is wired, because each
-        // surface generates itself from what the registry holds at that moment.
+        // The capabilities are registered before any module boots, because a module
+        // that throws must not stop Core answering, and before any surface is wired,
+        // because each surface generates itself from what the registry holds then.
         CoreCapabilities::registerInto($this->registry, $container);
+        (new WordPressModuleBoot())->boot($container);
 
         PendingMigrationNotice::registerOnSite();
+        FailedModuleNotice::registerOnSite();
+        FailedModuleSiteHealth::registerOnSite();
         ContainerNotCompiledNotice::registerOnSite($containerCompiled);
         WpCliRegistrar::register();
         CapabilityRestRegistrar::register($container);
