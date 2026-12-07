@@ -254,6 +254,42 @@ jobs:
           find build -maxdepth 1 -name 'container-*.php' -type f | sort | xargs sha256sum > /tmp/container-second.txt
           diff /tmp/container-first.txt /tmp/container-second.txt
 
+  openapi:
+    name: OpenAPI contract (drift and parity gates)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.3"
+          tools: composer:v2
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress
+
+      # Reads the checked-in contract, so a capability that lost its schema, its
+      # test, its entry or its ability registration fails here, named.
+      - name: Run the drift, parity and validation gates
+        run: make openapi-check
+
+      # Regenerate and compare the bytes: the committed contract must be exactly
+      # what the registry generates, or it has drifted.
+      - name: Regenerate and compare
+        run: |
+          sha256sum contracts/openapi.json > /tmp/openapi-committed.txt
+          make openapi
+          sha256sum contracts/openapi.json > /tmp/openapi-regenerated.txt
+          diff /tmp/openapi-committed.txt /tmp/openapi-regenerated.txt
+
   coverage:
     name: Coverage (per-file 100 percent line and branch)
     runs-on: ubuntu-latest
@@ -408,7 +444,7 @@ jobs:
   quality-gate:
     name: Quality gate
     if: ${{ always() }}
-    needs: [validate, lint, security, test, assets, vendor-prefix, container-compile, coverage, sonarqube, wordpress-matrix]
+    needs: [validate, lint, security, test, assets, vendor-prefix, container-compile, openapi, coverage, sonarqube, wordpress-matrix]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

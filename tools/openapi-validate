@@ -1,0 +1,71 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Validate the generated contract against the OpenAPI 3.1 schema (AC1).
+ *
+ * Usage: php tools/openapi-validate [schemaDir] [openapi.json]
+ *
+ * The schema lives at contracts/openapi-3.1.schema.json. It is the official
+ * OpenAPI 3.1.0 meta-schema with its $dynamicRef/$dynamicAnchor pair flattened
+ * to a static $ref, which opis/json-schema resolves correctly.
+ *
+ * Exits 0 and prints PASS, or exits 1 and prints each violation.
+ */
+
+declare(strict_types=1);
+
+use JOOservices\Core\Capability\Schema\SchemaLoader;
+use JOOservices\Core\Capability\Schema\SchemaValidator;
+
+require __DIR__ . '/openapi-lib.php';
+
+$root = openapi_root();
+$schemaDir = $argv[1] ?? $root . '/contracts';
+$document = $argv[2] ?? $root . '/contracts/openapi.json';
+
+$autoload = openapi_autoload();
+
+if (!is_file($autoload)) {
+    fwrite(STDERR, "openapi-validate: the dependencies are not installed; run `composer install` first.\n");
+    exit(1);
+}
+
+require $autoload;
+
+try {
+    $loader = new SchemaLoader('https://spec.openapis.org/oas/3.1/schema/', $schemaDir);
+    $schema = $loader->load('openapi-3.1.schema.json');
+
+    $contents = @file_get_contents($document);
+
+    if ($contents === false) {
+        fwrite(STDERR, sprintf("openapi-validate: %s cannot be read.\n", $document));
+        exit(1);
+    }
+
+    $payload = json_decode($contents, false);
+
+    if (json_last_error() !== JSON_ERROR_NONE) {
+        fwrite(STDERR, sprintf("openapi-validate: %s is not valid JSON.\n", $document));
+        exit(1);
+    }
+
+    $violations = (new SchemaValidator($loader))->validate($payload, $schema);
+
+    if ($violations !== []) {
+        fwrite(STDERR, "openapi-validate: FAIL\n");
+
+        foreach ($violations as $violation) {
+            fwrite(STDERR, sprintf("  %s: %s\n", $violation->pointer, $violation->message));
+        }
+
+        exit(1);
+    }
+
+    fwrite(STDOUT, "openapi-validate: PASS (OpenAPI 3.1.0)\n");
+    exit(0);
+} catch (Throwable $failure) {
+    fwrite(STDERR, 'openapi-validate: ' . $failure->getMessage() . "\n");
+    exit(1);
+}
