@@ -21,6 +21,9 @@ final class Pipeline
     public function dispatch(PipelineContext $context): PipelineResponse
     {
         $response = null;
+        // Monotonic, so a clock change during the request cannot produce a negative or
+        // wildly long duration in the audit trail.
+        $startedAt = hrtime(true);
 
         try {
             foreach ($this->stages as $stage) {
@@ -42,7 +45,7 @@ final class Pipeline
         $response ??= PipelineResponse::refusal('joos.internal');
 
         try {
-            $this->audit->record($context, $response);
+            $this->audit->record($context, $response, intdiv(hrtime(true) - $startedAt, 1000));
         } catch (Throwable $failure) {
             $response = self::responseFor($failure);
         }

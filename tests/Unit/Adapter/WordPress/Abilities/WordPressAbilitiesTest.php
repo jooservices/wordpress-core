@@ -177,6 +177,121 @@ final class WordPressAbilitiesTest extends TestCase
         self::assertCount(1, AbilitiesProbe::$abilities);
     }
 
+    public function testAnExistingHiddenAbilityDoesNotBlockTheFollowingRegistration(): void
+    {
+        $this->defineWordPress();
+        AbilitiesProbe::$currentAction = 'wp_abilities_api_init';
+        $hidden = AbilityContracts::make('profile.internal@v1', showInRest: false);
+        $new = AbilityContracts::make('profile.new@v1');
+        wp_register_ability('joos/profile-internal-v1', ['meta' => ['show_in_rest' => false]]);
+
+        $this->adapter([$hidden, $new])->registerAbilities();
+
+        self::assertSame(
+            ['joos/profile-internal-v1', 'joos/profile-new-v1'],
+            array_column(AbilitiesProbe::$abilities, 'name'),
+        );
+        self::assertFalse(self::showsInRest(0));
+    }
+
+    public function testNoAbilitiesAreRegisteredWhenTheContractListIsEmpty(): void
+    {
+        $this->defineWordPress();
+        AbilitiesProbe::$currentAction = 'wp_abilities_api_init';
+
+        $this->adapter([])->registerAbilities();
+
+        self::assertSame([], AbilitiesProbe::$abilities);
+    }
+
+    public function testAListContainingOnlyDisabledAbilitiesRegistersNothing(): void
+    {
+        $this->defineWordPress();
+        AbilitiesProbe::$currentAction = 'wp_abilities_api_init';
+
+        $this->adapter([
+            AbilityContracts::make('profile.hidden@v1', enabled: false, showInRest: false),
+        ])->registerAbilities();
+
+        self::assertSame([], AbilitiesProbe::$abilities);
+    }
+
+    public function testARefusedAbilityAfterAnExistingOneNamesTheRefusedCapability(): void
+    {
+        $this->defineWordPress();
+        AbilitiesProbe::$currentAction = 'wp_abilities_api_init';
+        $existing = AbilityContracts::make('profile.existing@v1');
+        $refused = AbilityContracts::make('profile.refused@v1');
+        wp_register_ability('joos/profile-existing-v1', ['meta' => ['show_in_rest' => true]]);
+        AbilitiesProbe::$refused = ['joos/profile-refused-v1'];
+
+        $this->expectException(AbilityRegistrationException::class);
+        $this->expectExceptionMessage('profile.refused@v1');
+
+        $this->adapter([$existing, $refused])->registerAbilities();
+    }
+
+    public function testMixedAbilityStatesAreHandledInOneRegistrationPass(): void
+    {
+        $this->defineWordPress();
+        AbilitiesProbe::$currentAction = 'wp_abilities_api_init';
+        $existing = AbilityContracts::make('profile.internal@v1', showInRest: false);
+        $disabled = AbilityContracts::make('profile.disabled@v1', enabled: false, showInRest: false);
+        $new = AbilityContracts::make('profile.new@v1');
+        $refused = AbilityContracts::make('profile.refused@v1');
+        wp_register_ability('joos/profile-internal-v1', ['meta' => ['show_in_rest' => false]]);
+        AbilitiesProbe::$refused = ['joos/profile-refused-v1'];
+
+        $this->expectException(AbilityRegistrationException::class);
+        $this->expectExceptionMessage('profile.refused@v1');
+
+        try {
+            $this->adapter([$existing, $disabled, $new, $refused])->registerAbilities();
+        } finally {
+            self::assertSame(
+                ['joos/profile-internal-v1', 'joos/profile-new-v1'],
+                array_column(AbilitiesProbe::$abilities, 'name'),
+            );
+            self::assertFalse(self::showsInRest(0));
+        }
+    }
+
+    public function testAnExistingExposedAbilityDoesNotPreventAHiddenAbilityFromBeingRegistered(): void
+    {
+        $this->defineWordPress();
+        AbilitiesProbe::$currentAction = 'wp_abilities_api_init';
+        $existing = AbilityContracts::make('profile.visible@v1');
+        $internal = AbilityContracts::make('profile.internal@v1', showInRest: false);
+        $new = AbilityContracts::make('profile.new@v1');
+        wp_register_ability('joos/profile-visible-v1', ['meta' => ['show_in_rest' => true]]);
+
+        $this->adapter([$existing, $internal, $new])->registerAbilities();
+
+        self::assertSame(
+            ['joos/profile-visible-v1', 'joos/profile-internal-v1', 'joos/profile-new-v1'],
+            array_column(AbilitiesProbe::$abilities, 'name'),
+        );
+        self::assertFalse(self::showsInRest(1));
+    }
+
+    public function testARegisteredAbilityIsSkippedWhenItAppearsAfterANewAbilityInTheList(): void
+    {
+        $this->defineWordPress();
+        AbilitiesProbe::$currentAction = 'wp_abilities_api_init';
+        $new = AbilityContracts::make('profile.new@v1');
+        $existingHidden = AbilityContracts::make('profile.internal@v1', showInRest: false);
+        $following = AbilityContracts::make('profile.following@v1');
+        wp_register_ability('joos/profile-internal-v1', ['meta' => ['show_in_rest' => false]]);
+
+        $this->adapter([$new, $existingHidden, $following])->registerAbilities();
+
+        self::assertSame(
+            ['joos/profile-internal-v1', 'joos/profile-new-v1', 'joos/profile-following-v1'],
+            array_column(AbilitiesProbe::$abilities, 'name'),
+        );
+        self::assertFalse(self::showsInRest(0));
+    }
+
     public function testOnlyCapabilitiesThatEnabledAbilitiesExposureAreRegistered(): void
     {
         $this->defineWordPress();
@@ -368,6 +483,17 @@ final class WordPressAbilitiesTest extends TestCase
         );
     }
 
+    /**
+     * Reads the meta flag the way a reader of the registry must: the recorded arguments are
+     * whatever the caller passed, so nothing guarantees the shape until it is checked.
+     */
+    private static function showsInRest(int $index): mixed
+    {
+        $meta = AbilitiesProbe::$abilities[$index]['args']['meta'] ?? null;
+
+        return is_array($meta) ? ($meta['show_in_rest'] ?? null) : null;
+    }
+
     private function defineWordPress(bool $withAbilities = true): void
     {
         require_once __DIR__ . '/../../../Fixtures/wordpress-hooks.php';
@@ -409,7 +535,7 @@ final class WordPressAbilitiesTest extends TestCase
             }
         };
         $audit = new class implements AuditStage {
-            public function record(PipelineContext $context, PipelineResponse $response): void
+            public function record(PipelineContext $context, PipelineResponse $response, int $microseconds): void
             {
             }
         };

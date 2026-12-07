@@ -281,6 +281,10 @@ final class CapabilityDispatcherTest extends TestCase
 
     private function context(): PipelineContext
     {
-        return new PipelineContext($this->registry()->resolve(CapabilityKey::fromString('settings.save@v1')), []);
+        return new PipelineContext(
+            $this->registry()->resolve(CapabilityKey::fromString('settings.save@v1')),
+            [],
+            'test-request-id',
+        );
     }
 }

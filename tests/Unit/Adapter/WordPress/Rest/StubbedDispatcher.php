@@ -49,7 +49,7 @@ final class StubbedDispatcher
                 }
             },
             new class implements AuditStage {
-                public function record(PipelineContext $context, PipelineResponse $response): void
+                public function record(PipelineContext $context, PipelineResponse $response, int $microseconds): void
                 {
                 }
             },

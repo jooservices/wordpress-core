@@ -113,7 +113,7 @@ final class CapabilityCliTest extends TestCase
                 $actors,
                 $authority,
             ),
-            new RecordingAuditStage(),
+            new RecordingAuditStage($actors),
         );
         $this->echoCommand = new CapabilityCommand(
             CapabilityKey::fromString('profile.echo@v1'),

@@ -27,5 +27,4 @@ final class WordPressKernelRegistrarTest extends TestCase
 
         self::assertSame([], $GLOBALS['joos_actions'] ?? []);
     }
-
 }

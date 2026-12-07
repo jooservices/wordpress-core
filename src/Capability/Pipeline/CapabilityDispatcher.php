@@ -41,6 +41,15 @@ final class CapabilityDispatcher
         $this->pipeline = new Pipeline($orderedStages, $audit);
     }
 
+    /**
+     * An identifier for one dispatch. It is random rather than derived, because two
+     * identical requests are two attempts and the audit trail has to tell them apart.
+     */
+    private static function requestId(): string
+    {
+        return bin2hex(random_bytes(16));
+    }
+
     public function dispatch(CapabilityKey $key, mixed $input): PipelineResponse
     {
         try {
@@ -49,6 +58,6 @@ final class CapabilityDispatcher
             return PipelineResponse::refusal($failure->errorCode());
         }
 
-        return $this->pipeline->dispatch(new PipelineContext($contract, $input));
+        return $this->pipeline->dispatch(new PipelineContext($contract, $input, self::requestId()));
     }
 }

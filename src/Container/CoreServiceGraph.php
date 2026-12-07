@@ -95,7 +95,11 @@ final class CoreServiceGraph
                         new ServiceReference(PolicyAuthority::class),
                     ],
                 ),
-                new ServiceDefinition(AuditStage::class, RecordingAuditStage::class),
+                new ServiceDefinition(
+                    AuditStage::class,
+                    RecordingAuditStage::class,
+                    [new ServiceReference(ResolvedActors::class)],
+                ),
                 new ServiceDefinition(
                     CapabilityDispatcher::class,
                     CapabilityDispatcher::class,
