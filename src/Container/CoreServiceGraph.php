@@ -13,7 +13,9 @@ use JOOservices\Core\Capability\Pipeline\ExecutionStage;
 use JOOservices\Core\Capability\Pipeline\FieldPolicyExecution;
 use JOOservices\Core\Capability\Pipeline\PolicyEnforcement;
 use JOOservices\Core\Capability\Pipeline\PolicyStage;
-use JOOservices\Core\Capability\Pipeline\RecordingAuditStage;
+use JOOservices\Core\Audit\AuditLog;
+use JOOservices\Core\Audit\PersistentAuditStage;
+use JOOservices\Core\Audit\Redactor;
 use JOOservices\Core\Capability\Pipeline\ResolvedActors;
 use JOOservices\Core\Capability\Pipeline\SchemaValidation;
 use JOOservices\Core\Capability\Pipeline\ValidationStage;
@@ -124,10 +126,20 @@ final class CoreServiceGraph
                         new ServiceReference(PolicyAuthority::class),
                     ],
                 ),
+                new ServiceDefinition(Redactor::class, Redactor::class),
+                new ServiceDefinition(
+                    AuditLog::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Audit\\WordPressAuditLog',
+                ),
                 new ServiceDefinition(
                     AuditStage::class,
-                    RecordingAuditStage::class,
-                    [new ServiceReference(ResolvedActors::class)],
+                    PersistentAuditStage::class,
+                    [
+                        new ServiceReference(AuditRepository::class),
+                        new ServiceReference(ResolvedActors::class),
+                        new ServiceReference(Redactor::class),
+                        new ServiceReference(AuditLog::class),
+                    ],
                 ),
                 new ServiceDefinition(
                     CapabilityDispatcher::class,
@@ -158,8 +170,6 @@ final class CoreServiceGraph
                 new ServiceDefinition(
                     Database::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Persistence\\WpdbDatabase',
-                    [],
-                    ['JOOservices\\Core\\Adapter\\WordPress\\Persistence\\WpdbDatabase', 'current'],
                 ),
                 new ServiceDefinition(
                     CachePort::class,
@@ -190,7 +200,11 @@ final class CoreServiceGraph
                     JobRepository::class,
                     [new ServiceReference(Database::class)],
                 ),
-                new ServiceDefinition(ProblemRenderer::class, ProblemRenderer::class),
+                new ServiceDefinition(
+                    ProblemRenderer::class,
+                    ProblemRenderer::class,
+                    [new ServiceReference(Redactor::class)],
+                ),
                 new ServiceDefinition(
                     KernelBootRegistrar::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Admin\\WordPressKernelRegistrar',

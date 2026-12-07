@@ -10,6 +10,7 @@ use JOOservices\Core\Error\ProblemException;
 use JOOservices\Core\Http\Problem\Problem;
 use JOOservices\Core\Http\Problem\ProblemRenderer;
 use JOOservices\Core\Persistence\DatabaseException;
+use JOOservices\Core\Audit\Redactor;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -27,6 +28,38 @@ final class ProblemRendererTest extends TestCase
         'SELECT', 'wp_joos_tokens', 'hunter2', '/var/www', 'WpdbDatabase', 'Stack trace', '#0', '#1', '{main}',
         'Bad Gateway', '<html>', 'upstream', 'RuntimeException', 'DatabaseException',
     ];
+
+    public function testASecretInTheRequestPathNeverReachesTheDocument(): void
+    {
+        // A problem document is shown to the caller and pasted into bug reports, so a
+        // query string that carried a credential must not be echoed back in it.
+        $document = (new ProblemRenderer())->render(
+            new ProblemException('joos.forbidden'),
+            '/joos/v1/capabilities/x/v1?authorization=Bearer%20abc',
+        );
+        $rendered = $document->toJson();
+
+        self::assertStringNotContainsString('Bearer', $rendered);
+        self::assertStringContainsString(Redactor::PLACEHOLDER, $rendered);
+    }
+
+    public function testASecretQuotedByAFieldErrorIsRemoved(): void
+    {
+        $document = (new ProblemRenderer())->render(
+            new ProblemException('joos.validation_failed', [
+                new FieldError('/token', 'pattern', 'Bearer abc.def is not a valid value.'),
+            ]),
+            '/joos/v1/capabilities/x/v1',
+        );
+        $errors = $document->toArray()['errors'] ?? null;
+
+        self::assertIsArray($errors);
+        self::assertIsArray($errors[0]);
+        self::assertSame('/token', $errors[0]['path']);
+        $message = $errors[0]['message'] ?? null;
+        self::assertIsString($message);
+        self::assertStringNotContainsString('Bearer abc.def', $message);
+    }
 
     public function testMediaTypeIsProblemJson(): void
     {
