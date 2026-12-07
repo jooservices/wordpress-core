@@ -92,6 +92,16 @@ final class Catalogue
             'status' => 403,
             'detail' => 'Core does not answer for that setting key.',
         ],
+        'joos.module.duplicate' => [
+            'title' => 'Module already registered',
+            'status' => 409,
+            'detail' => 'Two modules registered the same key; the second registration was refused.',
+        ],
+        'joos.module.registry_closed' => [
+            'title' => 'Module registry is closed',
+            'status' => 409,
+            'detail' => 'A module was registered after the register_modules hook had finished.',
+        ],
     ];
 
     public static function has(string $code): bool
