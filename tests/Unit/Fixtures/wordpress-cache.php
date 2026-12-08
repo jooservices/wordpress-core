@@ -33,3 +33,15 @@ function wp_cache_delete(int|string $key, string $group = ''): bool
 
     return true;
 }
+
+/**
+ * @param string[] $groups
+ */
+function wp_cache_add_global_groups(array $groups): void
+{
+}
+
+function get_current_blog_id(): int
+{
+    return CacheProbe::$blogId;
+}

@@ -14,7 +14,7 @@ use JOOservices\Core\Module\ModuleRegistry;
 use JOOservices\Core\Persistence\Database;
 use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
 use JOOservices\Core\Tests\Unit\Module\HookRecorder;
-use JOOservices\Core\Tests\Unit\Persistence\Repository\ArrayCache;
+use JOOservices\Core\Tests\Unit\Fixtures\ArrayCache;
 use JOOservices\Core\Tests\Unit\Persistence\Repository\ScriptedDatabase;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;

@@ -14,4 +14,7 @@ final class CacheProbe
 
     /** @var array<string, int> */
     public static array $expiry = [];
+
+    /** The site id the cache stand-in reports, so a test can move between sites. */
+    public static int $blogId = 1;
 }

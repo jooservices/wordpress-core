@@ -54,7 +54,8 @@ final class ModuleStateRepository
     {
         $cached = $this->cache->get(self::GROUP, $module);
 
-        if ($cached !== null) {
+        if (is_array($cached)) {
+            /** @var array<string, string|null> $cached */
             return $cached;
         }
 

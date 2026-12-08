@@ -67,7 +67,8 @@ final class TokenRepository
     {
         $cached = $this->cache->get(self::GROUP, $tokenHash);
 
-        if ($cached !== null) {
+        if (is_array($cached)) {
+            /** @var array<string, string|null> $cached */
             return $cached;
         }
 
