@@ -21,6 +21,9 @@ final class RecordingCachePort implements CachePort
     /** @var list<array{0: string, 1: string}> */
     public array $deletes = [];
 
+    /** @var list<string> the groups the handler asked to invalidate, in order */
+    public array $invalidated = [];
+
     public function get(string $group, string $key): mixed
     {
         return $this->entries[$group . '|' . $key] ?? null;
@@ -40,5 +43,12 @@ final class RecordingCachePort implements CachePort
 
     public function invalidate(string $group): void
     {
+        $this->invalidated[] = $group;
+
+        foreach (array_keys($this->entries) as $stored) {
+            if (str_starts_with((string) $stored, $group . '|')) {
+                unset($this->entries[$stored]);
+            }
+        }
     }
 }

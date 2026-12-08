@@ -17,7 +17,8 @@ use JOOservices\Core\Capability\Contract\TransactionMode;
 use JOOservices\Core\Capability\Registry\CapabilityProvider;
 
 /**
- * The cache operations Core ships: a read, a write and a delete on the object cache.
+ * The cache operations Core ships: a read, a write, a delete and a flush on the object
+ * cache.
  *
  * Reading requires the same policy every authenticated user holds, so the refusal of
  * a group outside the allowlist is the allowlist and not the policy. Writing and
@@ -77,6 +78,19 @@ final class CacheCapabilities implements CapabilityProvider
                 SideEffectClass::LOCAL_WRITE,
                 TransactionMode::NONE,
                 IdempotencyRule::IDEMPOTENT,
+                $exposed,
+            ),
+            new CapabilityContract(
+                CapabilityKey::fromString('cache.flush@v1'),
+                new CapabilityHandlerReference(CacheFlushHandler::class),
+                new SchemaReference('schemas/cache/flush-input.json'),
+                new SchemaReference('schemas/cache/flush-output.json'),
+                $write,
+                SideEffectClass::LOCAL_WRITE,
+                TransactionMode::NONE,
+                // A second flush finds the group already empty, so repeating it is not
+                // the same request answered twice.
+                IdempotencyRule::NONE,
                 $exposed,
             ),
         ];

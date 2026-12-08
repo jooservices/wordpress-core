@@ -1,0 +1,29 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/cache/flush-input.json",
+    "title": "cache.flush input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["dry_run"],
+    "anyOf": [
+        {"required": ["group"]},
+        {"required": ["all"]}
+    ],
+    "properties": {
+        "group": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "The cache group to flush. Core answers only for an allowlisted group."
+        },
+        "all": {
+            "type": "boolean",
+            "enum": [true],
+            "description": "Flush every group Core exposes instead of one named group. The switch must allow flushing."
+        },
+        "dry_run": {
+            "type": "boolean",
+            "description": "Report what would be flushed without flushing it. False performs the flush."
+        }
+    }
+}

@@ -1982,6 +1982,98 @@
                     }
                 }
             }
+        },
+        "/joos/v1/capabilities/cache/flush/v1": {
+            "post": {
+                "operationId": "cache_flush_v1",
+                "summary": "Invoke cache.flush@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/cache_flush_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/cache/flush-input.json",
+                                "title": "cache.flush input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "dry_run"
+                                ],
+                                "anyOf": [
+                                    {
+                                        "required": [
+                                            "group"
+                                        ]
+                                    },
+                                    {
+                                        "required": [
+                                            "all"
+                                        ]
+                                    }
+                                ],
+                                "properties": {
+                                    "group": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The cache group to flush. Core answers only for an allowlisted group."
+                                    },
+                                    "all": {
+                                        "type": "boolean",
+                                        "enum": [
+                                            true
+                                        ],
+                                        "description": "Flush every group Core exposes instead of one named group. The switch must allow flushing."
+                                    },
+                                    "dry_run": {
+                                        "type": "boolean",
+                                        "description": "Report what would be flushed without flushing it. False performs the flush."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -3113,6 +3205,55 @@
                     }
                 }
             },
+            "cache_flush_v1": {
+                "description": "Successful invocation of cache.flush@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/cache/flush-output.json",
+                            "title": "cache.flush output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "dry_run",
+                                "groups"
+                            ],
+                            "properties": {
+                                "dry_run": {
+                                    "type": "boolean",
+                                    "description": "True when nothing was flushed and this is only what would have been flushed."
+                                },
+                                "groups": {
+                                    "type": "array",
+                                    "description": "The groups that were, or would have been, flushed, one row each.",
+                                    "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "group",
+                                            "count"
+                                        ],
+                                        "properties": {
+                                            "group": {
+                                                "type": "string",
+                                                "description": "The group that was, or would have been, flushed."
+                                            },
+                                            "count": {
+                                                "type": [
+                                                    "integer",
+                                                    "null"
+                                                ],
+                                                "description": "How many entries the flush removed. Null, because the object cache offers no enumeration, so Core cannot count what a group holds and refuses to guess."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "Error400": {
                 "description": "Cursor not usable",
                 "content": {
@@ -3162,7 +3303,7 @@
                 }
             },
             "Error403": {
-                "description": "Cache group not exposed; Capability not held by the caller; Permission denied; Protected meta key; Setting not exposed",
+                "description": "Cache flushing is disabled; Cache group not exposed; Capability not held by the caller; Permission denied; Protected meta key; Setting not exposed",
                 "content": {
                     "application/problem+json": {
                         "schema": {
@@ -3175,6 +3316,7 @@
                                     "properties": {
                                         "code": {
                                             "enum": [
+                                                "joos.cache.flush_disabled",
                                                 "joos.cache.not_exposed",
                                                 "joos.capability.not_held",
                                                 "joos.forbidden",

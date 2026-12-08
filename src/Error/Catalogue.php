@@ -177,6 +177,11 @@ final class Catalogue
             'status' => 412,
             'detail' => 'This operation cannot compare the state your If-Match names, so it was not performed.',
         ],
+        'joos.cache.flush_disabled' => [
+            'title' => 'Cache flushing is disabled',
+            'status' => 403,
+            'detail' => 'cache.flush is off until the site defines JOOS_CACHE_FLUSH as true.',
+        ],
     ];
 
     public static function has(string $code): bool
