@@ -27,4 +27,7 @@ return [
     'schedule.create@v1',
     'schedule.update@v1',
     'schedule.delete@v1',
+    'transient.get@v1',
+    'transient.set@v1',
+    'transient.delete@v1',
 ];

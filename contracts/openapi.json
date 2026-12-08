@@ -1490,6 +1490,202 @@
                     }
                 }
             }
+        },
+        "/joos/v1/capabilities/transient/get/v1": {
+            "get": {
+                "operationId": "transient_get_v1",
+                "summary": "Invoke transient.get@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/transient_get_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "key",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 191,
+                            "description": "The transient to read. Core answers only for an allowlisted key."
+                        }
+                    }
+                ]
+            }
+        },
+        "/joos/v1/capabilities/transient/set/v1": {
+            "post": {
+                "operationId": "transient_set_v1",
+                "summary": "Invoke transient.set@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/transient_set_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/transients/set-input.json",
+                                "title": "transient.set input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "key",
+                                    "value",
+                                    "expiration"
+                                ],
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The transient to store. Core answers only for an allowlisted key."
+                                    },
+                                    "value": {
+                                        "description": "The value to store. Any JSON value the site can hold in a transient."
+                                    },
+                                    "expiration": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "description": "The lifetime the transient lives, in seconds. Zero means it does not expire."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/joos/v1/capabilities/transient/delete/v1": {
+            "post": {
+                "operationId": "transient_delete_v1",
+                "summary": "Invoke transient.delete@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/transient_delete_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/transients/delete-input.json",
+                                "title": "transient.delete input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "key"
+                                ],
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The transient to remove. Core answers only for an allowlisted key."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -2441,6 +2637,88 @@
                                 "deleted": {
                                     "type": "boolean",
                                     "description": "Always true: an event that was not scheduled is refused, not reported as deleted."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "transient_get_v1": {
+                "description": "Successful invocation of transient.get@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/transients/get-output.json",
+                            "title": "transient.get output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "key",
+                                "value"
+                            ],
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "description": "The transient that was read, echoed so a batched caller can match answers."
+                                },
+                                "value": {
+                                    "description": "The stored value, or false when the transient is absent or its lifetime has passed. A stored false reads the same, because get_transient cannot tell them apart."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "transient_set_v1": {
+                "description": "Successful invocation of transient.set@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/transients/set-output.json",
+                            "title": "transient.set output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "key",
+                                "value",
+                                "expiration"
+                            ],
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "description": "The transient that was written, echoed so a batched caller can match answers."
+                                },
+                                "value": {
+                                    "description": "The value as it was stored."
+                                },
+                                "expiration": {
+                                    "type": "integer",
+                                    "description": "The lifetime the caller asked for, in seconds."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "transient_delete_v1": {
+                "description": "Successful invocation of transient.delete@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/transients/delete-output.json",
+                            "title": "transient.delete output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "key"
+                            ],
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "description": "The transient that was removed."
                                 }
                             }
                         }
