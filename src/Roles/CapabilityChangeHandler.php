@@ -36,6 +36,7 @@ final readonly class CapabilityChangeHandler implements CapabilityHandler
         private CallerUnderWay $caller,
         private PolicyAuthority $authority,
         private string $change,
+        private EffectiveCapabilitiesCache $cache,
     ) {
     }
 
@@ -91,6 +92,7 @@ final readonly class CapabilityChangeHandler implements CapabilityHandler
             $this->change === self::GRANT
                 ? $this->capabilities->grantToRole($slug, $capability)
                 : $this->capabilities->revokeFromRole($slug, $capability);
+            $this->cache->invalidate();
         }
 
         return ['target' => 'role', 'role' => $slug, 'capability' => $capability, 'changed' => $changed];
@@ -113,6 +115,7 @@ final readonly class CapabilityChangeHandler implements CapabilityHandler
             $this->change === self::GRANT
                 ? $this->capabilities->grantToUser($userId, $capability)
                 : $this->capabilities->revokeFromUser($userId, $capability);
+            $this->cache->invalidate();
         }
 
         return ['target' => 'user', 'user' => $userId, 'capability' => $capability, 'changed' => $changed];

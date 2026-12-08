@@ -69,7 +69,28 @@ final class RolesCapabilities implements CapabilityProvider
             // moves; which way is the handler behind it.
             self::capabilityChange('capability.grant@v1', CapabilityChangeHandler::GRANT),
             self::capabilityChange('capability.revoke@v1', CapabilityChangeHandler::REVOKE),
+            self::effective(),
         ];
+    }
+
+    /**
+     * The effective read. Its policy is read, which every account holds, so any caller
+     * can ask what it can do itself; reading another user needs list_users, and the
+     * handler decides that after it has seen who is asking.
+     */
+    private static function effective(): CapabilityContract
+    {
+        return new CapabilityContract(
+            CapabilityKey::fromString('capability.effective@v1'),
+            new CapabilityHandlerReference(CapabilityEffectiveHandler::class),
+            new SchemaReference('schemas/capability/effective-input.json'),
+            new SchemaReference('schemas/capability/effective-output.json'),
+            new PolicyRequirement('read'),
+            SideEffectClass::PURE,
+            TransactionMode::NONE,
+            IdempotencyRule::IDEMPOTENT,
+            new ExposureFlags(true, new AbilityExposure(true, true), true),
+        );
     }
 
     private static function capabilityChange(string $key, string $change): CapabilityContract

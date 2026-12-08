@@ -24,9 +24,13 @@ final class InMemoryCapabilities implements Capabilities
     /**
      * @param array<string, list<string>> $roles capabilities by role slug
      * @param array<int, list<string>> $users own capabilities by user id
+     * @param array<int, array<string, 'role'|'user'|'filter'>> $effective effective capabilities by user id
      */
-    public function __construct(public array $roles = [], public array $users = [])
-    {
+    public function __construct(
+        public array $roles = [],
+        public array $users = [],
+        public array $effective = [],
+    ) {
     }
 
     public function roleHas(string $slug, string $capability): ?bool
