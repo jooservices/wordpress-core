@@ -85,6 +85,13 @@ such a declaration rather than accept one WordPress cannot keep, and the refusal
 A declaration never replaces a schedule that already exists, and two modules declaring the same name
 is a collision like two modules claiming one table: the second is refused with both owners named.
 
+**A declared interval becomes usable only after the module has booted.** Core keeps a declaration
+once the manifest is accepted and the module's boot callback has returned, so a module that is
+refused leaves no interval behind on the site, and the `cron_schedules` filter answers from what the
+whole boot declared. Inside its own boot callback a module therefore cannot create an event on its
+own interval yet: `schedule.create@v1` is refused there, because WordPress does not know the name.
+Create scheduled events after boot, on a later hook such as `init`, not inside the boot callback.
+
 ## Dependencies
 
 `requires.modules` is optional: a module that depends on no other module leaves it out, and a manifest

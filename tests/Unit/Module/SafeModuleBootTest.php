@@ -287,6 +287,43 @@ final class SafeModuleBootTest extends TestCase
         self::assertSame(300, $intervals->all()['every_five_minutes']->interval);
     }
 
+    public function testAnIntervalIsNotYetThereWhileTheModuleIsBooting(): void
+    {
+        // The documented boundary (docs/module-manifest.md, "Schedules"): a declaration
+        // is kept once the manifest is accepted and the callback has returned, so a
+        // refused module leaves nothing behind. A module therefore creates its events
+        // after boot, not inside the callback, where WordPress does not know the name.
+        $intervals = new DeclaredIntervals();
+        $boot = new SafeModuleBoot(
+            new ModuleStateRepository($this->database, new ArrayCache()),
+            new CapabilityRegistry(),
+            '0.1.0',
+            $intervals,
+        );
+        $duringBoot = null;
+        $module = $this->module(
+            'billing',
+            '1.0.0',
+            'joos_billing_rows',
+            static function () use ($intervals, &$duringBoot): void {
+                $duringBoot = array_keys($intervals->all());
+            },
+        );
+        $this->rewrite($this->manifestOf($module), [
+            'owns' => [
+                'tables' => ['joos_billing_rows'],
+                'schedules' => [
+                    ['name' => 'every_five_minutes', 'interval' => 300, 'display' => 'Every five minutes'],
+                ],
+            ],
+        ]);
+
+        $boot->boot([$module]);
+
+        self::assertSame([], $duringBoot);
+        self::assertSame(['every_five_minutes'], array_keys($intervals->all()));
+    }
+
     public function testAModuleThatIsRefusedLeavesNoScheduleBehind(): void
     {
         $intervals = new DeclaredIntervals();

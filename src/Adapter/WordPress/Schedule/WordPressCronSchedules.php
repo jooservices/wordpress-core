@@ -17,16 +17,29 @@ use JOOservices\Core\Schedule\DeclaredIntervals;
  * A declaration never replaces a schedule that is already there. WordPress's own three
  * and whatever another plugin added are left exactly as they were, because a module
  * that could redefine hourly would change the cadence of every event on the site.
+ *
+ * The registry is optional. A host whose container does not hold it declares no
+ * interval, so nothing is filtered at all: this class is the one place that decides it.
  */
 final readonly class WordPressCronSchedules
 {
-    public function __construct(private DeclaredIntervals $intervals)
+    public function __construct(private ?DeclaredIntervals $intervals = null)
     {
     }
 
-    public function listen(): void
+    /**
+     * Adds the filter, and answers whether it was added. With no registry there is
+     * nothing to answer with, so the filter is left off rather than added empty.
+     */
+    public function listen(): bool
     {
+        if ($this->intervals === null) {
+            return false;
+        }
+
         \add_filter('cron_schedules', [$this, 'add']);
+
+        return true;
     }
 
     /**
@@ -37,7 +50,7 @@ final readonly class WordPressCronSchedules
     {
         $answer = is_array($schedules) ? $schedules : [];
 
-        foreach ($this->intervals->all() as $name => $interval) {
+        foreach ($this->intervals?->all() ?? [] as $name => $interval) {
             if (array_key_exists($name, $answer)) {
                 continue;
             }

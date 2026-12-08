@@ -73,8 +73,25 @@ final class WordPressCronSchedulesTest extends TestCase
         require_once __DIR__ . '/../../../Fixtures/wordpress-identity.php';
         WordPressIdentity::$calls = [];
 
-        (new WordPressCronSchedules(new DeclaredIntervals()))->listen();
-
+        self::assertTrue((new WordPressCronSchedules(new DeclaredIntervals()))->listen());
         self::assertContains('add_filter:cron_schedules', WordPressIdentity::$calls);
+    }
+
+    public function testAHostWithoutTheRegistryFiltersNothingAtAll(): void
+    {
+        // The registry is optional, and a host that does not hold it declares no
+        // interval: the filter is left off rather than added with nothing to answer.
+        require_once __DIR__ . '/../../../Fixtures/wordpress-identity.php';
+        WordPressIdentity::$calls = [];
+
+        self::assertFalse((new WordPressCronSchedules())->listen());
+        self::assertNotContains('add_filter:cron_schedules', WordPressIdentity::$calls);
+    }
+
+    public function testWithNoRegistryTheAnswerIsWhatWordPressAlreadyHad(): void
+    {
+        $schedules = ['daily' => ['interval' => 86400, 'display' => 'Once Daily']];
+
+        self::assertSame($schedules, (new WordPressCronSchedules())->add($schedules));
     }
 }
