@@ -50,7 +50,7 @@ final class CapabilityDispatcher
         return bin2hex(random_bytes(16));
     }
 
-    public function dispatch(CapabilityKey $key, mixed $input): PipelineResponse
+    public function dispatch(CapabilityKey $key, mixed $input, ?string $ifMatch = null): PipelineResponse
     {
         try {
             $contract = $this->registry->resolve($key);
@@ -58,6 +58,6 @@ final class CapabilityDispatcher
             return PipelineResponse::refusal($failure->errorCode());
         }
 
-        return $this->pipeline->dispatch(new PipelineContext($contract, $input, self::requestId()));
+        return $this->pipeline->dispatch(new PipelineContext($contract, $input, self::requestId(), $ifMatch));
     }
 }

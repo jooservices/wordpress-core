@@ -87,7 +87,11 @@ final class RestExposureAdapter
         $requestId = wp_generate_uuid4();
 
         try {
-            $response = $this->dispatcher->dispatch($contract->key, $this->input($method, $request));
+            $response = $this->dispatcher->dispatch(
+                $contract->key,
+                $this->input($method, $request),
+                $this->header($request, 'If-Match'),
+            );
             $requestId = $response->requestId;
 
             if ($response->problemCode !== null) {
@@ -98,10 +102,33 @@ final class RestExposureAdapter
                 );
             }
 
+            // A read whose state has not changed answers 304 with no body: the caller
+            // already holds the representation its If-None-Match names.
+            $ifNoneMatch = $this->header($request, 'If-None-Match');
+
+            if ($method === 'GET' && $ifNoneMatch !== null && $response->etag === $ifNoneMatch) {
+                return $this->notModified($response, $requestId);
+            }
+
             return $this->success($response, $request, $requestId);
         } catch (Throwable $failure) {
             return $this->problem($failure, $request, $requestId);
         }
+    }
+
+    /**
+     * One request header, or null when the request carries none, so a caller that sent
+     * no precondition is told apart from one that sent an empty one.
+     */
+    private function header(WP_REST_Request $request, string $name): ?string
+    {
+        $value = $request->get_header($name);
+
+        if (!is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        return trim($value);
     }
 
     private function input(string $method, WP_REST_Request $request): mixed
@@ -129,6 +156,26 @@ final class RestExposureAdapter
 
         $restResponse = new WP_REST_Response($document);
         $restResponse->header('X-Request-ID', $requestId);
+
+        if ($response->etag !== null) {
+            $restResponse->header('ETag', $response->etag);
+        }
+
+        return $restResponse;
+    }
+
+    /**
+     * A 304 with no body, carrying the ETag and the request id so the caller knows what
+     * it was not given and which dispatch decided that.
+     */
+    private function notModified(PipelineResponse $response, string $requestId): WP_REST_Response
+    {
+        $restResponse = new WP_REST_Response(null, 304);
+        $restResponse->header('X-Request-ID', $requestId);
+
+        if ($response->etag !== null) {
+            $restResponse->header('ETag', $response->etag);
+        }
 
         return $restResponse;
     }

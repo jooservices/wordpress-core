@@ -171,6 +171,74 @@ final class RestExposureAdapterTest extends TestCase
         self::assertArrayNotHasKey('links', $data);
     }
 
+    public function testAResponseCarryingAnEtagSetsTheEtagHeader(): void
+    {
+        $contract = $this->contract('reports.summary@v1');
+        $etag = '"etag-value"';
+        $adapter = $this->adapter([$contract], ['message' => 'ok'], etag: $etag);
+        $request = new \WP_REST_Request(
+            'GET',
+            RestExposureAdapter::NAMESPACE . CapabilityRoute::path($contract->key),
+        );
+
+        $response = $this->restCallback($adapter, $contract)($request);
+
+        self::assertSame($etag, $response->get_headers()['etag']);
+    }
+
+    public function testAConditionalReadWithAMatchingIfNoneMatchAnswers304WithoutABody(): void
+    {
+        $contract = $this->contract('reports.summary@v1');
+        $etag = '"etag-value"';
+        $adapter = $this->adapter([$contract], ['message' => 'ok'], etag: $etag);
+        $request = new \WP_REST_Request(
+            'GET',
+            RestExposureAdapter::NAMESPACE . CapabilityRoute::path($contract->key),
+            headers: ['If-None-Match' => $etag],
+        );
+
+        $response = $this->restCallback($adapter, $contract)($request);
+
+        self::assertSame(304, $response->get_status());
+        self::assertNull($response->get_data());
+        self::assertSame($etag, $response->get_headers()['etag']);
+    }
+
+    public function testAConditionalReadWithADifferentIfNoneMatchAnswersTheBody(): void
+    {
+        $contract = $this->contract('reports.summary@v1');
+        $adapter = $this->adapter([$contract], ['message' => 'ok'], etag: '"etag-value"');
+        $request = new \WP_REST_Request(
+            'GET',
+            RestExposureAdapter::NAMESPACE . CapabilityRoute::path($contract->key),
+            headers: ['If-None-Match' => '"stale"'],
+        );
+
+        $response = $this->restCallback($adapter, $contract)($request);
+
+        self::assertSame(200, $response->get_status());
+        $data = $response->get_data();
+        self::assertIsArray($data);
+        self::assertSame(['message' => 'ok'], $data['data']);
+    }
+
+    public function testTheIfMatchHeaderIsHandedToTheDispatcher(): void
+    {
+        $contract = $this->contract('settings.update@v1', SideEffectClass::LOCAL_WRITE);
+        $adapter = $this->adapter([$contract], ['saved' => true]);
+        $request = new \WP_REST_Request(
+            'POST',
+            RestExposureAdapter::NAMESPACE . CapabilityRoute::path($contract->key),
+            [],
+            ['value' => 'updated'],
+            ['If-Match' => '"etag-value"'],
+        );
+
+        $this->restCallback($adapter, $contract)($request);
+
+        self::assertSame(['"etag-value"'], RestProbe::$ifMatches);
+    }
+
     public function testAnEmptyJsonBodyIsPassedAsAnEmptyInputObject(): void
     {
         $contract = $this->contract('settings.update@v1', SideEffectClass::LOCAL_WRITE);
@@ -272,10 +340,11 @@ final class RestExposureAdapterTest extends TestCase
         mixed $output = ['message' => 'ok'],
         ?PipelineResponse $validationResponse = null,
         ?RuntimeException $executionFailure = null,
+        ?string $etag = null,
     ): RestExposureAdapter {
         return new RestExposureAdapter(
             static fn (): array => $contracts,
-            $this->dispatcher($contracts, $output, $validationResponse, $executionFailure),
+            $this->dispatcher($contracts, $output, $validationResponse, $executionFailure, $etag),
             new ProblemRenderer(),
         );
     }
@@ -286,6 +355,7 @@ final class RestExposureAdapterTest extends TestCase
         mixed $output,
         ?PipelineResponse $validationResponse,
         ?RuntimeException $executionFailure,
+        ?string $etag = null,
     ): CapabilityDispatcher {
         $registry = new CapabilityRegistry();
         $handlers = new class implements ContainerInterface {
@@ -327,6 +397,7 @@ final class RestExposureAdapterTest extends TestCase
             public function process(PipelineContext $context): ?PipelineResponse
             {
                 RestProbe::$inputs[] = $context->input;
+                RestProbe::$ifMatches[] = $context->ifMatch;
 
                 return $this->response;
             }
@@ -337,10 +408,11 @@ final class RestExposureAdapterTest extends TestCase
                 return null;
             }
         };
-        $execution = new class ($output, $executionFailure) implements ExecutionStage {
+        $execution = new class ($output, $executionFailure, $etag) implements ExecutionStage {
             public function __construct(
                 private readonly mixed $output,
                 private readonly ?RuntimeException $failure,
+                private readonly ?string $etag,
             ) {
             }
 
@@ -350,7 +422,9 @@ final class RestExposureAdapterTest extends TestCase
                     throw $this->failure;
                 }
 
-                return PipelineResponse::success($this->output);
+                $response = PipelineResponse::success($this->output);
+
+                return $this->etag === null ? $response : $response->withEtag($this->etag);
             }
         };
         $audit = new class implements AuditStage {
