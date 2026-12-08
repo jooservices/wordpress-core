@@ -51,9 +51,9 @@ final class CoreRepositoriesTest extends TestCase
             $row = $tokens->findByHash(str_repeat('a', 64));
             $seen['tokenExpiry'] = $row === null ? 'missing' : ($row['expires_at'] ?? 'null');
             $tokens->findByHash(str_repeat('a', 64));
-            $seen['tokenCached'] = wp_cache_get(str_repeat('a', 64), 'joos_tokens') !== false;
+            $seen['tokenCached'] = $cache->get('joos_tokens', str_repeat('a', 64)) !== null;
             $seen['tokenRevoked'] = $tokens->revoke(str_repeat('a', 64));
-            $seen['tokenDroppedOnWrite'] = wp_cache_get(str_repeat('a', 64), 'joos_tokens') === false;
+            $seen['tokenDroppedOnWrite'] = $cache->get('joos_tokens', str_repeat('a', 64)) === null;
             $seen['tokenAfterRevoke'] = $tokens->findByHash(str_repeat('a', 64))['revoked_at'] !== null;
             $seen['tokenRevokedTwice'] = $tokens->revoke(str_repeat('a', 64));
             $seen['tokenUnknown'] = $tokens->findByHash(str_repeat('b', 64));

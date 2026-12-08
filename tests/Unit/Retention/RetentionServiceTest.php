@@ -11,7 +11,7 @@ use JOOservices\Core\Persistence\Repository\IdempotencyRepository;
 use JOOservices\Core\Persistence\Repository\JobRepository;
 use JOOservices\Core\Retention\RetentionPolicy;
 use JOOservices\Core\Retention\RetentionService;
-use JOOservices\Core\Tests\Unit\Persistence\Repository\ArrayCache;
+use JOOservices\Core\Tests\Unit\Fixtures\ArrayCache;
 use JOOservices\Core\Tests\Unit\Persistence\Repository\ScriptedDatabase;
 use PHPUnit\Framework\TestCase;
 

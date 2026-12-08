@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JOOservices\Core\Tests\Unit\Persistence\Repository;
 
 use JOOservices\Core\Persistence\Repository\IdempotencyRepository;
+use JOOservices\Core\Tests\Unit\Fixtures\ArrayCache;
 use PHPUnit\Framework\TestCase;
 
 final class IdempotencyRepositoryTest extends TestCase

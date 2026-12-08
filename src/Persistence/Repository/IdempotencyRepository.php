@@ -76,7 +76,8 @@ final class IdempotencyRepository
         $cacheKey = $this->cacheKey($scope, $key);
         $cached = $this->cache->get(self::GROUP, $cacheKey);
 
-        if ($cached !== null) {
+        if (is_array($cached)) {
+            /** @var array<string, string|null> $cached */
             return $cached;
         }
 
