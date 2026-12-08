@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace JOOservices\Core\Tests\Unit\Cli;
 
 use JOOservices\Core\Adapter\WordPress\Cli\WpCliRegistrar;
+use JOOservices\Core\Cli\ContainerWarmResult;
+use JOOservices\Core\Container\ContainerHash;
+use JOOservices\Core\Container\DeclaredModules;
+use JOOservices\Core\Module\ActiveModuleSet;
 use JOOservices\Core\Persistence\Migration\CoreMigrations;
 use JOOservices\Core\Tests\Unit\Fixtures\DbDeltaRecorder;
 use PHPUnit\Framework\TestCase;
@@ -86,7 +90,12 @@ final class WpCliRegistrarTest extends TestCase
         $commands = $this->registeredCommands();
 
         self::assertSame(
-            ['joos core migrate', 'joos core doctor', 'joos core retention:run'],
+            [
+                'joos core migrate',
+                'joos core doctor',
+                'joos core retention:run',
+                'joos core container:warm',
+            ],
             array_keys($commands),
         );
 
@@ -145,6 +154,33 @@ final class WpCliRegistrarTest extends TestCase
         );
     }
 
+    public function testContainerWarmCompilesTheManifestHashAndPrintsIt(): void
+    {
+        $this->defineWpCli();
+        WpCliProbe::reset();
+        ActiveModuleSet::forget();
+        $root = dirname(__DIR__, 3);
+        $build = $root . '/build';
+        $saved = $this->snapshotContainers($build);
+
+        try {
+            WpCliRegistrar::register();
+            $result = $this->command($this->registeredCommands(), 'joos core container:warm')();
+            $modules = DeclaredModules::read($root . '/joos-modules.json');
+
+            self::assertIsArray($modules);
+            $hash = ContainerHash::compute($modules);
+            self::assertSame('97a32976869db880', $hash);
+            self::assertInstanceOf(ContainerWarmResult::class, $result);
+            self::assertSame($hash, $result->hash());
+            self::assertSame([['success', 'hash ' . $hash]], WpCliProbe::$output);
+            self::assertFileExists($build . '/container-' . $hash . '.php');
+        } finally {
+            $this->restoreContainers($build, $saved);
+            ActiveModuleSet::forget();
+        }
+    }
+
     /**
      * The stand-in records commands from a class defined at runtime, which this
      * process cannot see by reading the property as a constant.
@@ -191,6 +227,52 @@ final class WpCliRegistrarTest extends TestCase
         }
 
         return $command;
+    }
+
+    /**
+     * @return array<string, string> basename => contents, so the test can put the tree back
+     */
+    private function snapshotContainers(string $build): array
+    {
+        $saved = [];
+
+        foreach (glob($build . '/container-*.php') ?: [] as $file) {
+            if (!is_file($file)) {
+                continue;
+            }
+
+            $contents = file_get_contents($file);
+
+            if (is_string($contents)) {
+                $saved[basename($file)] = $contents;
+            }
+        }
+
+        return $saved;
+    }
+
+    /**
+     * @param array<string, string> $saved
+     */
+    private function restoreContainers(string $build, array $saved): void
+    {
+        foreach (glob($build . '/container-*.php') ?: [] as $file) {
+            if (is_file($file)) {
+                unlink($file);
+            }
+        }
+
+        if ($saved === []) {
+            return;
+        }
+
+        if (!is_dir($build) && !mkdir($build, 0775, true) && !is_dir($build)) {
+            throw new RuntimeException('Could not restore the build directory.');
+        }
+
+        foreach ($saved as $name => $contents) {
+            file_put_contents($build . '/' . $name, $contents);
+        }
     }
 
     private function defineWpCli(): void

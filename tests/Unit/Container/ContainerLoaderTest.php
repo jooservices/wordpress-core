@@ -7,9 +7,11 @@ namespace JOOservices\Core\Tests\Unit\Container;
 use JOOservices\Core\Container\ContainerHash;
 use JOOservices\Core\Container\ContainerLoader;
 use JOOservices\Core\Container\CoreServiceGraph;
+use JOOservices\Core\Container\ModuleServices;
 use JOOservices\Core\Container\RuntimeContainer;
 use JOOservices\Core\Container\ServiceDefinition;
 use JOOservices\Core\Kernel\KernelBootRegistrar;
+use JOOservices\Core\Tests\Unit\Container\Fixtures\Clock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -299,6 +301,70 @@ final class ContainerLoaderTest extends TestCase
             self::assertInstanceOf(RuntimeContainer::class, $loaded->container, $manifest);
             self::assertTrue($loaded->container->has(CapabilityRegistry::class), $manifest);
         }
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testAnActiveModuleMakesThePreviousArtifactUnusable(): void
+    {
+        // The artifact is the one the build writes: the manifest, and no module service.
+        // Passing an active module with no extra service is what makes this fail when the
+        // hash ignores the active set, because the old file's graph would then still match.
+        $this->writeManifest();
+        $this->writeCompiledContainer();
+
+        $loaded = (new ContainerLoader($this->root))->load([
+            ['key' => 'sample', 'version' => '1.4.0'],
+        ]);
+
+        self::assertFalse($loaded->compiled);
+        self::assertInstanceOf(RuntimeContainer::class, $loaded->container);
+        self::assertTrue($loaded->container->has(CapabilityRegistry::class));
+    }
+
+    public function testTheFallbackResolvesAModuleServiceAndKeepsACoreService(): void
+    {
+        $this->writeManifest();
+
+        $loaded = (new ContainerLoader($this->root))->load(
+            [['key' => 'sample', 'version' => '1.4.0']],
+            [
+                new ServiceDefinition(CapabilityRegistry::class, Clock::class),
+                new ServiceDefinition(Clock::class, Clock::class),
+                new ServiceDefinition(Clock::class, Clock::class),
+            ],
+        );
+
+        self::assertFalse($loaded->compiled);
+        $registry = $loaded->container->get(CapabilityRegistry::class);
+        self::assertInstanceOf(CapabilityRegistry::class, $registry);
+        $clock = $loaded->container->get(Clock::class);
+        self::assertInstanceOf(Clock::class, $clock);
+        self::assertSame('fixture-clock', $clock->now());
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testItLoadsAnArtifactThatCarriesTheActiveModuleService(): void
+    {
+        $this->writeManifest();
+        $active = [['key' => 'sample', 'version' => '1.4.0']];
+        $service = new ServiceDefinition(Clock::class, Clock::class);
+        $modules = [['name' => 'core', 'version' => '0.1.0']];
+        $hash = ContainerHash::compute($modules, $active);
+        $graph = CoreServiceGraph::definitions();
+        $source = (new \JOOservices\Core\Container\ContainerCompiler())->compile(
+            array_merge($graph['services'], ModuleServices::accepted([$service])),
+            $graph['aliases'],
+        );
+        file_put_contents($this->root . '/build/container-' . $hash . '.php', $source);
+
+        $loaded = (new ContainerLoader($this->root))->load($active, [$service]);
+
+        self::assertTrue($loaded->compiled);
+        $clock = $loaded->container->get(Clock::class);
+        self::assertInstanceOf(Clock::class, $clock);
+        self::assertSame('fixture-clock', $clock->now());
     }
 
     private function writeManifest(): void

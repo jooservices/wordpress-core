@@ -59,4 +59,60 @@ final class ContainerHashTest extends TestCase
         self::assertSame(ContainerHash::compute([]), ContainerHash::compute([]));
         self::assertSame(16, strlen(ContainerHash::compute([])));
     }
+
+    public function testAnEmptyActiveSetKeepsTheManifestHash(): void
+    {
+        $modules = [['name' => 'core', 'version' => '0.1.0']];
+
+        self::assertSame('97a32976869db880', ContainerHash::compute($modules));
+        self::assertSame(ContainerHash::compute($modules), ContainerHash::compute($modules, []));
+    }
+
+    public function testAnActiveModuleChangesTheHash(): void
+    {
+        $modules = [['name' => 'core', 'version' => '0.1.0']];
+        $active = [['key' => 'sample', 'version' => '1.4.0']];
+
+        self::assertNotSame(ContainerHash::compute($modules), ContainerHash::compute($modules, $active));
+    }
+
+    public function testBumpingAnActiveModuleVersionChangesTheHash(): void
+    {
+        $modules = [['name' => 'core', 'version' => '0.1.0']];
+        $before = [['key' => 'sample', 'version' => '1.4.0']];
+        $after = [['key' => 'sample', 'version' => '1.5.0']];
+
+        self::assertNotSame(
+            ContainerHash::compute($modules, $before),
+            ContainerHash::compute($modules, $after),
+        );
+    }
+
+    public function testTheOrderOfActiveModulesDoesNotAffectTheHash(): void
+    {
+        $modules = [['name' => 'core', 'version' => '0.1.0']];
+        $forward = [
+            ['key' => 'billing', 'version' => '1.0.0'],
+            ['key' => 'sample', 'version' => '1.4.0'],
+        ];
+
+        self::assertSame(
+            ContainerHash::compute($modules, $forward),
+            ContainerHash::compute($modules, array_reverse($forward)),
+        );
+    }
+
+    public function testAnActiveModuleDoesNotCollapseIntoAManifestEntry(): void
+    {
+        $asManifest = [
+            ['name' => 'billing', 'version' => '1.0.0'],
+            ['name' => 'core', 'version' => '0.1.0'],
+        ];
+        $asActive = ContainerHash::compute(
+            [['name' => 'billing', 'version' => '1.0.0']],
+            [['key' => 'core', 'version' => '0.1.0']],
+        );
+
+        self::assertNotSame(ContainerHash::compute($asManifest), $asActive);
+    }
 }

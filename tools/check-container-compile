@@ -25,6 +25,7 @@ $buildDir = $argv[2] ?? $root . '/build';
 require $root . '/vendor/autoload.php';
 
 $modules = readModules($manifest);
+// The build artifact is the manifest hash. Active site modules are not part of it.
 $hash = ContainerHash::compute($modules);
 $file = $buildDir . '/container-' . $hash . '.php';
 

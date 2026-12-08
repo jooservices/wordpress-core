@@ -67,4 +67,13 @@ if (!$guard->isSupported()) {
     return;
 }
 
-add_action('plugins_loaded', [\JOOservices\Core\Kernel\Kernel::class, 'boot'], 0);
+add_action('plugins_loaded', static function (): void {
+    // The hash has to see the active modules before the kernel picks an artifact,
+    // and register_modules can fire only once, so collection runs ahead of boot.
+    // The bootstrap test stubs add_action alone; skip the collection there.
+    if (function_exists('do_action') && function_exists('did_action')) {
+        \JOOservices\Core\Adapter\WordPress\Module\WordPressModuleCatalog::collect();
+    }
+
+    \JOOservices\Core\Kernel\Kernel::boot();
+}, 0);

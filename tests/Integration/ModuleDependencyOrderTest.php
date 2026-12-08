@@ -25,6 +25,9 @@ final class ModuleDependencyOrderTest extends TestCase
         parent::setUpBeforeClass();
         Site::requireRunning();
         Site::install();
+        // These tests collect the hook themselves. Core stays inactive so a plugin
+        // left active by an earlier test cannot fire the hook before they do.
+        Site::deactivatePlugin();
     }
 
     public static function tearDownAfterClass(): void

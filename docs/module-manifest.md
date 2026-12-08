@@ -2,7 +2,7 @@
 
 A module ships one `joos-module.json`. Core refuses it before that module can register a capability or create a table when the Core range does not match the running Core, when a capability key or a table is already owned, or when the file is malformed. The refusal names the cause: the range, both owners, or the field.
 
-This file is not `joos-modules.json`, which is the active module set the container hash covers, and it is not `joos-core.json`.
+This file is not `joos-modules.json`, which is the manifest half of the container hash, and it is not `joos-core.json`. The hash also covers the key and version of every active module.
 
 The field table and the refusal table below are the contract. A unit test reads them and compares them to `ModuleManifest::FIELDS` and `ManifestException::REFUSALS`. There is no published JSON Schema for this file yet; that is Phase 5. The checks live in PHP. `SchemaValidator` reports a pointer and a sentence from the schema library, and the sentences below have to name the field, the range, or both owners, so this ticket does not keep a second declaration of the same fields beside the tables.
 

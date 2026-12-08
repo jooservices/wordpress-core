@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JOOservices\Core\Adapter\WordPress\Module;
 
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Module\ActiveModuleSet;
 use JOOservices\Core\Module\CoreVersion;
 use JOOservices\Core\Module\ModuleBootOrder;
 use JOOservices\Core\Module\RegistrationOrder;
@@ -57,7 +58,10 @@ final class WordPressModuleBoot
             return;
         }
 
-        $registry = (new WordPressModuleHook())->collect();
+        // The catalog already fired the hook, once, so the hash and the boot see
+        // the same modules. Collecting here is the path a boot takes when nothing
+        // collected ahead of it.
+        $registry = ActiveModuleSet::registry() ?? (new WordPressModuleHook())->collect();
         $boot = new SafeModuleBoot($states, $capabilities, CoreVersion::fromPluginHeader($this->pluginFile()));
         $boot->boot($this->order($container)->order($registry));
     }

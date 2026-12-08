@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JOOservices\Core\Kernel;
 
 use JOOservices\Core\Container\ContainerLoader;
+use JOOservices\Core\Module\ActiveModuleSet;
 use LogicException;
 use Psr\Container\ContainerInterface;
 
@@ -38,7 +39,12 @@ final class Kernel
             return;
         }
 
-        $loaded = (new ContainerLoader($root))->load();
+        // The catalog remembered the active modules before this call. Nothing
+        // remembered, and a site with no module, both keep the manifest hash.
+        $loaded = (new ContainerLoader($root))->load(
+            ActiveModuleSet::identities(),
+            ActiveModuleSet::services(),
+        );
         self::$container = $loaded->container;
         self::$containerCompiled = $loaded->compiled;
         $registrar = (new KernelBootRegistrarResolver())->resolve(self::$container);

@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Container;
 
-use JsonException;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use Throwable;
 
 /**
- * Loads the artifact for the active module hash or builds Core's graph in memory.
+ * Loads the artifact for the active module hash or builds the graph in memory.
  */
 final class ContainerLoader
 {
@@ -20,16 +19,27 @@ final class ContainerLoader
     {
     }
 
-    public function load(): ContainerLoadResult
+    /**
+     * The artifact is used only when its hash is the manifest plus these modules.
+     * Anything else is the in-memory graph, with the same module services added,
+     * so a site whose artifact is for a different module set still resolves what
+     * the active modules added. The loader never asks WordPress; the kernel passes
+     * the modules the catalog collected.
+     *
+     * @param list<array{key: string, version: string}> $active
+     * @param list<ServiceDefinition> $moduleServices
+     */
+    public function load(array $active = [], array $moduleServices = []): ContainerLoadResult
     {
-        $modules = $this->modules();
+        $accepted = ModuleServices::accepted($moduleServices);
+        $modules = DeclaredModules::read($this->root . '/joos-modules.json');
 
         if ($modules !== null) {
-            $hash = ContainerHash::compute($modules);
+            $hash = ContainerHash::compute($modules, $active);
             $file = $this->root . '/build/container-' . $hash . '.php';
 
             if (is_file($file)) {
-                $compiled = $this->compiled($file);
+                $compiled = $this->compiled($file, $accepted);
 
                 if ($compiled !== null) {
                     return $compiled;
@@ -40,60 +50,15 @@ final class ContainerLoader
         $graph = CoreServiceGraph::definitions();
 
         return new ContainerLoadResult(
-            new RuntimeContainer($graph['services'], $graph['aliases']),
+            new RuntimeContainer(array_merge($graph['services'], $accepted), $graph['aliases']),
             false,
         );
     }
 
     /**
-     * @return list<array{name: string, version: string}>|null
+     * @param list<ServiceDefinition> $moduleServices
      */
-    private function modules(): ?array
-    {
-        $path = $this->root . '/joos-modules.json';
-        $json = is_file($path) ? file_get_contents($path) : false;
-
-        if ($json === false) {
-            return null;
-        }
-
-        try {
-            $declared = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            return null;
-        }
-
-        if (!is_array($declared) || !is_array($declared['modules'] ?? null)) {
-            return null;
-        }
-
-        $entries = array_values($declared['modules']);
-
-        if ($entries === []) {
-            return null;
-        }
-
-        $modules = [];
-
-        foreach ($entries as $entry) {
-            if (!is_array($entry)) {
-                return null;
-            }
-
-            $name = $entry['name'] ?? null;
-            $version = $entry['version'] ?? null;
-
-            if (!is_string($name) || trim($name) === '' || !is_string($version) || trim($version) === '') {
-                return null;
-            }
-
-            $modules[] = ['name' => $name, 'version' => $version];
-        }
-
-        return $modules;
-    }
-
-    private function compiled(string $file): ?ContainerLoadResult
+    private function compiled(string $file, array $moduleServices): ?ContainerLoadResult
     {
         try {
             require_once $file;
@@ -109,7 +74,7 @@ final class ContainerLoader
             if (
                 !is_string($path)
                 || $reflection->getFileName() !== $path
-                || !$this->hasCurrentServiceGraph($reflection)
+                || !$this->hasCurrentServiceGraph($reflection, $moduleServices)
             ) {
                 return null;
             }
@@ -122,8 +87,9 @@ final class ContainerLoader
 
     /**
      * @param ReflectionClass<object> $reflection
+     * @param list<ServiceDefinition> $moduleServices
      */
-    private function hasCurrentServiceGraph(ReflectionClass $reflection): bool
+    private function hasCurrentServiceGraph(ReflectionClass $reflection, array $moduleServices): bool
     {
         if (!$reflection->hasConstant('METHOD_MAP') || !$reflection->hasConstant('ALIASES')) {
             return false;
@@ -145,6 +111,7 @@ final class ContainerLoader
         $expectedIds = array_merge(
             array_map(static fn (ServiceDefinition $service): string => $service->id, $graph['services']),
             array_map(static fn (AliasDefinition $alias): string => $alias->id, $graph['aliases']),
+            array_map(static fn (ServiceDefinition $service): string => $service->id, $moduleServices),
         );
         sort($compiledIds);
         sort($expectedIds);

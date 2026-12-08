@@ -71,7 +71,13 @@ final class KernelTest extends TestCase
         // Core's own capabilities are registered by the boot itself, so every surface
         // carries them on a site with no module installed at all.
         self::assertSame(
-            ['joos core migrate', 'joos core doctor', 'joos core retention:run', 'joos core settings.get@v1'],
+            [
+                'joos core migrate',
+                'joos core doctor',
+                'joos core retention:run',
+                'joos core container:warm',
+                'joos core settings.get@v1',
+            ],
             array_column(WpCliProbe::$commands, 0),
         );
         $actions = $GLOBALS['joos_actions'];
@@ -89,7 +95,13 @@ final class KernelTest extends TestCase
 
         self::assertInstanceOf(RuntimeContainer::class, Kernel::container());
         self::assertSame(
-            ['joos core migrate', 'joos core doctor', 'joos core retention:run', 'joos core settings.get@v1'],
+            [
+                'joos core migrate',
+                'joos core doctor',
+                'joos core retention:run',
+                'joos core container:warm',
+                'joos core settings.get@v1',
+            ],
             array_column(WpCliProbe::$commands, 0),
         );
         self::assertSame(
