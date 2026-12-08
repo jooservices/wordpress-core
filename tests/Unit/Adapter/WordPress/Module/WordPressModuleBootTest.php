@@ -1,0 +1,227 @@
+<?php
+
+declare(strict_types=1);
+
+namespace JOOservices\Core\Tests\Unit\Adapter\WordPress\Module;
+
+use JOOservices\Core\Adapter\WordPress\Module\WordPressModuleBoot;
+use JOOservices\Core\Adapter\WordPress\Module\WordPressModuleHook;
+use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Module\ModuleBootOrder;
+use JOOservices\Core\Module\ModuleRegistrar;
+use JOOservices\Core\Module\ModuleRegistry;
+use JOOservices\Core\Persistence\Database;
+use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
+use JOOservices\Core\Tests\Unit\Module\HookRecorder;
+use JOOservices\Core\Tests\Unit\Persistence\Repository\ArrayCache;
+use JOOservices\Core\Tests\Unit\Persistence\Repository\ScriptedDatabase;
+use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
+use RuntimeException;
+use stdClass;
+
+final class WordPressModuleBootTest extends TestCase
+{
+    private string $directory = '';
+
+    /** @var list<string> */
+    private array $booted = [];
+
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        require_once dirname(__DIR__, 3) . '/Module/stubs/wordpress-hooks.php';
+    }
+
+    protected function setUp(): void
+    {
+        HookRecorder::reset();
+        $this->directory = sys_get_temp_dir() . '/joos-wp-boot-' . bin2hex(random_bytes(4));
+        mkdir($this->directory);
+        $this->booted = [];
+    }
+
+    protected function tearDown(): void
+    {
+        HookRecorder::reset();
+
+        foreach (glob($this->directory . '/*') ?: [] as $file) {
+            unlink($file);
+        }
+
+        rmdir($this->directory);
+    }
+
+    public function testAThrowingModuleIsRecordedInRegistrationOrderAndTheNextOneBoots(): void
+    {
+        $database = new ScriptedDatabase();
+        $this->listen();
+
+        (new WordPressModuleBoot())->boot($this->container($database));
+
+        self::assertSame(['broken', 'healthy'], $this->booted);
+        self::assertSame('failed', $this->saved($database)[0][2]);
+        self::assertSame('broken module exploded', $this->saved($database)[0][4]);
+        self::assertSame('active', $this->saved($database)[1][2]);
+    }
+
+    public function testABootOrderFromTheContainerReplacesRegistrationOrder(): void
+    {
+        $database = new ScriptedDatabase();
+        $this->listen();
+        $order = new class implements ModuleBootOrder {
+            public function order(ModuleRegistry $registry): array
+            {
+                return array_reverse($registry->all());
+            }
+        };
+
+        (new WordPressModuleBoot())->boot($this->container($database, [ModuleBootOrder::class => $order]));
+
+        self::assertSame(['healthy', 'broken'], $this->booted);
+    }
+
+    public function testAContainerOrderOfTheWrongTypeLeavesRegistrationOrder(): void
+    {
+        $database = new ScriptedDatabase();
+        $this->listen();
+
+        (new WordPressModuleBoot())->boot($this->container($database, [ModuleBootOrder::class => new stdClass()]));
+
+        self::assertSame(['broken', 'healthy'], $this->booted);
+    }
+
+    public function testModulesAreNotCollectedWhenTheStateTableIsMissing(): void
+    {
+        $database = new ScriptedDatabase();
+        $database->tablesFound = false;
+
+        (new WordPressModuleBoot())->boot($this->container($database));
+
+        self::assertArrayNotHasKey(WordPressModuleHook::HOOK, HookRecorder::$fired);
+    }
+
+    public function testADatabaseTheContainerCannotSupplyDoesNotBootModules(): void
+    {
+        (new WordPressModuleBoot())->boot($this->container(new ScriptedDatabase(), [
+            Database::class => new stdClass(),
+        ]));
+
+        self::assertArrayNotHasKey(WordPressModuleHook::HOOK, HookRecorder::$fired);
+    }
+
+    public function testAStateRepositoryOfTheWrongTypeDoesNotBootModules(): void
+    {
+        (new WordPressModuleBoot())->boot($this->container(new ScriptedDatabase(), [
+            ModuleStateRepository::class => new stdClass(),
+        ]));
+
+        self::assertArrayNotHasKey(WordPressModuleHook::HOOK, HookRecorder::$fired);
+    }
+
+    public function testACapabilityRegistryOfTheWrongTypeDoesNotBootModules(): void
+    {
+        (new WordPressModuleBoot())->boot($this->container(new ScriptedDatabase(), [
+            CapabilityRegistry::class => new stdClass(),
+        ]));
+
+        self::assertArrayNotHasKey(WordPressModuleHook::HOOK, HookRecorder::$fired);
+    }
+
+    public function testAPluginThatThrowsWhileRegisteringDoesNotEscapeTheBoot(): void
+    {
+        HookRecorder::$listeners[WordPressModuleHook::HOOK][] = static function (): void {
+            throw new RuntimeException('registration exploded');
+        };
+
+        (new WordPressModuleBoot())->boot($this->container(new ScriptedDatabase()));
+
+        self::assertSame(1, HookRecorder::$fired[WordPressModuleHook::HOOK]);
+    }
+
+    private function listen(): void
+    {
+        $broken = $this->manifest('broken', 'joos_broken_rows');
+        $healthy = $this->manifest('healthy', 'joos_healthy_rows');
+        /** @var list<string> $booted */
+        $booted = &$this->booted;
+        HookRecorder::$listeners[WordPressModuleHook::HOOK][] = static function (ModuleRegistrar $registrar) use (
+            $broken,
+            $healthy,
+            &$booted,
+        ): void {
+            $registrar->register('broken', $broken, static function () use (&$booted): void {
+                $booted[] = 'broken';
+
+                throw new RuntimeException('broken module exploded');
+            });
+            $registrar->register('healthy', $healthy, static function () use (&$booted): void {
+                $booted[] = 'healthy';
+            });
+        };
+    }
+
+    private function manifest(string $key, string $table): string
+    {
+        $path = $this->directory . '/' . $key . '.json';
+        file_put_contents($path, json_encode([
+            'key' => $key,
+            'version' => '1.0.0',
+            'core' => '^0.1',
+            'requires' => ['php' => '^8.3'],
+            'owns' => ['tables' => [$table]],
+            'capabilities' => [],
+        ], JSON_THROW_ON_ERROR));
+
+        return $path;
+    }
+
+    /**
+     * @param array<string, object> $replacements
+     */
+    private function container(Database $database, array $replacements = []): ContainerInterface
+    {
+        $services = [
+            Database::class => $database,
+            ModuleStateRepository::class => new ModuleStateRepository($database, new ArrayCache()),
+            CapabilityRegistry::class => new CapabilityRegistry(),
+        ];
+
+        foreach ($replacements as $id => $service) {
+            $services[$id] = $service;
+        }
+
+        return new class ($services) implements ContainerInterface {
+            /** @param array<string, object> $services */
+            public function __construct(private array $services)
+            {
+            }
+
+            public function get(string $id): mixed
+            {
+                return $this->services[$id];
+            }
+
+            public function has(string $id): bool
+            {
+                return array_key_exists($id, $this->services);
+            }
+        };
+    }
+
+    /**
+     * @return list<list<int|string>>
+     */
+    private function saved(ScriptedDatabase $database): array
+    {
+        $saves = [];
+
+        foreach ($database->statements as $statement) {
+            if (str_starts_with($statement[0], 'INSERT')) {
+                $saves[] = $statement[1];
+            }
+        }
+
+        return $saves;
+    }
+}

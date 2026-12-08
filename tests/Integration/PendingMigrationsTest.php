@@ -216,7 +216,7 @@ final class PendingMigrationsTest extends TestCase
         self::assertSame(self::state(self::$beforeBoot)['tables'], self::state(self::$afterBoot)['tables']);
         self::assertSame([], self::state(self::$afterBoot)['log']);
         self::assertSame(
-            ['core' => ['2026120401_create_core_tables']],
+            ['core' => ['2026120401_create_core_tables', '2026120801_module_state_message']],
             self::$afterBoot['pending'],
         );
 
@@ -234,7 +234,8 @@ final class PendingMigrationsTest extends TestCase
         self::assertIsString($guest);
         self::assertStringContainsString('class="notice notice-warning"', $admin);
         self::assertStringContainsString(
-            'Migrations are outstanding. core: 2026120401_create_core_tables. Run wp joos core migrate.',
+            'Migrations are outstanding. core: 2026120401_create_core_tables, '
+            . '2026120801_module_state_message. Run wp joos core migrate.',
             $admin,
         );
         self::assertStringNotContainsString('Migrations are outstanding', $guest);
@@ -243,13 +244,13 @@ final class PendingMigrationsTest extends TestCase
 
         self::assertSame(0, self::$doctor['exitCode'], self::$doctor['stdout'] . self::$doctor['stderr']);
         self::assertStringContainsString(
-            'Warning: core: pending 2026120401_create_core_tables.',
+            'Warning: core: pending 2026120401_create_core_tables, 2026120801_module_state_message.',
             self::$doctor['stdout'] . self::$doctor['stderr'],
         );
         self::assertSame([], self::state(self::$afterDoctor)['log']);
         self::assertSame(self::tables(self::$afterBoot), self::tables(self::$afterDoctor));
         self::assertSame(
-            ['core' => ['2026120401_create_core_tables']],
+            ['core' => ['2026120401_create_core_tables', '2026120801_module_state_message']],
             self::$afterDoctor['pending'],
         );
     }
@@ -259,9 +260,15 @@ final class PendingMigrationsTest extends TestCase
         $output = self::$migrate['stdout'] . self::$migrate['stderr'];
 
         self::assertSame(0, self::$migrate['exitCode'], $output);
-        self::assertStringContainsString('Success: Applied core: 2026120401_create_core_tables.', $output);
+        self::assertStringContainsString(
+            'Success: Applied core: 2026120401_create_core_tables, 2026120801_module_state_message.',
+            $output,
+        );
         self::assertSame(
-            [['owner' => 'core', 'migration' => '2026120401_create_core_tables']],
+            [
+                ['owner' => 'core', 'migration' => '2026120401_create_core_tables'],
+                ['owner' => 'core', 'migration' => '2026120801_module_state_message'],
+            ],
             self::state(self::$afterMigrate)['log'],
         );
         self::assertSame(['core' => []], self::$afterMigrate['pending']);
@@ -284,11 +291,17 @@ final class PendingMigrationsTest extends TestCase
 
     public function testAC1TwoOwnersAdvanceIndependentlyOnTheSite(): void
     {
-        self::assertSame(['2026120401_create_core_tables'], self::$owners['beforeCore']);
+        self::assertSame(
+            ['2026120401_create_core_tables', '2026120801_module_state_message'],
+            self::$owners['beforeCore'],
+        );
         self::assertSame([], self::$owners['beforePortfolio']);
         self::assertTrue(self::$owners['wrotePortfolio']);
         self::assertTrue(self::$owners['wroteCore']);
-        self::assertSame(['2026120401_create_core_tables', '002_core_only'], self::$owners['core']);
+        self::assertSame(
+            ['2026120401_create_core_tables', '2026120801_module_state_message', '002_core_only'],
+            self::$owners['core'],
+        );
         self::assertSame(['001_portfolio'], self::$owners['portfolio']);
     }
 

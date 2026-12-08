@@ -48,7 +48,7 @@ final class WpCliRegistrarTest extends TestCase
         // WP_CLI stays undefined: defining it would leak into the test that asserts the
         // commands are absent without it, because the class lives for the whole process.
         $this->wpdb->varResult = 'wp_joos_schema_versions';
-        $this->wpdb->colResult = ['2026120401_create_core_tables'];
+        $this->wpdb->colResult = ['2026120401_create_core_tables', '2026120801_module_state_message'];
 
         $report = WpCliRegistrar::doctor();
 
@@ -73,7 +73,10 @@ final class WpCliRegistrarTest extends TestCase
             static fn ($owner): string => $owner->owner(),
             $absent->owners(),
         ));
-        self::assertSame(['2026120401_create_core_tables'], $absent->owners()[0]->ids());
+        self::assertSame(
+            ['2026120401_create_core_tables', '2026120801_module_state_message'],
+            $absent->owners()[0]->ids(),
+        );
         self::assertSame([], DbDeltaRecorder::$calls);
         WpCliRegistrar::register();
         self::assertSame([], WpCliProbe::$commands);
@@ -87,13 +90,13 @@ final class WpCliRegistrarTest extends TestCase
         $this->command($commands, 'joos core doctor')();
 
         self::assertSame(
-            [['warning', 'core: pending 2026120401_create_core_tables.']],
+            [['warning', 'core: pending 2026120401_create_core_tables, 2026120801_module_state_message.']],
             WpCliProbe::$output,
         );
         self::assertSame([], DbDeltaRecorder::$calls);
 
         $this->wpdb->varResult = 'wp_joos_schema_versions';
-        $this->wpdb->colResult = ['2026120401_create_core_tables'];
+        $this->wpdb->colResult = ['2026120401_create_core_tables', '2026120801_module_state_message'];
         WpCliProbe::reset();
         $this->command($commands, 'joos core doctor')();
         $this->command($commands, 'joos core migrate')();
@@ -113,10 +116,10 @@ final class WpCliRegistrarTest extends TestCase
         $this->command($commands, 'joos core migrate')();
 
         self::assertSame(
-            [['success', 'Applied core: 2026120401_create_core_tables.']],
+            [['success', 'Applied core: 2026120401_create_core_tables, 2026120801_module_state_message.']],
             WpCliProbe::$output,
         );
-        self::assertCount(6, DbDeltaRecorder::$calls);
+        self::assertCount(7, DbDeltaRecorder::$calls);
     }
 
     /**

@@ -61,7 +61,8 @@ final class PendingMigrationNoticeTest extends TestCase
         self::assertIsString($html);
         self::assertStringContainsString('class="notice notice-warning"', $html);
         self::assertStringContainsString(
-            'Migrations are outstanding. core: 2026120401_create_core_tables. Run wp joos core migrate.',
+            'Migrations are outstanding. core: 2026120401_create_core_tables, '
+            . '2026120801_module_state_message. Run wp joos core migrate.',
             $html,
         );
         self::assertSame([], DbDeltaRecorder::$calls);
@@ -70,7 +71,7 @@ final class PendingMigrationNoticeTest extends TestCase
     public function testSaysNothingWhenTheSchemaIsCurrent(): void
     {
         $this->wpdb->varResult = 'wp_joos_schema_versions';
-        $this->wpdb->colResult = ['2026120401_create_core_tables'];
+        $this->wpdb->colResult = ['2026120401_create_core_tables', '2026120801_module_state_message'];
         $GLOBALS['joos_can'] = true;
         PendingMigrationNotice::registerOnSite();
 

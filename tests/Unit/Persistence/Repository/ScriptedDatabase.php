@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JOOservices\Core\Tests\Unit\Persistence\Repository;
 
 use JOOservices\Core\Persistence\Database;
+use JOOservices\Core\Persistence\DatabaseException;
 
 /**
  * A Database that records every statement a repository sends and answers from
@@ -22,6 +23,16 @@ final class ScriptedDatabase implements Database
 
     public int $affected = 1;
 
+    /**
+     * False when the test is a site whose tables are not there yet.
+     */
+    public bool $tablesFound = true;
+
+    /**
+     * How many execute() calls throw, so a test can fail one write and leave the next alone.
+     */
+    public int $executeFailures = 0;
+
     public function table(string $name): string
     {
         return $this->prefix . $name;
@@ -38,7 +49,7 @@ final class ScriptedDatabase implements Database
 
     public function tableExists(string $table): bool
     {
-        return true;
+        return $this->tablesFound;
     }
 
     public function column(string $sql, array $arguments = []): array
@@ -65,6 +76,12 @@ final class ScriptedDatabase implements Database
     public function execute(string $sql, array $arguments = []): int
     {
         $this->statements[] = [$sql, $arguments];
+
+        if ($this->executeFailures > 0) {
+            $this->executeFailures--;
+
+            throw new DatabaseException('The statement failed: down');
+        }
 
         return $this->affected;
     }

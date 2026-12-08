@@ -11,17 +11,29 @@ namespace JOOservices\Core\Module;
 final readonly class ModuleManifest
 {
     /** @var list<string> */
+    /**
+     * The fields a manifest must declare.
+     *
+     * @var list<string>
+     */
     public const FIELDS = [
         'key',
         'version',
         'core',
         'requires',
         'requires.php',
-        'requires.modules',
         'owns',
         'owns.tables',
         'capabilities',
     ];
+
+    /**
+     * The fields a manifest may declare. A module that depends on no other module says
+     * nothing, which is what every manifest written before dependencies existed does.
+     *
+     * @var list<string>
+     */
+    public const OPTIONAL_FIELDS = ['requires.modules'];
 
     /**
      * @param list<string> $capabilities

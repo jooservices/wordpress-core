@@ -28,8 +28,23 @@ final class ModuleStateRepositoryTest extends TestCase
 
         $this->states->save('orders', 'active', '1.2.0');
 
-        self::assertSame(['wp_joos_module_state', 'orders', 'active', '1.2.0'], $this->database->statements[0][1]);
+        self::assertSame(
+            ['wp_joos_module_state', 'orders', 'active', '1.2.0', ''],
+            $this->database->statements[0][1],
+        );
         self::assertNull($this->cache->get('joos_module_state', 'orders'));
+    }
+
+    public function testSaveStoresTheFailureMessageAndTheTimeOnTheRow(): void
+    {
+        $this->states->save('orders', 'failed', '1.2.0', 'broken module exploded');
+
+        self::assertSame(
+            ['wp_joos_module_state', 'orders', 'failed', '1.2.0', 'broken module exploded'],
+            $this->database->statements[0][1],
+        );
+        self::assertStringContainsString('UTC_TIMESTAMP()', $this->database->statements[0][0]);
+        self::assertStringContainsString('message', $this->database->statements[0][0]);
     }
 
     public function testFindReadsTheDatabaseOnceThenTheCache(): void

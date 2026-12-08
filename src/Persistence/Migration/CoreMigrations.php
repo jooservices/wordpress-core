@@ -16,7 +16,7 @@ final class CoreMigrations
      */
     public static function all(): array
     {
-        return [new CreateCoreTables()];
+        return [new CreateCoreTables(), new RecordModuleFailureMessage()];
     }
 
     /**

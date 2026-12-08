@@ -38,12 +38,16 @@ final class ActivationTest extends TestCase
 
     public function testActivationAppliesTheCoreMigrationAndAReportThenFindsNothingPending(): void
     {
-        self::assertSame(['2026120401_create_core_tables'], Activation::pendingMigrations());
+        self::assertSame(
+            ['2026120401_create_core_tables', '2026120801_module_state_message'],
+            Activation::pendingMigrations(),
+        );
 
         $ran = Activation::activate();
 
-        self::assertSame(['2026120401_create_core_tables'], $ran);
-        self::assertCount(6, DbDeltaRecorder::$calls);
+        self::assertSame(['2026120401_create_core_tables', '2026120801_module_state_message'], $ran);
+        // Six tables, and the module-state table again for the column it gained.
+        self::assertCount(7, DbDeltaRecorder::$calls);
     }
 
     public function testReportingNeverAppliesAnything(): void
