@@ -7,6 +7,8 @@ namespace JOOservices\Core\Capability\Registry;
 use JOOservices\Core\Capability\Contract\CapabilityContract;
 use JOOservices\Core\Roles\RolesCapabilities;
 use JOOservices\Core\Meta\MetaCapabilities;
+
+use JOOservices\Core\Schedule\ScheduleCapabilities;
 use JOOservices\Core\Settings\SettingsCapabilities;
 use Psr\Container\ContainerInterface;
 
@@ -32,6 +34,7 @@ final class CoreCapabilities
         SettingsCapabilities::class,
         RolesCapabilities::class,
         MetaCapabilities::class,
+        ScheduleCapabilities::class,
     ];
 
     /**

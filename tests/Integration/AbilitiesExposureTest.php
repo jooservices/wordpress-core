@@ -130,8 +130,7 @@ final class AbilitiesExposureTest extends TestCase
         // Every Core capability needs a policy a subscriber does not hold, and this test
         // adds one of its own, so the subscriber's list is a strict subset of the
         // administrator's. The rule is what matters, not the number: a count would have
-        // to be edited by every ticket that adds a capability, and such an edit says
-        // nothing about whether the totals still follow what the caller may see.
+        // to be edited by every ticket that adds a capability.
         $forAdministrator = $this->names($administrator);
         $forSubscriber = $this->names($subscriber);
 

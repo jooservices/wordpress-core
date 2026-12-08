@@ -90,6 +90,12 @@
         "detail": "Core does not answer for that setting key."
     },
     {
+        "code": "joos.schedule.event_not_found",
+        "title": "Scheduled event not found",
+        "status": 404,
+        "detail": "No event is scheduled on that hook with those arguments."
+    },
+    {
         "code": "joos.module.duplicate",
         "title": "Module already registered",
         "status": 409,

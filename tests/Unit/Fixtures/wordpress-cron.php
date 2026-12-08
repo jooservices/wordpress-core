@@ -17,6 +17,15 @@ namespace JOOservices\Core\Tests\Unit\Fixtures {
         public static array $scheduled = [];
 
         public static int|false $next = false;
+
+        /** @var list<array<mixed>> The arguments each wp_next_scheduled call was given. */
+        public static array $nextArguments = [];
+
+        /** @var array<mixed>|false What _get_cron_array answers. */
+        public static array|false $cron = false;
+
+        /** @var array<string, array<string, mixed>> */
+        public static array $schedules = [];
     }
 }
 
@@ -30,9 +39,24 @@ namespace {
         return true;
     }
 
-    function wp_next_scheduled(string $hook): int|false
+    /** @param array<mixed> $args */
+    function wp_next_scheduled(string $hook, array $args = []): int|false
     {
+        CronProbe::$nextArguments[] = $args;
+
         return CronProbe::$next;
+    }
+
+    /** @return array<mixed>|false */
+    function _get_cron_array(): array|false
+    {
+        return CronProbe::$cron;
+    }
+
+    /** @return array<string, array<string, mixed>> */
+    function wp_get_schedules(): array
+    {
+        return CronProbe::$schedules;
     }
 
     function wp_schedule_event(int $timestamp, string $recurrence, string $hook): bool

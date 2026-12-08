@@ -38,6 +38,12 @@ use JOOservices\Core\Meta\MetaKeyPolicy;
 use JOOservices\Core\Meta\MetaReader;
 use JOOservices\Core\Meta\MetaSetHandler;
 use JOOservices\Core\Meta\MetaWriter;
+
+
+use JOOservices\Core\Clock\Clock;
+use JOOservices\Core\Schedule\ScheduleGetHandler;
+use JOOservices\Core\Schedule\ScheduleListHandler;
+use JOOservices\Core\Schedule\ScheduledEvents;
 use JOOservices\Core\Settings\ExposedSettings;
 use JOOservices\Core\Settings\SettingsGetHandler;
 use JOOservices\Core\Settings\SettingsReader;
@@ -211,6 +217,21 @@ final class CoreServiceGraph
                         new ServiceReference(SettingsWriter::class),
                         new ServiceReference(Redactor::class),
                     ],
+                ),
+                new ServiceDefinition(Clock::class, 'JOOservices\\Core\\Adapter\\WordPress\\Schedule\\SystemClock'),
+                new ServiceDefinition(
+                    ScheduledEvents::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Schedule\\WordPressScheduledEvents',
+                ),
+                new ServiceDefinition(
+                    ScheduleListHandler::class,
+                    ScheduleListHandler::class,
+                    [new ServiceReference(ScheduledEvents::class), new ServiceReference(Clock::class)],
+                ),
+                new ServiceDefinition(
+                    ScheduleGetHandler::class,
+                    ScheduleGetHandler::class,
+                    [new ServiceReference(ScheduledEvents::class), new ServiceReference(Clock::class)],
                 ),
                 new ServiceDefinition(
                     Roles::class,

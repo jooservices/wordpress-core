@@ -16,4 +16,6 @@ return [
     'role.get@v1',
     'role.update@v1',
     'role.delete@v1',
+    'schedule.list@v1',
+    'schedule.get@v1',
 ];

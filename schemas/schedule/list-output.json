@@ -1,0 +1,81 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/schedule/list-output.json",
+    "title": "schedule.list output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+        "items",
+        "next"
+    ],
+    "properties": {
+        "items": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                    "hook",
+                    "args",
+                    "nextRun",
+                    "recurrence",
+                    "overdue",
+                    "overdueBy"
+                ],
+                "properties": {
+                    "hook": {
+                        "type": "string",
+                        "description": "The hook the event runs."
+                    },
+                    "args": {
+                        "type": "array",
+                        "description": "The arguments the event runs with."
+                    },
+                    "nextRun": {
+                        "type": "integer",
+                        "description": "When the event is next due, as a unix time in seconds."
+                    },
+                    "recurrence": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "additionalProperties": false,
+                        "required": [
+                            "schedule",
+                            "interval"
+                        ],
+                        "properties": {
+                            "schedule": {
+                                "type": "string",
+                                "description": "The name of the schedule the event repeats on."
+                            },
+                            "interval": {
+                                "type": "integer",
+                                "description": "Seconds between runs."
+                            }
+                        },
+                        "description": "How the event repeats, or null for a single event."
+                    },
+                    "overdue": {
+                        "type": "boolean",
+                        "description": "Whether the next run is already in the past."
+                    },
+                    "overdueBy": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "description": "Seconds past due, measured against the time of the answer; 0 when the event is not overdue."
+                    }
+                }
+            },
+            "description": "The events of this page, soonest first."
+        },
+        "next": {
+            "type": [
+                "string",
+                "null"
+            ],
+            "description": "The cursor of the next page, or null on the last page."
+        }
+    }
+}
