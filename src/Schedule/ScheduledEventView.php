@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace JOOservices\Core\Schedule;
 
 /**
- * The answer shape of one event, shared by the list and the read so the two cannot
- * drift apart.
+ * The answer shape of one event, shared so the list, the read, the schedule and the
+ * reschedule cannot drift apart.
  *
  * Overdue is measured against the injected time: the number of seconds past due is in
  * the answer, because an operator looking for a stuck cron needs how late, not only
