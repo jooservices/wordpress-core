@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Capability\Contract;
 
+use JOOservices\Core\Capability\Etag\ConditionalWrite;
 use JOOservices\Core\Capability\Pagination\Pagination;
 
 final readonly class CapabilityContract
@@ -25,6 +26,12 @@ final readonly class CapabilityContract
          * read paging from the contract and no list operation writes paging code.
          */
         public ?Pagination $pagination = null,
+        /**
+         * Whether writes to this capability must carry If-Match, or null when they do
+         * not. The declaration belongs here so the pipeline and the generated
+         * description read the guard from the contract and no list operation names it.
+         */
+        public ?ConditionalWrite $conditionalWrite = null,
     ) {
     }
 }

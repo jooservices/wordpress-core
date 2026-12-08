@@ -21,6 +21,12 @@ final readonly class PipelineContext
         public CapabilityContract $capability,
         public mixed $input,
         public string $requestId,
+        /**
+         * The If-Match precondition the caller sent, or null when there is none. It
+         * travels on the context rather than the input so validation never sees it and
+         * the transport is free to carry it however its protocol does.
+         */
+        public ?string $ifMatch = null,
     ) {
     }
 }

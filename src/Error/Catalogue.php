@@ -157,6 +157,11 @@ final class Catalogue
             'status' => 403,
             'detail' => 'A capability can only be granted by someone who holds it.',
         ],
+        'joos.etag.required' => [
+            'title' => 'If-Match required',
+            'status' => 428,
+            'detail' => 'This write must carry an If-Match header with the ETag of the state it is changing.',
+        ],
     ];
 
     public static function has(string $code): bool

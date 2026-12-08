@@ -31,6 +31,9 @@
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
                     "429": {
                         "$ref": "#/components/responses/Error429"
                     },
@@ -81,6 +84,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
                     },
                     "429": {
                         "$ref": "#/components/responses/Error429"
@@ -272,6 +278,9 @@
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
                     "429": {
                         "$ref": "#/components/responses/Error429"
                     },
@@ -358,6 +367,9 @@
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
                     "429": {
                         "$ref": "#/components/responses/Error429"
                     },
@@ -409,6 +421,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
                     },
                     "429": {
                         "$ref": "#/components/responses/Error429"
@@ -506,6 +521,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
                     },
                     "429": {
                         "$ref": "#/components/responses/Error429"
@@ -726,6 +744,9 @@
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
                     "429": {
                         "$ref": "#/components/responses/Error429"
                     },
@@ -810,6 +831,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
                     },
                     "429": {
                         "$ref": "#/components/responses/Error429"
@@ -904,6 +928,9 @@
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
                     "429": {
                         "$ref": "#/components/responses/Error429"
                     },
@@ -963,6 +990,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
                     },
                     "429": {
                         "$ref": "#/components/responses/Error429"
@@ -1826,6 +1856,30 @@
                                             "enum": [
                                                 "joos.module.malformed",
                                                 "joos.validation_failed"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "Error428": {
+                "description": "If-Match required",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Problem"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "enum": [
+                                                "joos.etag.required"
                                             ]
                                         }
                                     }

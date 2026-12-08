@@ -14,6 +14,9 @@ namespace JOOservices\Core\Tests\Unit\Fixtures {
     /** @var list<mixed> */
     public static array $inputs = [];
 
+    /** @var list<?string> the If-Match values the dispatcher was given, newest last */
+    public static array $ifMatches = [];
+
     public static string $currentAction = '';
 
     public static string $requestId = 'd34fda7e-f098-4ce0-b71e-50335c9a6a2a';
@@ -30,6 +33,7 @@ namespace JOOservices\Core\Tests\Unit\Fixtures {
         self::$actions = [];
         self::$routes = [];
         self::$inputs = [];
+        self::$ifMatches = [];
         self::$currentAction = '';
         self::$requestId = 'd34fda7e-f098-4ce0-b71e-50335c9a6a2a';
         self::$auditedRequestIds = [];
@@ -47,12 +51,14 @@ namespace {
         /**
          * @param array<string, mixed>|null $query
          * @param array<string, mixed>|null $json
+         * @param array<string, string> $headers
          */
         public function __construct(
             private readonly string $method,
             private readonly string $route,
             private readonly ?array $query = null,
             private readonly ?array $json = null,
+            private readonly array $headers = [],
         ) {
         }
 
@@ -64,6 +70,11 @@ namespace {
         public function get_route(): string
         {
             return $this->route;
+        }
+
+        public function get_header(string $name): ?string
+        {
+            return $this->headers[$name] ?? null;
         }
 
         /** @return array<string, mixed>|null */
