@@ -28,6 +28,9 @@
                     "409": {
                         "$ref": "#/components/responses/Error409"
                     },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
@@ -81,6 +84,9 @@
                     },
                     "409": {
                         "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
@@ -152,6 +158,9 @@
                     "409": {
                         "$ref": "#/components/responses/Error409"
                     },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
@@ -214,6 +223,9 @@
                     },
                     "409": {
                         "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
@@ -280,6 +292,9 @@
                     },
                     "409": {
                         "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
@@ -370,6 +385,9 @@
                     "409": {
                         "$ref": "#/components/responses/Error409"
                     },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
@@ -424,6 +442,9 @@
                     },
                     "409": {
                         "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
@@ -525,6 +546,9 @@
                     "409": {
                         "$ref": "#/components/responses/Error409"
                     },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
@@ -598,6 +622,9 @@
                     },
                     "409": {
                         "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
@@ -676,6 +703,9 @@
                     "409": {
                         "$ref": "#/components/responses/Error409"
                     },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
@@ -752,6 +782,9 @@
                     },
                     "409": {
                         "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
@@ -840,6 +873,9 @@
                     },
                     "409": {
                         "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
@@ -937,6 +973,9 @@
                     "409": {
                         "$ref": "#/components/responses/Error409"
                     },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
@@ -1033,6 +1072,9 @@
                     },
                     "409": {
                         "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
@@ -1136,6 +1178,9 @@
                     "409": {
                         "$ref": "#/components/responses/Error409"
                     },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
@@ -1198,6 +1243,9 @@
                     },
                     "409": {
                         "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
@@ -1262,6 +1310,9 @@
                     },
                     "409": {
                         "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
@@ -1353,6 +1404,9 @@
                     "409": {
                         "$ref": "#/components/responses/Error409"
                     },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
@@ -1443,6 +1497,9 @@
                     "409": {
                         "$ref": "#/components/responses/Error409"
                     },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
@@ -1514,6 +1571,9 @@
                     "409": {
                         "$ref": "#/components/responses/Error409"
                     },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
@@ -1567,6 +1627,9 @@
                     },
                     "409": {
                         "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
@@ -1644,6 +1707,9 @@
                     "409": {
                         "$ref": "#/components/responses/Error409"
                     },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
@@ -1710,6 +1776,9 @@
                     "409": {
                         "$ref": "#/components/responses/Error409"
                     },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
@@ -1774,6 +1843,9 @@
                     },
                     "409": {
                         "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
@@ -1857,6 +1929,9 @@
                     },
                     "409": {
                         "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
@@ -3164,6 +3239,30 @@
                                                 "joos.module.registry_closed",
                                                 "joos.module.table_collision",
                                                 "joos.role.protected"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "Error412": {
+                "description": "Precondition cannot be evaluated",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Problem"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "enum": [
+                                                "joos.precondition_unsupported"
                                             ]
                                         }
                                     }

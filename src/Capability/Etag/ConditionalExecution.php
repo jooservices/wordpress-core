@@ -13,49 +13,95 @@ use JOOservices\Core\Capability\Pipeline\PipelineResponse;
  * The two halves of a conditional request, wrapped around the execution stage rather than
  * sitting beside it.
  *
- * A read answers with an ETag derived from the state it just produced, and a write to a
- * capability that declares ConditionalWrite is refused before it runs unless the If-Match
- * it carries still names the state it is about to change. A write to a capability that
- * declares nothing passes straight through, so the guard costs nothing for the operations
- * that are not guarded.
+ * A read answers with an ETag derived from the state it just produced. A write is judged
+ * against the state it is about to change whenever the caller sent an If-Match, and is
+ * required to carry one when its contract declares ConditionalWrite.
+ *
+ * The rule that matters most here is that a precondition is never passed over. A caller
+ * that sends If-Match has told us it is writing on top of a version it has seen; a write
+ * that ignored that header would answer success while overwriting somebody else's change,
+ * and the caller would have no way to know. So a capability whose state Core cannot read
+ * refuses such a request instead, and a capability that declares the guard without a
+ * reader fails closed rather than writing unchecked.
  */
 final readonly class ConditionalExecution implements ExecutionStage
 {
     public function __construct(
         private ExecutionStage $execution,
-        private ConditionalStateReader $reader,
+        private ConditionalStateReaders $readers,
     ) {
     }
 
     public function process(PipelineContext $context): PipelineResponse
     {
-        if ($context->capability->conditionalWrite !== null) {
-            return self::guarded($context, $this->execution, $this->reader);
+        $ifMatch = self::presented($context->ifMatch);
+
+        if ($context->capability->sideEffectClass === SideEffectClass::PURE) {
+            return $this->read($context, $ifMatch);
         }
 
-        return self::answered($this->execution->process($context), $context);
+        return $this->write($context, $ifMatch);
     }
 
     /**
-     * A guarded write: the If-Match must be present and must still name the current
-     * state, or the write does not happen and no part of it is stored.
+     * A read answers its own ETag, so an If-Match on it is judged against the answer
+     * itself and needs no reader: a caller asking for a representation only if it is
+     * still the one it holds gets either that representation or a conflict.
      */
-    private static function guarded(
-        PipelineContext $context,
-        ExecutionStage $execution,
-        ConditionalStateReader $reader,
-    ): PipelineResponse {
-        $ifMatch = $context->ifMatch;
+    private function read(PipelineContext $context, ?string $ifMatch): PipelineResponse
+    {
+        $response = self::answered($this->execution->process($context), $context);
 
-        if ($ifMatch === null || $ifMatch === '') {
-            return PipelineResponse::refusal('joos.etag.required');
+        if ($ifMatch === null || $response->problemCode !== null || $response->etag === $ifMatch) {
+            return $response;
+        }
+
+        return PipelineResponse::refusal('joos.conflict');
+    }
+
+    /**
+     * A write: required to carry If-Match when the contract says so, judged against the
+     * current state whenever it carries one, and refused when it carries one Core cannot
+     * evaluate.
+     */
+    private function write(PipelineContext $context, ?string $ifMatch): PipelineResponse
+    {
+        $reader = $this->readers->of($context->capability->key);
+        $required = $context->capability->conditionalWrite !== null;
+
+        if ($reader === null) {
+            if ($ifMatch !== null) {
+                return PipelineResponse::refusal('joos.precondition_unsupported');
+            }
+
+            // A contract that demands the guard with nothing to evaluate it is a fault of
+            // the installation. Writing unchecked would honour neither the contract nor
+            // the caller, so the dispatch stops here.
+            return $required
+                ? PipelineResponse::refusal('joos.internal')
+                : self::answered($this->execution->process($context), $context);
+        }
+
+        if ($ifMatch === null) {
+            return $required
+                ? PipelineResponse::refusal('joos.etag.required')
+                : self::answered($this->execution->process($context), $context);
         }
 
         if (Etag::fromState($reader->currentState($context->input)) !== $ifMatch) {
             return PipelineResponse::refusal('joos.conflict');
         }
 
-        return self::answered($execution->process($context), $context);
+        return self::answered($this->execution->process($context), $context);
+    }
+
+    /**
+     * The validator the caller presented, or null when it presented none. An empty header
+     * is nothing presented rather than a condition no state can meet.
+     */
+    private static function presented(?string $ifMatch): ?string
+    {
+        return $ifMatch === null || $ifMatch === '' ? null : $ifMatch;
     }
 
     /**

@@ -172,6 +172,11 @@ final class Catalogue
             'status' => 403,
             'detail' => 'Core does not answer for that cache group.',
         ],
+        'joos.precondition_unsupported' => [
+            'title' => 'Precondition cannot be evaluated',
+            'status' => 412,
+            'detail' => 'This operation cannot compare the state your If-Match names, so it was not performed.',
+        ],
     ];
 
     public static function has(string $code): bool

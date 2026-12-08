@@ -17,6 +17,7 @@ use JOOservices\Core\Capability\Contract\SchemaReference;
 use JOOservices\Core\Capability\Contract\SideEffectClass;
 use JOOservices\Core\Capability\Contract\TransactionMode;
 use JOOservices\Core\Capability\Etag\ConditionalExecution;
+use JOOservices\Core\Capability\Etag\ConditionalStateReaders;
 use JOOservices\Core\Capability\Etag\ConditionalWrite;
 use JOOservices\Core\Capability\Etag\Etag;
 use JOOservices\Core\Capability\Pipeline\ExecutionStage;
@@ -83,7 +84,10 @@ final class SettingsConditionalWriteTest extends TestCase
             }
         };
 
-        return new ConditionalExecution($execution, $reader);
+        return new ConditionalExecution(
+            $execution,
+            new ConditionalStateReaders(['settings.set@v1' => $reader]),
+        );
     }
 
     private function reader(string $value): SettingsReader
