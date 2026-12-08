@@ -1,0 +1,18 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/cache/delete-output.json",
+    "title": "cache.delete output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["group", "key"],
+    "properties": {
+        "group": {
+            "type": "string",
+            "description": "The group that was removed from."
+        },
+        "key": {
+            "type": "string",
+            "description": "The key that was removed."
+        }
+    }
+}

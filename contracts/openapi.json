@@ -1686,6 +1686,227 @@
                     }
                 }
             }
+        },
+        "/joos/v1/capabilities/cache/get/v1": {
+            "get": {
+                "operationId": "cache_get_v1",
+                "summary": "Invoke cache.get@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/cache_get_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "group",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 191,
+                            "description": "The cache group to read. Core answers only for an allowlisted group."
+                        }
+                    },
+                    {
+                        "name": "key",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 191,
+                            "description": "The entry to read within the group."
+                        }
+                    }
+                ]
+            }
+        },
+        "/joos/v1/capabilities/cache/set/v1": {
+            "post": {
+                "operationId": "cache_set_v1",
+                "summary": "Invoke cache.set@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/cache_set_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/cache/set-input.json",
+                                "title": "cache.set input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "group",
+                                    "key",
+                                    "value"
+                                ],
+                                "properties": {
+                                    "group": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The cache group to write. Core answers only for an allowlisted group."
+                                    },
+                                    "key": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The entry to write within the group."
+                                    },
+                                    "value": {
+                                        "description": "The value to store. Any JSON value the object cache can hold."
+                                    },
+                                    "ttl": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "default": 0,
+                                        "description": "Seconds the entry may live; 0 keeps it until it is deleted or evicted."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/joos/v1/capabilities/cache/delete/v1": {
+            "post": {
+                "operationId": "cache_delete_v1",
+                "summary": "Invoke cache.delete@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/cache_delete_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/cache/delete-input.json",
+                                "title": "cache.delete input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "group",
+                                    "key"
+                                ],
+                                "properties": {
+                                    "group": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The cache group to remove from. Core answers only for an allowlisted group."
+                                    },
+                                    "key": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The entry to remove within the group."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -2725,6 +2946,98 @@
                     }
                 }
             },
+            "cache_get_v1": {
+                "description": "Successful invocation of cache.get@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/cache/get-output.json",
+                            "title": "cache.get output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "group",
+                                "key",
+                                "value"
+                            ],
+                            "properties": {
+                                "group": {
+                                    "type": "string",
+                                    "description": "The group that was read, echoed so a batched caller can match answers."
+                                },
+                                "key": {
+                                    "type": "string",
+                                    "description": "The key that was read, echoed so a batched caller can match answers."
+                                },
+                                "value": {
+                                    "description": "The stored value, or null when the entry is absent or has expired."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "cache_set_v1": {
+                "description": "Successful invocation of cache.set@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/cache/set-output.json",
+                            "title": "cache.set output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "group",
+                                "key",
+                                "value"
+                            ],
+                            "properties": {
+                                "group": {
+                                    "type": "string",
+                                    "description": "The group that was written, echoed so a batched caller can match answers."
+                                },
+                                "key": {
+                                    "type": "string",
+                                    "description": "The key that was written, echoed so a batched caller can match answers."
+                                },
+                                "value": {
+                                    "description": "The value as it was stored, redacted when it looks like a credential."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "cache_delete_v1": {
+                "description": "Successful invocation of cache.delete@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/cache/delete-output.json",
+                            "title": "cache.delete output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "group",
+                                "key"
+                            ],
+                            "properties": {
+                                "group": {
+                                    "type": "string",
+                                    "description": "The group that was removed from."
+                                },
+                                "key": {
+                                    "type": "string",
+                                    "description": "The key that was removed."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "Error400": {
                 "description": "Cursor not usable",
                 "content": {
@@ -2774,7 +3087,7 @@
                 }
             },
             "Error403": {
-                "description": "Capability not held by the caller; Permission denied; Protected meta key; Setting not exposed",
+                "description": "Cache group not exposed; Capability not held by the caller; Permission denied; Protected meta key; Setting not exposed",
                 "content": {
                     "application/problem+json": {
                         "schema": {
@@ -2787,6 +3100,7 @@
                                     "properties": {
                                         "code": {
                                             "enum": [
+                                                "joos.cache.not_exposed",
                                                 "joos.capability.not_held",
                                                 "joos.forbidden",
                                                 "joos.meta.protected",

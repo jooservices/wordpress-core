@@ -167,6 +167,11 @@ final class Catalogue
             'status' => 500,
             'detail' => 'The site refused to remove the meta the object held.',
         ],
+        'joos.cache.not_exposed' => [
+            'title' => 'Cache group not exposed',
+            'status' => 403,
+            'detail' => 'Core does not answer for that cache group.',
+        ],
     ];
 
     public static function has(string $code): bool

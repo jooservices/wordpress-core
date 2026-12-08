@@ -7,6 +7,10 @@ namespace JOOservices\Core\Container;
 use JOOservices\Core\Audit\AuditLog;
 use JOOservices\Core\Audit\PersistentAuditStage;
 use JOOservices\Core\Audit\Redactor;
+use JOOservices\Core\Cache\CacheDeleteHandler;
+use JOOservices\Core\Cache\CacheGetHandler;
+use JOOservices\Core\Cache\CacheSetHandler;
+use JOOservices\Core\Cache\ExposedCacheGroups;
 use JOOservices\Core\Capability\Pagination\CursorSigner;
 use JOOservices\Core\Capability\Etag\ConditionalExecution;
 use JOOservices\Core\Capability\Etag\ConditionalStateReader;
@@ -114,6 +118,26 @@ final class CoreServiceGraph
         'update_core',
         'update_plugins',
         'update_themes',
+    ];
+
+    /**
+     * The cache groups Core answers for through cache.get@v1 and friends.
+     *
+     * They are Core's own groups, the ones an operator may need to inspect or correct
+     * when an entry has gone stale. A group another plugin uses for its internals is
+     * refused, so a caller cannot read those through Core.
+     *
+     * The token cache is deliberately not here. TokenRepository caches a token row by
+     * the hash of the token, and it is read on every authenticated request, so exposing
+     * that group would let a caller read a credential record by its hash and write a
+     * forged one the next authentication would believe. No cache group that answers for
+     * a credential belongs on this list.
+     *
+     * @var list<string>
+     */
+    private const EXPOSED_CACHE_GROUPS = [
+        'joos_module_state',
+        'joos_idempotency',
     ];
 
     /**
@@ -448,6 +472,37 @@ final class CoreServiceGraph
                 new ServiceDefinition(
                     CachePort::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Persistence\\WordPressCachePort',
+                ),
+                new ServiceDefinition(
+                    ExposedCacheGroups::class,
+                    ExposedCacheGroups::class,
+                    [self::EXPOSED_CACHE_GROUPS],
+                ),
+                new ServiceDefinition(
+                    CacheGetHandler::class,
+                    CacheGetHandler::class,
+                    [
+                        new ServiceReference(ExposedCacheGroups::class),
+                        new ServiceReference(CachePort::class),
+                        new ServiceReference(Redactor::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    CacheSetHandler::class,
+                    CacheSetHandler::class,
+                    [
+                        new ServiceReference(ExposedCacheGroups::class),
+                        new ServiceReference(CachePort::class),
+                        new ServiceReference(Redactor::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    CacheDeleteHandler::class,
+                    CacheDeleteHandler::class,
+                    [
+                        new ServiceReference(ExposedCacheGroups::class),
+                        new ServiceReference(CachePort::class),
+                    ],
                 ),
                 new ServiceDefinition(
                     AuditRepository::class,
