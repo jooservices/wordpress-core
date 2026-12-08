@@ -53,7 +53,9 @@ use JOOservices\Core\Schedule\ScheduleGetHandler;
 use JOOservices\Core\Schedule\ScheduleListHandler;
 use JOOservices\Core\Schedule\ScheduledEvents;
 use JOOservices\Core\Settings\ExposedSettings;
+use JOOservices\Core\Settings\SettingsDeleteHandler;
 use JOOservices\Core\Settings\SettingsGetHandler;
+use JOOservices\Core\Settings\SettingsListHandler;
 use JOOservices\Core\Settings\SettingsReader;
 use JOOservices\Core\Settings\SettingsSetHandler;
 use JOOservices\Core\Settings\SettingsWriter;
@@ -222,6 +224,23 @@ final class CoreServiceGraph
                         new ServiceReference(ExposedSettings::class),
                         new ServiceReference(SettingsWriter::class),
                         new ServiceReference(Redactor::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    SettingsListHandler::class,
+                    SettingsListHandler::class,
+                    [
+                        new ServiceReference(ExposedSettings::class),
+                        new ServiceReference(SettingsReader::class),
+                        new ServiceReference(Redactor::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    SettingsDeleteHandler::class,
+                    SettingsDeleteHandler::class,
+                    [
+                        new ServiceReference(ExposedSettings::class),
+                        new ServiceReference(SettingsWriter::class),
                     ],
                 ),
                 new ServiceDefinition(Clock::class, 'JOOservices\\Core\\Adapter\\WordPress\\Schedule\\SystemClock'),

@@ -127,6 +127,11 @@ final class Catalogue
             'status' => 500,
             'detail' => 'The site refused to store that setting.',
         ],
+        'joos.setting.not_deleted' => [
+            'title' => 'Setting not deleted',
+            'status' => 500,
+            'detail' => 'The site refused to remove that setting.',
+        ],
         'joos.cursor.invalid' => [
             'title' => 'Cursor not usable',
             'status' => 400,

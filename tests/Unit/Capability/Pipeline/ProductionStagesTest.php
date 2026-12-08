@@ -14,6 +14,7 @@ use JOOservices\Core\Capability\Contract\PolicyRequirement;
 use JOOservices\Core\Capability\Contract\SchemaReference;
 use JOOservices\Core\Capability\Contract\SideEffectClass;
 use JOOservices\Core\Capability\Contract\TransactionMode;
+use JOOservices\Core\Capability\Pagination\Pagination;
 use JOOservices\Core\Capability\Pipeline\CapabilityExecution;
 use JOOservices\Core\Capability\Pipeline\PipelineContext;
 use JOOservices\Core\Capability\Pipeline\PipelineResponse;
@@ -61,6 +62,58 @@ final class ProductionStagesTest extends TestCase
         );
 
         self::assertNull((new SchemaValidation($loader, new SchemaValidator($loader)))->process($context));
+    }
+
+    public function testPagingMembersAreNotJudgedByTheCapabilitySchema(): void
+    {
+        // The cursor and the page size belong to the paging layer, which reads them
+        // after validation. A schema that closes its object would otherwise refuse
+        // every page but the first, and the caller would be told the input was invalid.
+        $loader = $this->loader();
+        $validation = new SchemaValidation($loader, new SchemaValidator($loader));
+        $paged = $this->contract('closed-object.json', new Pagination(20, 100));
+        $input = ['name' => 'Ada', 'cursor' => 'abc', 'pageSize' => '2'];
+        $context = new PipelineContext($paged, $input, 'test-request-id');
+
+        self::assertNull($validation->process($context));
+        // Validation must not consume them: the paging layer still has to read both.
+        self::assertSame($input, $context->input);
+
+        $closed = $this->contract('closed-object.json');
+        $withoutPaging = $validation->process(new PipelineContext($closed, $input, 'test-request-id'));
+        self::assertInstanceOf(PipelineResponse::class, $withoutPaging);
+        self::assertSame('joos.validation_failed', $withoutPaging->problemCode);
+
+        $extra = $validation->process(new PipelineContext(
+            $paged,
+            ['name' => 'Ada', 'cursor' => 'abc', 'other' => 1],
+            'test-request-id',
+        ));
+        self::assertInstanceOf(PipelineResponse::class, $extra);
+        self::assertSame(['/other'], array_map(
+            static fn (FieldError $error): string => $error->path(),
+            $extra->fieldErrors,
+        ));
+
+        $notAnObject = $validation->process(new PipelineContext($paged, 'Ada', 'test-request-id'));
+        self::assertInstanceOf(PipelineResponse::class, $notAnObject);
+        self::assertSame('joos.validation_failed', $notAnObject->problemCode);
+
+        $onlyPaging = $validation->process(new PipelineContext(
+            $paged,
+            ['cursor' => 'abc', 'pageSize' => 2, 'name' => 'Ada'],
+            'test-request-id',
+        ));
+        self::assertNull($onlyPaging);
+        self::assertNull($validation->process(new PipelineContext($paged, ['name' => 'Ada'], 'test-request-id')));
+        // A page that carries nothing but the paging members is an empty object, not a
+        // JSON array, which is what an empty PHP array would be judged as.
+        self::assertNull($validation->process(new PipelineContext($paged, [], 'test-request-id')));
+        self::assertNull($validation->process(new PipelineContext(
+            $paged,
+            ['cursor' => 'abc', 'pageSize' => 2],
+            'test-request-id',
+        )));
     }
 
     public function testExecutionResolvesTheHandlerAndReturnsOnlyAValidOutput(): void
@@ -143,18 +196,19 @@ final class ProductionStagesTest extends TestCase
         return $registry;
     }
 
-    private function contract(): CapabilityContract
+    private function contract(string $schema = 'root.json', ?Pagination $pagination = null): CapabilityContract
     {
         return new CapabilityContract(
             CapabilityKey::fromString('profile.lookup@v1'),
             new CapabilityHandlerReference(StaticCapabilityHandler::class),
-            new SchemaReference('root.json'),
-            new SchemaReference('root.json'),
+            new SchemaReference($schema),
+            new SchemaReference($schema),
             new PolicyRequirement('public'),
             SideEffectClass::PURE,
             TransactionMode::NONE,
             IdempotencyRule::IDEMPOTENT,
             new ExposureFlags(false, new AbilityExposure(false, false), false),
+            pagination: $pagination,
         );
     }
 }

@@ -185,6 +185,20 @@ final class PagedExecutionTest extends TestCase
         self::assertSame(2, $rows->seen[0]['limit']);
     }
 
+    public function testAPageSizeArrivingAsTextIsReadAsTheIntegerItNames(): void
+    {
+        // A query string and a command flag both carry the number as text. Reading it
+        // as anything else would ignore the size the caller asked for.
+        $rows = new RecordingRows(['a']);
+        $execution = new PagedExecution($rows, new TestSigner());
+
+        $execution->process($this->context($this->contract(), ['pageSize' => '5000']));
+        $execution->process($this->context($this->contract(), ['pageSize' => 'nope']));
+
+        self::assertSame(3, $rows->seen[0]['limit']);
+        self::assertSame(2, $rows->seen[1]['limit']);
+    }
+
     private function contract(?Pagination $pagination = new Pagination(2, 3)): CapabilityContract
     {
         return new CapabilityContract(

@@ -1,0 +1,32 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/settings/list-output.json",
+    "title": "settings.list output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["items", "next"],
+    "properties": {
+        "items": {
+            "type": "array",
+            "description": "The allowlisted settings on this page, in key order.",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["key", "value"],
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "description": "The setting that was read."
+                    },
+                    "value": {
+                        "description": "The stored value, or null when the site has none, redacted when it looks like a credential."
+                    }
+                }
+            }
+        },
+        "next": {
+            "type": ["string", "null"],
+            "description": "The cursor for the following page, or null when this page is the last one."
+        }
+    }
+}

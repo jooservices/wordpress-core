@@ -123,6 +123,129 @@
                 }
             }
         },
+        "/joos/v1/capabilities/settings/list/v1": {
+            "get": {
+                "operationId": "settings_list_v1",
+                "summary": "Invoke settings.list@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/settings_list_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "description": "The opaque cursor from the previous page. Omit it for the first page."
+                        }
+                    },
+                    {
+                        "name": "pageSize",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 20
+                        }
+                    }
+                ]
+            }
+        },
+        "/joos/v1/capabilities/settings/delete/v1": {
+            "post": {
+                "operationId": "settings_delete_v1",
+                "summary": "Invoke settings.delete@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/settings_delete_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/settings/delete-input.json",
+                                "title": "settings.delete input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "key"
+                                ],
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The setting to remove. Core answers only for an allowlisted key."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/joos/v1/capabilities/role/create/v1": {
             "post": {
                 "operationId": "role_create_v1",
@@ -996,6 +1119,77 @@
                     }
                 }
             },
+            "settings_list_v1": {
+                "description": "Successful invocation of settings.list@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/settings/list-output.json",
+                            "title": "settings.list output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "items",
+                                "next"
+                            ],
+                            "properties": {
+                                "items": {
+                                    "type": "array",
+                                    "description": "The allowlisted settings on this page, in key order.",
+                                    "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "key",
+                                            "value"
+                                        ],
+                                        "properties": {
+                                            "key": {
+                                                "type": "string",
+                                                "description": "The setting that was read."
+                                            },
+                                            "value": {
+                                                "description": "The stored value, or null when the site has none, redacted when it looks like a credential."
+                                            }
+                                        }
+                                    }
+                                },
+                                "next": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "The cursor for the following page, or null when this page is the last one."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "settings_delete_v1": {
+                "description": "Successful invocation of settings.delete@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/settings/delete-output.json",
+                            "title": "settings.delete output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "key"
+                            ],
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "description": "The setting that was removed."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "role_create_v1": {
                 "description": "Successful invocation of role.create@v1",
                 "content": {
@@ -1666,7 +1860,7 @@
                 }
             },
             "Error500": {
-                "description": "Capability already registered; Internal error; Meta not written; Setting not written",
+                "description": "Capability already registered; Internal error; Meta not written; Setting not deleted; Setting not written",
                 "content": {
                     "application/problem+json": {
                         "schema": {
@@ -1682,6 +1876,7 @@
                                                 "joos.capability.duplicate",
                                                 "joos.internal",
                                                 "joos.meta.not_written",
+                                                "joos.setting.not_deleted",
                                                 "joos.setting.not_written"
                                             ]
                                         }
