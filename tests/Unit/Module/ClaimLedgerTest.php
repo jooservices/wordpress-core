@@ -7,6 +7,7 @@ namespace JOOservices\Core\Tests\Unit\Module;
 use JOOservices\Core\Meta\CoreMetaKeys;
 use JOOservices\Core\Meta\MetaKeyDeclaration;
 use JOOservices\Core\Module\ClaimLedger;
+use JOOservices\Core\Schedule\ScheduleInterval;
 use JOOservices\Core\Module\ModuleManifest;
 use JOOservices\Core\Persistence\Migration\CoreMigrations;
 use JOOservices\Core\Persistence\Migration\CoreTables;
@@ -89,5 +90,27 @@ final class ClaimLedgerTest extends TestCase
         self::assertSame('billing', $next->metaOwner('post', 'invoice_total'));
         // The same key on another object type is a different claim.
         self::assertNull($next->metaOwner('term', 'invoice_total'));
+    }
+
+    public function testAC3ADeclaredScheduleHasAnOwnerLikeATableDoes(): void
+    {
+        $core = ClaimLedger::core();
+        $module = new ModuleManifest(
+            'billing',
+            '1.0.0',
+            '*',
+            '^8.3',
+            [],
+            [],
+            [],
+            [],
+            [new ScheduleInterval('every_five_minutes', 300, 'Every five minutes')],
+        );
+
+        $next = $core->withModule($module);
+
+        self::assertNull($core->scheduleOwner('every_five_minutes'));
+        self::assertSame('billing', $next->scheduleOwner('every_five_minutes'));
+        self::assertNull($next->scheduleOwner('every_ten_minutes'));
     }
 }

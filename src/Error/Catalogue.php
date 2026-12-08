@@ -82,6 +82,11 @@ final class Catalogue
             'status' => 409,
             'detail' => 'The module claims a table another owner already holds.',
         ],
+        'joos.module.schedule_collision' => [
+            'title' => 'Schedule already claimed',
+            'status' => 409,
+            'detail' => 'The module declares a cron interval another owner already declared.',
+        ],
         'joos.module.malformed' => [
             'title' => 'Malformed module manifest',
             'status' => 422,

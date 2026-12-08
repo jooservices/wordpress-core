@@ -62,6 +62,7 @@ use JOOservices\Core\Roles\RoleDeleteHandler;
 use JOOservices\Core\Roles\RoleGetHandler;
 use JOOservices\Core\Roles\RoleUpdateHandler;
 use JOOservices\Core\Roles\Roles;
+use JOOservices\Core\Schedule\DeclaredIntervals;
 use JOOservices\Core\Schedule\ScheduleCreateHandler;
 use JOOservices\Core\Schedule\ScheduleDeleteHandler;
 use JOOservices\Core\Schedule\ScheduleGetHandler;
@@ -380,6 +381,9 @@ final class CoreServiceGraph
                     ],
                 ),
                 new ServiceDefinition(Clock::class, 'JOOservices\\Core\\Adapter\\WordPress\\Schedule\\SystemClock'),
+                // One registry for the site: the modules fill it while they boot and
+                // WordPress reads it when it builds its list of schedules.
+                new ServiceDefinition(DeclaredIntervals::class, DeclaredIntervals::class),
                 new ServiceDefinition(
                     ScheduledEvents::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Schedule\\WordPressScheduledEvents',

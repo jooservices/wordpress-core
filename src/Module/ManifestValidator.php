@@ -12,6 +12,7 @@ use JOOservices\Core\Capability\Schema\SchemaValidator;
 use JOOservices\Core\Meta\MetaCapabilities;
 use JOOservices\Core\Meta\MetaKeyDeclaration;
 use JOOservices\Core\Persistence\Migration\CoreMigrations;
+use JOOservices\Core\Schedule\ScheduleInterval;
 use JsonException;
 use stdClass;
 use Throwable;
@@ -68,6 +69,7 @@ final class ManifestValidator
         $owns = $this->objectField($data, 'owns');
         $tables = $this->listField($owns, 'tables', 'owns.tables');
         $meta = $this->metaField($owns);
+        $schedules = $this->scheduleField($owns);
         $capabilities = $this->listField($data, 'capabilities');
 
         $this->rejectUnknown($data, $this->rootNames(), '');
@@ -86,8 +88,19 @@ final class ManifestValidator
         $this->assertCapabilityClaims($capabilities, $key);
         $this->assertTableClaims($tables, $key);
         $this->assertMetaClaims($meta, $key);
+        $this->assertScheduleClaims($schedules, $key);
 
-        return new ModuleManifest($key, $version, $core, $php, $capabilities, $tables, $modules, $meta);
+        return new ModuleManifest(
+            $key,
+            $version,
+            $core,
+            $php,
+            $capabilities,
+            $tables,
+            $modules,
+            $meta,
+            $schedules,
+        );
     }
 
     private function read(string $manifestFile): stdClass
@@ -404,9 +417,6 @@ final class ManifestValidator
     /**
      * @return list<string>
      */
-    /**
-     * @return list<string>
-     */
     private function childNames(string $parent): array
     {
         $names = [];
@@ -562,6 +572,103 @@ final class ManifestValidator
             $this->refuse(
                 sprintf(ManifestException::CAPABILITY_COLLISION, $capability, $holder, $asking),
                 ManifestException::CODE_CAPABILITY_COLLISION,
+            );
+        }
+    }
+
+    /**
+     * The intervals this manifest declares, or none when it declares no `owns.schedules`.
+     *
+     * Each entry is an object with a name, the seconds between runs and the display
+     * name WordPress shows. The value object decides what a name and a length may be,
+     * so the floor and the naming rule are stated once; a refusal here only translates
+     * that answer into the manifest's own vocabulary.
+     *
+     * @return list<ScheduleInterval>
+     */
+    private function scheduleField(stdClass $owns): array
+    {
+        if (!property_exists($owns, 'schedules')) {
+            return [];
+        }
+
+        $value = $owns->schedules;
+
+        if (!is_array($value)) {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_TYPE, 'owns.schedules'),
+                ManifestException::CODE_MALFORMED,
+            );
+        }
+
+        $schedules = [];
+        $names = [];
+
+        foreach ($value as $entry) {
+            $schedule = $this->schedule($entry);
+            $schedules[] = $schedule;
+            $names[] = $schedule->name;
+        }
+
+        $this->rejectDuplicates($names, 'owns.schedules');
+
+        return $schedules;
+    }
+
+    /**
+     * One declared interval, read from the manifest.
+     */
+    private function schedule(mixed $entry): ScheduleInterval
+    {
+        if (!$entry instanceof stdClass) {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_TYPE, 'owns.schedules'),
+                ManifestException::CODE_MALFORMED,
+            );
+        }
+
+        $this->rejectUnknown($entry, ['name', 'interval', 'display'], 'owns.schedules');
+        $name = $this->stringField($entry, 'name', 'owns.schedules.name');
+        $display = $this->stringField($entry, 'display', 'owns.schedules.display');
+
+        if (!property_exists($entry, 'interval')) {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_REQUIRED, 'owns.schedules.interval'),
+                ManifestException::CODE_MALFORMED,
+            );
+        }
+
+        if (!is_int($entry->interval)) {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_TYPE, 'owns.schedules.interval'),
+                ManifestException::CODE_MALFORMED,
+            );
+        }
+
+        try {
+            return new ScheduleInterval($name, $entry->interval, $display);
+        } catch (InvalidArgumentException $exception) {
+            // The value object's own sentence names the floor and the reason for it,
+            // which is what the acceptance criterion asks the refusal to say.
+            $this->refuse($exception->getMessage(), ManifestException::CODE_MALFORMED, $exception);
+        }
+    }
+
+    /**
+     * @param list<ScheduleInterval> $schedules
+     */
+    private function assertScheduleClaims(array $schedules, string $asking): void
+    {
+        foreach ($schedules as $schedule) {
+            $holder = $this->claims->scheduleOwner($schedule->name);
+
+            if ($holder === null) {
+                continue;
+            }
+
+            $this->refuse(
+                sprintf(ManifestException::SCHEDULE_COLLISION, $schedule->name, $holder, $asking),
+                ManifestException::CODE_SCHEDULE_COLLISION,
             );
         }
     }

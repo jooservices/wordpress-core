@@ -779,6 +779,108 @@ final class ManifestValidatorTest extends TestCase
         );
     }
 
+    public function testAC1AModuleDeclaresAnIntervalWithItsNameLengthAndDisplay(): void
+    {
+        $payload = $this->payload();
+        $payload['owns']['schedules'] = [
+            ['name' => 'every_five_minutes', 'interval' => 300, 'display' => 'Every five minutes'],
+        ];
+
+        $manifest = $this->validator('1.4.0')->boot($this->write($payload));
+
+        self::assertCount(1, $manifest->schedules);
+        self::assertSame('every_five_minutes', $manifest->schedules[0]->name);
+        self::assertSame(300, $manifest->schedules[0]->interval);
+        self::assertSame('Every five minutes', $manifest->schedules[0]->display);
+    }
+
+    public function testAManifestThatDeclaresNoScheduleIsStillValid(): void
+    {
+        // Every manifest written before intervals existed says nothing about them.
+        $manifest = $this->validator('1.4.0')->boot($this->write($this->payload()));
+
+        self::assertSame([], $manifest->schedules);
+    }
+
+    public function testAC3TwoModulesDeclaringOneNameWithDifferentLengthsIsRefusedWithBothOwners(): void
+    {
+        $first = $this->payload();
+        $first['owns']['schedules'] = [
+            ['name' => 'every_five_minutes', 'interval' => 300, 'display' => 'Every five minutes'],
+        ];
+        $declared = $this->validator('1.4.0')->boot($this->write($first, 'first.json'));
+
+        $second = $this->payload();
+        $second['key'] = 'invoicing';
+        $second['owns']['schedules'] = [
+            ['name' => 'every_five_minutes', 'interval' => 900, 'display' => 'Every fifteen minutes'],
+        ];
+        $claims = ClaimLedger::core()->withModule($declared);
+
+        $refusal = $this->refusal(
+            $this->validator('1.4.0', null, $claims),
+            $this->write($second, 'second.json'),
+        );
+
+        self::assertSame(ManifestException::CODE_SCHEDULE_COLLISION, $refusal->errorCode());
+        self::assertSame(
+            sprintf(ManifestException::SCHEDULE_COLLISION, 'every_five_minutes', 'billing', 'invoicing'),
+            $refusal->getMessage(),
+        );
+    }
+
+    public function testAC4AnIntervalBelowTheFloorIsRefusedWithTheFloorNamed(): void
+    {
+        $payload = $this->payload();
+        $payload['owns']['schedules'] = [
+            ['name' => 'every_thirty_seconds', 'interval' => 30, 'display' => 'Every thirty seconds'],
+        ];
+
+        $refusal = $this->refusal($this->validator('1.4.0'), $this->write($payload));
+
+        self::assertSame(ManifestException::CODE_MALFORMED, $refusal->errorCode());
+        self::assertStringContainsString('the floor is 60', $refusal->getMessage());
+    }
+
+    public function testAScheduleEntryThatIsMalformedIsRefusedAsTheFieldItIs(): void
+    {
+        $cases = [
+            'not a list' => 'ok',
+            'not an object' => ['every_five_minutes'],
+            'unknown member' => [['name' => 'a_schedule', 'interval' => 300, 'display' => 'A', 'extra' => 1]],
+            'no name' => [['interval' => 300, 'display' => 'A']],
+            'no interval' => [['name' => 'a_schedule', 'display' => 'A']],
+            'interval not a number' => [['name' => 'a_schedule', 'interval' => '300', 'display' => 'A']],
+            'no display' => [['name' => 'a_schedule', 'interval' => 300]],
+            'name not a schedule name' => [['name' => 'A Schedule', 'interval' => 300, 'display' => 'A']],
+        ];
+
+        foreach ($cases as $case => $schedules) {
+            $payload = $this->payload();
+            $payload['owns']['schedules'] = $schedules;
+
+            $refusal = $this->refusal($this->validator('1.4.0'), $this->write($payload, md5($case) . '.json'));
+
+            self::assertSame(ManifestException::CODE_MALFORMED, $refusal->errorCode(), $case);
+        }
+    }
+
+    public function testOneManifestListingAScheduleNameTwiceIsMalformed(): void
+    {
+        $payload = $this->payload();
+        $payload['owns']['schedules'] = [
+            ['name' => 'every_five_minutes', 'interval' => 300, 'display' => 'Every five minutes'],
+            ['name' => 'every_five_minutes', 'interval' => 300, 'display' => 'Again'],
+        ];
+
+        $refusal = $this->refusal($this->validator('1.4.0'), $this->write($payload));
+
+        self::assertSame(
+            sprintf(ManifestException::FIELD_DUPLICATE, 'owns.schedules', 'every_five_minutes'),
+            $refusal->getMessage(),
+        );
+    }
+
     /**
      * The engine Core's own container holds, so a declared schema is judged by the
      * same library that will judge the values written against it.

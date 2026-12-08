@@ -3369,7 +3369,7 @@
                 }
             },
             "Error409": {
-                "description": "Conflict; Capability already claimed; Module requires another Core; Module dependency cycle; Module dependency is missing; Module dependency cannot boot; Module already registered; Meta key already claimed; Module registry is closed; Table already claimed; Role cannot be deleted",
+                "description": "Conflict; Capability already claimed; Module requires another Core; Module dependency cycle; Module dependency is missing; Module dependency cannot boot; Module already registered; Meta key already claimed; Module registry is closed; Schedule already claimed; Table already claimed; Role cannot be deleted",
                 "content": {
                     "application/problem+json": {
                         "schema": {
@@ -3391,6 +3391,7 @@
                                                 "joos.module.duplicate",
                                                 "joos.module.meta_collision",
                                                 "joos.module.registry_closed",
+                                                "joos.module.schedule_collision",
                                                 "joos.module.table_collision",
                                                 "joos.role.protected"
                                             ]

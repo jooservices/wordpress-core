@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JOOservices\Core\Module;
 
 use JOOservices\Core\Meta\MetaKeyDeclaration;
+use JOOservices\Core\Schedule\ScheduleInterval;
 
 /**
  * A manifest that has already been accepted. The field list is the contract
@@ -36,13 +37,14 @@ final readonly class ModuleManifest
      *
      * @var list<string>
      */
-    public const OPTIONAL_FIELDS = ['requires.modules', 'owns.meta'];
+    public const OPTIONAL_FIELDS = ['requires.modules', 'owns.meta', 'owns.schedules'];
 
     /**
      * @param list<string> $capabilities
      * @param list<string> $tables
      * @param list<string> $modules keys of the modules this one must boot after
      * @param list<MetaKeyDeclaration> $meta the meta keys this module declares it owns
+     * @param list<ScheduleInterval> $schedules the cron intervals this module declares
      */
     public function __construct(
         public string $key,
@@ -53,6 +55,7 @@ final readonly class ModuleManifest
         public array $tables,
         public array $modules,
         public array $meta,
+        public array $schedules = [],
     ) {
     }
 }
