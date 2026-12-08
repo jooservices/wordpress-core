@@ -127,10 +127,11 @@ final class AbilitiesExposureTest extends TestCase
 
         self::assertSame((string) count($this->names($administrator)), $administrator['headers']['x-wp-total']);
         self::assertSame((string) count($this->names($subscriber)), $subscriber['headers']['x-wp-total']);
-        // Core's own settings.get@v1 needs manage_options, so it is the second ability a
-        // subscriber does not see, beside this test's administrator-only one.
+        // Core's own settings.get@v1 and settings.set@v1 both need manage_options, so a
+        // subscriber sees three fewer abilities than an administrator: those two and this
+        // test's own administrator-only one.
         self::assertSame(
-            count($this->names($administrator)) - 2,
+            count($this->names($administrator)) - 3,
             count($this->names($subscriber)),
             'The two callers differ by the administrator-only abilities.',
         );

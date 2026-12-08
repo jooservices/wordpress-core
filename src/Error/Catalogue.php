@@ -117,6 +117,11 @@ final class Catalogue
             'status' => 409,
             'detail' => 'The module depends on a module that was refused, so it cannot boot after it.',
         ],
+        'joos.setting.not_written' => [
+            'title' => 'Setting not written',
+            'status' => 500,
+            'detail' => 'The site refused to store that setting.',
+        ],
     ];
 
     public static function has(string $code): bool

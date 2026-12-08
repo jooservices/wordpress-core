@@ -52,6 +52,70 @@
                     }
                 ]
             }
+        },
+        "/joos/v1/capabilities/settings/set/v1": {
+            "post": {
+                "operationId": "settings_set_v1",
+                "summary": "Invoke settings.set@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/settings_set_v1"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/settings/set-input.json",
+                                "title": "settings.set input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "key",
+                                    "value"
+                                ],
+                                "properties": {
+                                    "key": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The setting to store. Core answers only for an allowlisted key."
+                                    },
+                                    "value": {
+                                        "description": "The value to store. Any JSON value the site can hold in an option."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -135,6 +199,38 @@
                                 },
                                 "value": {
                                     "description": "The stored value, or null when the site has none."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "settings_set_v1": {
+                "description": "Successful invocation of settings.set@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/settings/set-output.json",
+                            "title": "settings.set output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "key",
+                                "value",
+                                "changed"
+                            ],
+                            "properties": {
+                                "key": {
+                                    "type": "string",
+                                    "description": "The setting that was written, echoed so a batched caller can match answers."
+                                },
+                                "value": {
+                                    "description": "The value as it was stored, redacted when it looks like a credential."
+                                },
+                                "changed": {
+                                    "type": "boolean",
+                                    "description": "False when the value was already the stored one, which is not a failure."
                                 }
                             }
                         }
@@ -297,7 +393,7 @@
                 }
             },
             "Error500": {
-                "description": "Capability already registered; Internal error",
+                "description": "Capability already registered; Internal error; Setting not written",
                 "content": {
                     "application/problem+json": {
                         "schema": {
@@ -311,7 +407,8 @@
                                         "code": {
                                             "enum": [
                                                 "joos.capability.duplicate",
-                                                "joos.internal"
+                                                "joos.internal",
+                                                "joos.setting.not_written"
                                             ]
                                         }
                                     }

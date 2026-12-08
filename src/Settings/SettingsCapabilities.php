@@ -38,6 +38,17 @@ final class SettingsCapabilities implements CapabilityProvider
                 IdempotencyRule::IDEMPOTENT,
                 new ExposureFlags(true, new AbilityExposure(true, true), true),
             ),
+            new CapabilityContract(
+                CapabilityKey::fromString('settings.set@v1'),
+                new CapabilityHandlerReference(SettingsSetHandler::class),
+                new SchemaReference('schemas/settings/set-input.json'),
+                new SchemaReference('schemas/settings/set-output.json'),
+                new PolicyRequirement('manage_options'),
+                SideEffectClass::LOCAL_WRITE,
+                TransactionMode::NONE,
+                IdempotencyRule::IDEMPOTENT,
+                new ExposureFlags(true, new AbilityExposure(true, true), true),
+            ),
         ];
     }
 }
