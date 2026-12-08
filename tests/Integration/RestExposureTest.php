@@ -125,6 +125,7 @@ final class RestExposureTest extends TestCase
         // site; the three below are this test's.
         self::assertSame([
             '/joos/v1/capabilities/settings/get/v1' => ['GET'],
+            '/joos/v1/capabilities/settings/set/v1' => ['POST'],
             '/joos/v1/capabilities/joowp96/admin/report/v1' => ['GET'],
             '/joos/v1/capabilities/joowp96/site/update/v1' => ['POST'],
             '/joos/v1/capabilities/joowp96/external/sync/v1' => ['DELETE'],

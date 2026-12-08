@@ -1,0 +1,19 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/settings/set-input.json",
+    "title": "settings.set input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["key", "value"],
+    "properties": {
+        "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "The setting to store. Core answers only for an allowlisted key."
+        },
+        "value": {
+            "description": "The value to store. Any JSON value the site can hold in an option."
+        }
+    }
+}

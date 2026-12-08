@@ -1,0 +1,21 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/settings/set-output.json",
+    "title": "settings.set output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["key", "value", "changed"],
+    "properties": {
+        "key": {
+            "type": "string",
+            "description": "The setting that was written, echoed so a batched caller can match answers."
+        },
+        "value": {
+            "description": "The value as it was stored, redacted when it looks like a credential."
+        },
+        "changed": {
+            "type": "boolean",
+            "description": "False when the value was already the stored one, which is not a failure."
+        }
+    }
+}

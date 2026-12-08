@@ -29,6 +29,8 @@ use JOOservices\Core\Kernel\KernelBootRegistrar;
 use JOOservices\Core\Settings\ExposedSettings;
 use JOOservices\Core\Settings\SettingsGetHandler;
 use JOOservices\Core\Settings\SettingsReader;
+use JOOservices\Core\Settings\SettingsSetHandler;
+use JOOservices\Core\Settings\SettingsWriter;
 use JOOservices\Core\Persistence\Cache\CachePort;
 use JOOservices\Core\Persistence\Database;
 use JOOservices\Core\Persistence\Repository\AuditRepository;
@@ -163,9 +165,26 @@ final class CoreServiceGraph
                     'JOOservices\\Core\\Adapter\\WordPress\\Settings\\WordPressSettingsReader',
                 ),
                 new ServiceDefinition(
+                    SettingsWriter::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Settings\\WordPressSettingsWriter',
+                ),
+                new ServiceDefinition(
                     SettingsGetHandler::class,
                     SettingsGetHandler::class,
-                    [new ServiceReference(ExposedSettings::class), new ServiceReference(SettingsReader::class)],
+                    [
+                        new ServiceReference(ExposedSettings::class),
+                        new ServiceReference(SettingsReader::class),
+                        new ServiceReference(Redactor::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    SettingsSetHandler::class,
+                    SettingsSetHandler::class,
+                    [
+                        new ServiceReference(ExposedSettings::class),
+                        new ServiceReference(SettingsWriter::class),
+                        new ServiceReference(Redactor::class),
+                    ],
                 ),
                 new ServiceDefinition(
                     Database::class,

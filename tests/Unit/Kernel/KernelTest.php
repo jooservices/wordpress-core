@@ -77,6 +77,7 @@ final class KernelTest extends TestCase
                 'joos core retention:run',
                 'joos core container:warm',
                 'joos core settings.get@v1',
+                'joos core settings.set@v1',
             ],
             array_column(WpCliProbe::$commands, 0),
         );
@@ -101,6 +102,7 @@ final class KernelTest extends TestCase
                 'joos core retention:run',
                 'joos core container:warm',
                 'joos core settings.get@v1',
+                'joos core settings.set@v1',
             ],
             array_column(WpCliProbe::$commands, 0),
         );
@@ -119,7 +121,11 @@ final class KernelTest extends TestCase
         $restHook();
 
         self::assertSame(
-            ['joos/v1/capabilities/settings/get/v1', 'joos/v1/capabilities/profile/get/v1'],
+            [
+                'joos/v1/capabilities/settings/get/v1',
+                'joos/v1/capabilities/settings/set/v1',
+                'joos/v1/capabilities/profile/get/v1',
+            ],
             RestRouteRecorder::$routes,
         );
 

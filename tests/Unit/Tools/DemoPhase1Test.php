@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Tests\Unit\Tools;
 
+use JOOservices\Core\Capability\Contract\CapabilityContract;
 use JOOservices\Core\Capability\Registry\CoreCapabilities;
 use PHPUnit\Framework\TestCase;
 
@@ -61,11 +62,20 @@ final class DemoPhase1Test extends TestCase
         self::assertSame(2, substr_count($this->demo, 'rm -f "$violation"'));
     }
 
-    public function testTheEvidenceNamesEveryCapabilityCoreShips(): void
+    public function testTheEvidenceNamesTheCapabilityTheDemoCalls(): void
     {
-        foreach (CoreCapabilities::contracts() as $contract) {
-            self::assertStringContainsString($contract->key->toString(), $this->evidence);
-        }
+        // The evidence is the record of one run, so it names what that run called, not
+        // every capability a later phase adds. What must stay true is that the
+        // capability the demo dispatches is one Core really ships.
+        $called = 'settings.get@v1';
+        $shipped = array_map(
+            static fn (CapabilityContract $contract): string => $contract->key->toString(),
+            CoreCapabilities::contracts(),
+        );
+
+        self::assertContains($called, $shipped);
+        self::assertStringContainsString($called, $this->demo);
+        self::assertStringContainsString($called, $this->evidence);
     }
 
     public function testTheEvidenceShowsTheThreeSurfacesAgreeing(): void

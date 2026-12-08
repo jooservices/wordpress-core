@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Tests\Unit\Settings;
 
+use JOOservices\Core\Audit\Redactor;
 use JOOservices\Core\Error\ProblemException;
 use JOOservices\Core\Settings\ExposedSettings;
 use JOOservices\Core\Settings\SettingsGetHandler;
@@ -103,6 +104,6 @@ final class SettingsGetHandlerTest extends TestCase
             }
         };
 
-        return new SettingsGetHandler(new ExposedSettings($exposed), $reader);
+        return new SettingsGetHandler(new ExposedSettings($exposed), $reader, new Redactor());
     }
 }

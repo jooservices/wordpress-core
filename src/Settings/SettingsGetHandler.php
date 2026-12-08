@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Settings;
 
+use JOOservices\Core\Audit\Redactor;
 use JOOservices\Core\Capability\Contract\CapabilityHandler;
 use JOOservices\Core\Error\ProblemException;
 
@@ -19,6 +20,7 @@ final readonly class SettingsGetHandler implements CapabilityHandler
     public function __construct(
         private ExposedSettings $exposed,
         private SettingsReader $reader,
+        private Redactor $redactor,
     ) {
     }
 
@@ -38,6 +40,9 @@ final readonly class SettingsGetHandler implements CapabilityHandler
             throw new ProblemException('joos.setting.not_exposed');
         }
 
-        return ['key' => $key, 'value' => $this->reader->read($key)];
+        // The value is redacted on the way out as well as on the way into the audit
+        // row: an allowlist can be widened by a site, and a response is the one copy of
+        // a value that ends up in logs and bug reports.
+        return ['key' => $key, 'value' => $this->redactor->redact($this->reader->read($key), $key)];
     }
 }
