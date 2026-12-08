@@ -33,6 +33,11 @@ use JOOservices\Core\Roles\RoleDeleteHandler;
 use JOOservices\Core\Roles\RoleGetHandler;
 use JOOservices\Core\Roles\RoleUpdateHandler;
 use JOOservices\Core\Roles\Roles;
+use JOOservices\Core\Meta\MetaGetHandler;
+use JOOservices\Core\Meta\MetaKeyPolicy;
+use JOOservices\Core\Meta\MetaReader;
+use JOOservices\Core\Meta\MetaSetHandler;
+use JOOservices\Core\Meta\MetaWriter;
 use JOOservices\Core\Settings\ExposedSettings;
 use JOOservices\Core\Settings\SettingsGetHandler;
 use JOOservices\Core\Settings\SettingsReader;
@@ -230,6 +235,40 @@ final class CoreServiceGraph
                     RoleDeleteHandler::class,
                     RoleDeleteHandler::class,
                     [new ServiceReference(Roles::class)],
+                    MetaReader::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Meta\\WordPressMetaReader',
+                ),
+                new ServiceDefinition(
+                    MetaWriter::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Meta\\WordPressMetaWriter',
+                    [new ServiceReference(MetaReader::class)],
+                ),
+                new ServiceDefinition(
+                    MetaKeyPolicy::class,
+                    MetaKeyPolicy::class,
+                    [
+                        new ServiceReference(MetaReader::class),
+                        new ServiceReference(ActorResolver::class),
+                        new ServiceReference(PolicyAuthority::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    MetaGetHandler::class,
+                    MetaGetHandler::class,
+                    [
+                        new ServiceReference(MetaKeyPolicy::class),
+                        new ServiceReference(MetaReader::class),
+                        new ServiceReference(Redactor::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    MetaSetHandler::class,
+                    MetaSetHandler::class,
+                    [
+                        new ServiceReference(MetaKeyPolicy::class),
+                        new ServiceReference(MetaWriter::class),
+                        new ServiceReference(Redactor::class),
+                    ],
                 ),
                 new ServiceDefinition(
                     Database::class,

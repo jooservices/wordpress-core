@@ -1,0 +1,31 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/meta/set-output.json",
+    "title": "meta.set output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["object_type", "object_id", "key", "value", "changed"],
+    "properties": {
+        "object_type": {
+            "type": "string",
+            "enum": ["post", "term", "user", "comment"],
+            "description": "The kind of object that was written, echoed so a batched caller can match answers."
+        },
+        "object_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The object that was written."
+        },
+        "key": {
+            "type": "string",
+            "description": "The meta key that was written."
+        },
+        "value": {
+            "description": "The value as it was sent, redacted when it looks like a credential."
+        },
+        "changed": {
+            "type": "boolean",
+            "description": "False when the value was already the stored one, which is not a failure."
+        }
+    }
+}

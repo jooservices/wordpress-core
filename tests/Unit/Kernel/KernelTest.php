@@ -82,6 +82,8 @@ final class KernelTest extends TestCase
                 'joos core role.get@v1',
                 'joos core role.update@v1',
                 'joos core role.delete@v1',
+                'joos core meta.get@v1',
+                'joos core meta.set@v1',
             ],
             array_column(WpCliProbe::$commands, 0),
         );
@@ -111,6 +113,8 @@ final class KernelTest extends TestCase
                 'joos core role.get@v1',
                 'joos core role.update@v1',
                 'joos core role.delete@v1',
+                'joos core meta.get@v1',
+                'joos core meta.set@v1',
             ],
             array_column(WpCliProbe::$commands, 0),
         );
@@ -136,6 +140,8 @@ final class KernelTest extends TestCase
                 'joos/v1/capabilities/role/get/v1',
                 'joos/v1/capabilities/role/update/v1',
                 'joos/v1/capabilities/role/delete/v1',
+                'joos/v1/capabilities/meta/get/v1',
+                'joos/v1/capabilities/meta/set/v1',
                 'joos/v1/capabilities/profile/get/v1',
             ],
             RestRouteRecorder::$routes,

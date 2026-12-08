@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Stands in for the WordPress metadata API. update_metadata unslashes its key and
+ * value, as WordPress does, and answers false both for a refused write and for a
+ * value that is already stored. An integer answer is a key that was added.
+ */
+
+if (!class_exists('WP_Post', false)) {
+    class WP_Post
+    {
+    }
+}
+
+if (!class_exists('WP_Term', false)) {
+    class WP_Term
+    {
+    }
+}
+
+if (!class_exists('WP_User', false)) {
+    class WP_User
+    {
+    }
+}
+
+if (!class_exists('WP_Comment', false)) {
+    class WP_Comment
+    {
+    }
+}
+
+function joos_meta_has_object(string $type, int $id): bool
+{
+    $objects = $GLOBALS['joos_meta_objects'] ?? [];
+
+    if (!is_array($objects) || !isset($objects[$type]) || !is_array($objects[$type])) {
+        return false;
+    }
+
+    return isset($objects[$type][$id]);
+}
+
+function get_post(int $postId): ?WP_Post
+{
+    return joos_meta_has_object('post', $postId) ? new WP_Post() : null;
+}
+
+function get_term(int $termId): ?WP_Term
+{
+    return joos_meta_has_object('term', $termId) ? new WP_Term() : null;
+}
+
+function get_userdata(int $userId): WP_User|false
+{
+    return joos_meta_has_object('user', $userId) ? new WP_User() : false;
+}
+
+function get_comment(int $commentId): ?WP_Comment
+{
+    return joos_meta_has_object('comment', $commentId) ? new WP_Comment() : null;
+}
+
+function wp_slash(mixed $value): mixed
+{
+    if (is_array($value)) {
+        $slashed = [];
+
+        foreach ($value as $key => $item) {
+            $slashed[$key] = wp_slash($item);
+        }
+
+        return $slashed;
+    }
+
+    return is_string($value) ? addslashes($value) : $value;
+}
+
+function wp_unslash(mixed $value): mixed
+{
+    if (is_array($value)) {
+        $unslashed = [];
+
+        foreach ($value as $key => $item) {
+            $unslashed[$key] = wp_unslash($item);
+        }
+
+        return $unslashed;
+    }
+
+    return is_string($value) ? stripslashes($value) : $value;
+}
+
+/**
+ * @return array<string, array<int, array<string, mixed>>>
+ */
+function joos_meta_store(): array
+{
+    $stored = $GLOBALS['joos_meta'] ?? [];
+    $store = [];
+
+    if (!is_array($stored)) {
+        return [];
+    }
+
+    foreach ($stored as $type => $objects) {
+        if (!is_string($type) || !is_array($objects)) {
+            continue;
+        }
+
+        $byObject = [];
+
+        foreach ($objects as $id => $values) {
+            if (!is_int($id) || !is_array($values)) {
+                continue;
+            }
+
+            $byKey = [];
+
+            foreach ($values as $key => $value) {
+                if (is_string($key)) {
+                    $byKey[$key] = $value;
+                }
+            }
+
+            $byObject[$id] = $byKey;
+        }
+
+        $store[$type] = $byObject;
+    }
+
+    return $store;
+}
+
+function metadata_exists(string $metaType, int $objectId, string $metaKey): bool
+{
+    $values = joos_meta_store()[$metaType][$objectId] ?? null;
+
+    return is_array($values) && array_key_exists($metaKey, $values);
+}
+
+function get_metadata(string $metaType, int $objectId, string $metaKey = '', bool $single = false): mixed
+{
+    $reads = $GLOBALS['joos_meta_reads'] ?? 0;
+    $GLOBALS['joos_meta_reads'] = is_int($reads) ? $reads + 1 : 1;
+
+    if (($GLOBALS['joos_meta_unreadable'] ?? false) === true) {
+        return false;
+    }
+
+    $values = joos_meta_store()[$metaType][$objectId] ?? null;
+
+    if (!is_array($values) || !array_key_exists($metaKey, $values)) {
+        return $single ? '' : [];
+    }
+
+    return $values[$metaKey];
+}
+
+function is_protected_meta(string $metaKey, string $metaType = ''): bool
+{
+    $forced = $GLOBALS['joos_meta_protected'] ?? [];
+
+    if (is_array($forced) && in_array($metaKey, $forced, true)) {
+        return true;
+    }
+
+    // An underscore is what WordPress itself treats as protected, for every object
+    // type. The type is part of the signature a site filter also receives.
+    return str_starts_with($metaKey, '_') && $metaType !== "\0";
+}
+
+/**
+ * @param mixed $prevValue WordPress updates every row for the key when this is omitted.
+ */
+function update_metadata(
+    string $metaType,
+    int $objectId,
+    string $metaKey,
+    mixed $metaValue,
+    mixed $prevValue = '',
+): int|bool {
+    $unslashedKey = wp_unslash($metaKey);
+    $key = is_string($unslashedKey) ? $unslashedKey : $metaKey;
+    $value = wp_unslash($metaValue);
+
+    $calls = $GLOBALS['joos_meta_updates'] ?? [];
+    $calls = is_array($calls) ? $calls : [];
+    $calls[] = [$metaType, $objectId, $key, $value];
+    $GLOBALS['joos_meta_updates'] = $calls;
+
+    $refused = $GLOBALS['joos_meta_refuse'] ?? [];
+
+    if (is_array($refused) && in_array($key, $refused, true)) {
+        return false;
+    }
+
+    $exists = metadata_exists($metaType, $objectId, $key);
+    $current = get_metadata($metaType, $objectId, $key, true);
+
+    // A stated previous value that is not the stored one is a write WordPress skips.
+    if ($exists && $prevValue !== '' && $current !== $prevValue) {
+        return false;
+    }
+
+    if ($exists && $current === $value) {
+        return false;
+    }
+
+    $stored = joos_meta_store();
+    $objects = $stored[$metaType] ?? [];
+    $values = $objects[$objectId] ?? [];
+    $values[$key] = $value;
+    $objects[$objectId] = $values;
+    $stored[$metaType] = $objects;
+    $GLOBALS['joos_meta'] = $stored;
+
+    return $exists ? true : 42;
+}
