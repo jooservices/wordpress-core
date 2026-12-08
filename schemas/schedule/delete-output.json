@@ -1,0 +1,22 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/schedule/delete-output.json",
+    "title": "schedule.delete output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["hook", "args", "deleted"],
+    "properties": {
+        "hook": {
+            "type": "string",
+            "description": "The hook of the event that was unscheduled."
+        },
+        "args": {
+            "type": "array",
+            "description": "The arguments of the event that was unscheduled, as they were matched."
+        },
+        "deleted": {
+            "type": "boolean",
+            "description": "Always true: an event that was not scheduled is refused, not reported as deleted."
+        }
+    }
+}

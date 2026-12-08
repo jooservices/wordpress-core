@@ -1,0 +1,33 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/schedule/create-input.json",
+    "title": "schedule.create input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["hook", "nextRun", "recurrence"],
+    "properties": {
+        "hook": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "The hook to run. Together with the arguments it is how the event is found again."
+        },
+        "args": {
+            "type": "array",
+            "default": [],
+            "description": "The arguments the event runs with. WordPress identifies an event by hook and arguments together, and their order and JSON types are part of that identity, so they are stored exactly as sent. Omit them only to schedule an event with none."
+        },
+        "nextRun": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "When the event is first due, as a unix time in seconds. WordPress rejects a time at or before the epoch."
+        },
+        "recurrence": {
+            "description": "The name of a schedule WordPress already has, such as hourly, twicedaily, daily or weekly, or null for an event that runs once. Registering a new interval is not this operation.",
+            "anyOf": [
+                {"type": "string", "minLength": 1},
+                {"type": "null"}
+            ]
+        }
+    }
+}

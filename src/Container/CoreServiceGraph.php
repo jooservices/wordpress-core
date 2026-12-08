@@ -51,8 +51,11 @@ use JOOservices\Core\Roles\RoleDeleteHandler;
 use JOOservices\Core\Roles\RoleGetHandler;
 use JOOservices\Core\Roles\RoleUpdateHandler;
 use JOOservices\Core\Roles\Roles;
+use JOOservices\Core\Schedule\ScheduleCreateHandler;
+use JOOservices\Core\Schedule\ScheduleDeleteHandler;
 use JOOservices\Core\Schedule\ScheduleGetHandler;
 use JOOservices\Core\Schedule\ScheduleListHandler;
+use JOOservices\Core\Schedule\ScheduleUpdateHandler;
 use JOOservices\Core\Schedule\ScheduledEvents;
 use JOOservices\Core\Settings\ExposedSettings;
 use JOOservices\Core\Settings\SettingsDeleteHandler;
@@ -281,6 +284,21 @@ final class CoreServiceGraph
                     ScheduleGetHandler::class,
                     ScheduleGetHandler::class,
                     [new ServiceReference(ScheduledEvents::class), new ServiceReference(Clock::class)],
+                ),
+                new ServiceDefinition(
+                    ScheduleCreateHandler::class,
+                    ScheduleCreateHandler::class,
+                    [new ServiceReference(ScheduledEvents::class), new ServiceReference(Clock::class)],
+                ),
+                new ServiceDefinition(
+                    ScheduleUpdateHandler::class,
+                    ScheduleUpdateHandler::class,
+                    [new ServiceReference(ScheduledEvents::class), new ServiceReference(Clock::class)],
+                ),
+                new ServiceDefinition(
+                    ScheduleDeleteHandler::class,
+                    ScheduleDeleteHandler::class,
+                    [new ServiceReference(ScheduledEvents::class)],
                 ),
                 new ServiceDefinition(
                     Roles::class,

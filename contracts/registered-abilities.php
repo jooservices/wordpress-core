@@ -22,4 +22,7 @@ return [
     'schedule.get@v1',
     'capability.grant@v1',
     'capability.revoke@v1',
+    'schedule.create@v1',
+    'schedule.update@v1',
+    'schedule.delete@v1',
 ];

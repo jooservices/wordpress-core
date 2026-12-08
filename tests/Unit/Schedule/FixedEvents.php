@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Tests\Unit\Schedule;
 
+use JOOservices\Core\Schedule\Recurrence;
 use JOOservices\Core\Schedule\ScheduledEvent;
 use JOOservices\Core\Schedule\ScheduledEvents;
 
@@ -34,5 +35,53 @@ final class FixedEvents implements ScheduledEvents
         }
 
         return null;
+    }
+
+    public function schedule(string $hook, array $args, int $nextRun, ?string $recurrence): ?ScheduledEvent
+    {
+        if ($this->find($hook, $args) !== null) {
+            return null;
+        }
+
+        $event = new ScheduledEvent(
+            $hook,
+            $args,
+            md5(serialize($args)),
+            $nextRun,
+            $recurrence === null ? null : new Recurrence($recurrence, 3600),
+        );
+        $this->events[] = $event;
+
+        return $event;
+    }
+
+    public function unschedule(string $hook, array $args): bool
+    {
+        $kept = [];
+        $removed = false;
+
+        foreach ($this->events as $event) {
+            if ($event->hook === $hook && $event->args === $args) {
+                $removed = true;
+                continue;
+            }
+
+            $kept[] = $event;
+        }
+
+        $this->events = $kept;
+
+        return $removed;
+    }
+
+    public function reschedule(string $hook, array $args, int $nextRun, ?string $recurrence): ?ScheduledEvent
+    {
+        if ($this->find($hook, $args) === null) {
+            return null;
+        }
+
+        $this->unschedule($hook, $args);
+
+        return $this->schedule($hook, $args, $nextRun, $recurrence);
     }
 }

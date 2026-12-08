@@ -1,0 +1,33 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/schedule/update-input.json",
+    "title": "schedule.update input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["hook", "nextRun", "recurrence"],
+    "properties": {
+        "hook": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "The hook of the event to reschedule. Together with the arguments it names the event, and it is not changed."
+        },
+        "args": {
+            "type": "array",
+            "default": [],
+            "description": "The arguments the event was scheduled with. They name the event together with the hook, so they are matched exactly, order and JSON types included, and they are not changed. Omit them only for an event scheduled without any."
+        },
+        "nextRun": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "When the event should next be due, as a unix time in seconds. WordPress rejects a time at or before the epoch."
+        },
+        "recurrence": {
+            "description": "The schedule the event should repeat on, or null to make it run once. It replaces the previous recurrence. The name must be a schedule WordPress already has.",
+            "anyOf": [
+                {"type": "string", "minLength": 1},
+                {"type": "null"}
+            ]
+        }
+    }
+}
