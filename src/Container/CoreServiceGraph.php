@@ -8,6 +8,8 @@ use JOOservices\Core\Audit\AuditLog;
 use JOOservices\Core\Audit\PersistentAuditStage;
 use JOOservices\Core\Audit\Redactor;
 use JOOservices\Core\Cache\CacheDeleteHandler;
+use JOOservices\Core\Cache\CacheFlushHandler;
+use JOOservices\Core\Cache\FlushSwitch;
 use JOOservices\Core\Cache\CacheGetHandler;
 use JOOservices\Core\Cache\CacheSetHandler;
 use JOOservices\Core\Cache\ExposedCacheGroups;
@@ -517,6 +519,21 @@ final class CoreServiceGraph
                     CacheDeleteHandler::class,
                     [
                         new ServiceReference(ExposedCacheGroups::class),
+                        new ServiceReference(CachePort::class),
+                    ],
+                ),
+                // The deployment's own answer, read from the site when it is asked, so an
+                // operator turns flushing on in wp-config.php rather than in Core.
+                new ServiceDefinition(
+                    FlushSwitch::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Cache\\WordPressFlushSwitch',
+                ),
+                new ServiceDefinition(
+                    CacheFlushHandler::class,
+                    CacheFlushHandler::class,
+                    [
+                        new ServiceReference(ExposedCacheGroups::class),
+                        new ServiceReference(FlushSwitch::class),
                         new ServiceReference(CachePort::class),
                     ],
                 ),

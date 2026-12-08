@@ -15,6 +15,7 @@ return [
     'cache.get@v1',
     'cache.set@v1',
     'cache.delete@v1',
+    'cache.flush@v1',
     'meta.get@v1',
     'meta.set@v1',
     'meta.list@v1',
