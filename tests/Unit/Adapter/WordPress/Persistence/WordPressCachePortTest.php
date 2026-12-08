@@ -30,6 +30,37 @@ final class WordPressCachePortTest extends TestCase
         $this->cache = new WordPressCachePort();
     }
 
+    public function testAGenerationStoredAsAStringIsReadAsTheNumberItIs(): void
+    {
+        // WordPress answers an option from the database as a string, so the common case
+        // is a numeric string and not an integer; both have to mean the same generation
+        // or the key would change under the entries it governs.
+        $GLOBALS['joos_options'] = ['joos_cache_generation_settings' => '3'];
+        $this->cache->set('settings', 'blogname', 'Ada');
+
+        self::assertSame('Ada', $this->cache->get('settings', 'blogname'));
+        self::assertArrayHasKey('settings|1:3:blogname', CacheProbe::$store);
+    }
+
+    public function testAGenerationThatIsNotANumberIsReadAsZeroRatherThanTrusted(): void
+    {
+        // The only thing the value can do is build a key, and a key built from nonsense
+        // would miss for ever without saying why.
+        $GLOBALS['joos_options'] = ['joos_cache_generation_settings' => 'nonsense'];
+        $this->cache->set('settings', 'blogname', 'Ada');
+
+        self::assertSame('Ada', $this->cache->get('settings', 'blogname'));
+        self::assertArrayHasKey('settings|1:0:blogname', CacheProbe::$store);
+    }
+
+    public function testAnIntegerGenerationIsUsedAsItIs(): void
+    {
+        $GLOBALS['joos_options'] = ['joos_cache_generation_settings' => 7];
+        $this->cache->set('settings', 'blogname', 'Ada');
+
+        self::assertArrayHasKey('settings|1:7:blogname', CacheProbe::$store);
+    }
+
     public function testAnInvalidatedValueStaysGoneWhenTheCacheLosesEverythingButTheEntries(): void
     {
         // A persistent object cache evicts one entry while its neighbours survive. If
