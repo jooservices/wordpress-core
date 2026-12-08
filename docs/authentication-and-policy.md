@@ -77,6 +77,29 @@ capability the caller does not hold is refused with `joos.capability.not_held` (
 Core cannot be used to raise an account past its own rights. `capability.revoke@v1` is not bounded that way, because
 taking a capability away cannot raise anyone. A dispatch with no resolved caller is refused by the same rule.
 
+## Conditional writes
+
+A read answers an `ETag` derived from the state it produced, and a write is judged against the state it is about
+to change whenever the caller sent an `If-Match`. Three rules hold:
+
+| The write | With no `If-Match` | With an `If-Match` |
+|---|---|---|
+| has a state reader | proceeds | proceeds when the validator still names the current state, `joos.conflict` (409) when it does not |
+| has no state reader | proceeds | `joos.precondition_unsupported` (412): the condition cannot be evaluated |
+| declares `ConditionalWrite` and has a reader | `joos.etag.required` (428) | as above |
+| declares `ConditionalWrite` and has no reader | `joos.internal`: the installation is wrong and the write does not happen | `joos.precondition_unsupported` |
+
+The middle row is the point. A caller that sends `If-Match` has said it is writing on top of a version it has
+seen; a write that passed that header over would answer success while overwriting somebody else's change, and the
+caller would have no way to find out. So a precondition is either evaluated or refused, never ignored. A caller
+that sends nothing is unaffected, which is what keeps WP-CLI — a transport with no headers at all — working.
+
+`Etag\ConditionalStateReaders` maps a capability to the reader that answers its current state, because one reader
+for every capability would judge a write in one area against another area's state: that refuses a correct write
+and accepts a stale one. `settings.set@v1` and `settings.delete@v1` are the first pair with a reader, whose state
+is the shape `settings.get@v1` answers, so the validator a read reported and the validator a write compares are
+the same value. An `If-Match` on a read needs no reader: it is compared with the ETag of the answer itself.
+
 ## Audit
 
 The audit stage receives the same context, so it can read the actor from `ResolvedActors` and the code from the

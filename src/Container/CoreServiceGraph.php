@@ -14,6 +14,7 @@ use JOOservices\Core\Cache\ExposedCacheGroups;
 use JOOservices\Core\Capability\Pagination\CursorSigner;
 use JOOservices\Core\Capability\Etag\ConditionalExecution;
 use JOOservices\Core\Capability\Etag\ConditionalStateReader;
+use JOOservices\Core\Capability\Etag\ConditionalStateReaders;
 use JOOservices\Core\Capability\Pagination\PagedExecution;
 use JOOservices\Core\Capability\Pipeline\ActorAuthentication;
 use JOOservices\Core\Capability\Pipeline\CallerUnderWay;
@@ -222,9 +223,9 @@ final class CoreServiceGraph
                         new ServiceReference(CursorSigner::class),
                     ],
                 ),
-                // The current represented state of a guarded write, so the If-Match it
-                // carries can be compared against what a read would now answer. The
-                // settings area supplies the reader a future guarded write opts into.
+                // The current represented state a write would overwrite, in the shape the
+                // matching read answers, so the ETag a read reported and the ETag a write
+                // compares are the same value.
                 new ServiceDefinition(
                     ConditionalStateReader::class,
                     SettingsConditionalStateReader::class,
@@ -233,14 +234,29 @@ final class CoreServiceGraph
                         new ServiceReference(Redactor::class),
                     ],
                 ),
+                // A reader belongs to the capability whose state it reads. One reader for
+                // every capability would judge a write in one area against another area's
+                // state, which refuses a correct write and accepts a stale one; a
+                // capability absent from this map is one whose preconditions Core cannot
+                // evaluate, and an If-Match sent to it is refused rather than passed over.
+                new ServiceDefinition(
+                    ConditionalStateReaders::class,
+                    ConditionalStateReaders::class,
+                    [
+                        [
+                            'settings.set@v1' => new ServiceReference(ConditionalStateReader::class),
+                            'settings.delete@v1' => new ServiceReference(ConditionalStateReader::class),
+                        ],
+                    ],
+                ),
                 // Conditions wrap the paging, so a read's ETag is derived from the final
-                // body and a guarded write is refused before it reaches the handler.
+                // body and a guarded write is judged before it reaches the handler.
                 new ServiceDefinition(
                     ExecutionStage::class,
                     ConditionalExecution::class,
                     [
                         new ServiceReference(PagedExecution::class),
-                        new ServiceReference(ConditionalStateReader::class),
+                        new ServiceReference(ConditionalStateReaders::class),
                     ],
                 ),
                 new ServiceDefinition(Redactor::class, Redactor::class),

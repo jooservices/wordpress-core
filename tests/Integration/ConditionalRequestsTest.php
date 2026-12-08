@@ -22,6 +22,10 @@ final class ConditionalRequestsTest extends TestCase
 {
     private const READ = '/wp-json/joos/v1/capabilities/settings/get/v1?key=blogdescription';
 
+    private const WRITE = '/wp-json/joos/v1/capabilities/settings/set/v1';
+
+    private const ROLE_CREATE = '/wp-json/joos/v1/capabilities/role/create/v1';
+
     /** @var array{id: int, login: string, password: string} */
     private static array $administrator;
 
@@ -181,6 +185,111 @@ final class ConditionalRequestsTest extends TestCase
         }
     }
 
+    public function testAC1AWriteWithTheEtagOfTheStateItSawProceedsAndAStaleOneIsRefused(): void
+    {
+        // settings.set@v1 declares no ConditionalWrite, so this is the behaviour every
+        // write with a reader has: a caller that sends If-Match is judged against the
+        // current state, and one that sends none writes as before.
+        $etag = $this->get(self::READ)['headers']['etag'] ?? null;
+        self::assertIsString($etag);
+
+        try {
+            $written = $this->post(
+                self::WRITE,
+                ['key' => 'blogdescription', 'value' => 'Written on the version I read'],
+                ['If-Match: ' . $etag],
+            );
+            self::assertSame(200, $written['status'], (string) json_encode($written['body']));
+            self::assertSame('Written on the version I read', $this->stored());
+
+            // The ETag the first write was made against is now stale.
+            $refused = $this->post(
+                self::WRITE,
+                ['key' => 'blogdescription', 'value' => 'Written over somebody'],
+                ['If-Match: ' . $etag],
+            );
+            self::assertSame(409, $refused['status'], (string) json_encode($refused['body']));
+            self::assertSame('joos.conflict', $refused['body']['code'] ?? null);
+            self::assertSame('Written on the version I read', $this->stored());
+
+            // No precondition: unchanged behaviour, which is what keeps WP-CLI working.
+            $plain = $this->post(
+                self::WRITE,
+                ['key' => 'blogdescription', 'value' => 'Written with no precondition'],
+            );
+            self::assertSame(200, $plain['status'], (string) json_encode($plain['body']));
+            self::assertSame('Written with no precondition', $this->stored());
+        } finally {
+            Site::evaluate(
+                "update_option('blogdescription', 'The state a conditional request is about');\n"
+                . "joos_result(['ok' => true]);",
+            );
+        }
+    }
+
+    public function testAC2AnIfMatchOnAWriteCoreCannotEvaluateIsRefusedRatherThanIgnored(): void
+    {
+        $slug = 'joos193_unsupported_' . bin2hex(random_bytes(3));
+
+        // role.create@v1 has no state reader: Core cannot say whether the caller's
+        // version is current, so it refuses instead of writing and answering success.
+        $refused = $this->post(
+            self::ROLE_CREATE,
+            ['slug' => $slug, 'name' => 'Precondition'],
+            ['If-Match: "whatever"'],
+        );
+
+        self::assertSame(412, $refused['status'], (string) json_encode($refused['body']));
+        self::assertSame('joos.precondition_unsupported', $refused['body']['code'] ?? null);
+        $exists = Site::evaluate(
+            '$slug = ' . var_export($slug, true) . ";\njoos_result(['exists' => get_role(\$slug) !== null]);",
+        );
+        self::assertFalse($exists['exists'] ?? null, 'The refused write must not have created the role.');
+    }
+
+    /**
+     * The option as WordPress itself holds it.
+     */
+    private function stored(): ?string
+    {
+        $answer = Site::evaluate("joos_result(['value' => get_option('blogdescription')]);");
+        $value = $answer['value'] ?? null;
+
+        return is_string($value) ? $value : null;
+    }
+
+    /**
+     * One POST as the administrator.
+     *
+     * @param array<string, mixed> $body
+     * @param list<string> $extraHeaders
+     * @return array{status: int, headers: array<string, string>, body: array<mixed>, raw: string}
+     */
+    private function post(string $path, array $body, array $extraHeaders = []): array
+    {
+        $headers = array_merge([
+            'Accept: application/json, application/problem+json',
+            'Content-Type: application/json',
+            'Authorization: Basic ' . base64_encode(
+                self::$administrator['login'] . ':' . self::$administrator['password'],
+            ),
+        ], $extraHeaders);
+        $stream = fopen(self::$baseUrl . $path, 'r', false, stream_context_create(['http' => [
+            'method' => 'POST',
+            'header' => implode("\r\n", $headers),
+            'content' => (string) json_encode($body, JSON_THROW_ON_ERROR),
+            'ignore_errors' => true,
+            'follow_location' => 0,
+            'timeout' => 30,
+        ]]));
+
+        if ($stream === false) {
+            throw new RuntimeException('The disposable site did not answer ' . $path . '.');
+        }
+
+        return self::answer($stream);
+    }
+
     /**
      * One dispatch of a capability that declares ConditionalWrite, inside the site, over
      * the real settings reader and writer, with the option read back afterwards.
@@ -241,7 +350,14 @@ final class ConditionalRequestsTest extends TestCase
                         );
                     }
                 },
-                new \JOOservices\Core\Settings\SettingsConditionalStateReader($reader, $redactor),
+                new \JOOservices\Core\Capability\Etag\ConditionalStateReaders([
+                    // The reader is registered for this capability, as the container
+                    // registers one per capability rather than one for all of them.
+                    'settings.guarded@v1' => new \JOOservices\Core\Settings\SettingsConditionalStateReader(
+                        $reader,
+                        $redactor,
+                    ),
+                ]),
             );
 
             $code = null;
@@ -304,6 +420,18 @@ final class ConditionalRequestsTest extends TestCase
             throw new RuntimeException('The disposable site did not answer ' . $path . '.');
         }
 
+        return self::answer($stream);
+    }
+
+    /**
+     * The status, the headers and the body of one answer, with the raw body kept so a 304
+     * can be shown to carry none.
+     *
+     * @param resource $stream
+     * @return array{status: int, headers: array<string, string>, body: array<mixed>, raw: string}
+     */
+    private static function answer($stream): array
+    {
         $raw = stream_get_contents($stream);
         $wrapper = stream_get_meta_data($stream)['wrapper_data'] ?? [];
         fclose($stream);
