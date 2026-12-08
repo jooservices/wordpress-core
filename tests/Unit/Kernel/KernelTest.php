@@ -12,6 +12,8 @@ use JOOservices\Core\Tests\Unit\Cli\WpCliProbe;
 use JOOservices\Core\Tests\Unit\Fixtures\RestRouteRecorder;
 use JOOservices\Core\Kernel\Kernel;
 use ReflectionMethod;
+use JOOservices\Core\Capability\Registry\CoreCapabilities;
+use JOOservices\Core\Http\CapabilityRoute;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -70,23 +72,7 @@ final class KernelTest extends TestCase
         self::assertInstanceOf(ProblemRenderer::class, Kernel::container()->get(ProblemRenderer::class));
         // Core's own capabilities are registered by the boot itself, so every surface
         // carries them on a site with no module installed at all.
-        self::assertSame(
-            [
-                'joos core migrate',
-                'joos core doctor',
-                'joos core retention:run',
-                'joos core container:warm',
-                'joos core settings.get@v1',
-                'joos core settings.set@v1',
-                'joos core role.create@v1',
-                'joos core role.get@v1',
-                'joos core role.update@v1',
-                'joos core role.delete@v1',
-                'joos core schedule.list@v1',
-                'joos core schedule.get@v1',
-            ],
-            array_column(WpCliProbe::$commands, 0),
-        );
+        self::assertSame(self::expectedCommands(), array_column(WpCliProbe::$commands, 0));
         $actions = $GLOBALS['joos_actions'];
         self::assertIsArray($actions);
         // Booting twice schedules once: the second boot is refused before it registers anything.
@@ -101,23 +87,7 @@ final class KernelTest extends TestCase
         Kernel::boot();
 
         self::assertInstanceOf(RuntimeContainer::class, Kernel::container());
-        self::assertSame(
-            [
-                'joos core migrate',
-                'joos core doctor',
-                'joos core retention:run',
-                'joos core container:warm',
-                'joos core settings.get@v1',
-                'joos core settings.set@v1',
-                'joos core role.create@v1',
-                'joos core role.get@v1',
-                'joos core role.update@v1',
-                'joos core role.delete@v1',
-                'joos core schedule.list@v1',
-                'joos core schedule.get@v1',
-            ],
-            array_column(WpCliProbe::$commands, 0),
-        );
+        self::assertSame(self::expectedCommands(), array_column(WpCliProbe::$commands, 0));
         self::assertSame(
             ['admin_notices', 'admin_notices', 'admin_notices', 'joos_core_retention_run', 'rest_api_init'],
             array_column((array) $GLOBALS['joos_actions'], 0),
@@ -133,17 +103,7 @@ final class KernelTest extends TestCase
         $restHook();
 
         self::assertSame(
-            [
-                'joos/v1/capabilities/settings/get/v1',
-                'joos/v1/capabilities/settings/set/v1',
-                'joos/v1/capabilities/role/create/v1',
-                'joos/v1/capabilities/role/get/v1',
-                'joos/v1/capabilities/role/update/v1',
-                'joos/v1/capabilities/role/delete/v1',
-                'joos/v1/capabilities/schedule/list/v1',
-                'joos/v1/capabilities/schedule/get/v1',
-                'joos/v1/capabilities/profile/get/v1',
-            ],
+            self::expectedRoutes('joos/v1/capabilities/profile/get/v1'),
             RestRouteRecorder::$routes,
         );
 
@@ -283,5 +243,47 @@ final class KernelTest extends TestCase
         } finally {
             unlink($script);
         }
+    }
+
+    /**
+     * The commands the boot must register: Core's own four, then one per capability.
+     *
+     * It is derived from the declaration rather than written out, because a list written
+     * out here has to be edited by every ticket that adds a capability, and such an edit
+     * proves nothing. Derived, the assertion says the rule: every registered contract
+     * gets a command, and nothing else does.
+     *
+     * @return list<string>
+     */
+    private static function expectedCommands(): array
+    {
+        $commands = ['joos core migrate', 'joos core doctor', 'joos core retention:run', 'joos core container:warm'];
+
+        foreach (CoreCapabilities::contracts() as $contract) {
+            if ($contract->exposure->wpCli) {
+                $commands[] = 'joos core ' . $contract->key->toString();
+            }
+        }
+
+        return $commands;
+    }
+
+    /**
+     * The REST routes the hook must register, in the order the registry holds them, with
+     * the one this test registers itself at the end.
+     *
+     * @return list<string>
+     */
+    private static function expectedRoutes(string ...$extra): array
+    {
+        $routes = [];
+
+        foreach (CoreCapabilities::contracts() as $contract) {
+            if ($contract->exposure->rest) {
+                $routes[] = 'joos/v1' . CapabilityRoute::path($contract->key);
+            }
+        }
+
+        return array_values([...$routes, ...$extra]);
     }
 }
