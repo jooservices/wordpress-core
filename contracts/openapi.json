@@ -155,6 +155,9 @@
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
                     "429": {
                         "$ref": "#/components/responses/Error429"
                     },
@@ -214,6 +217,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
                     },
                     "429": {
                         "$ref": "#/components/responses/Error429"
@@ -596,6 +602,9 @@
                     "422": {
                         "$ref": "#/components/responses/Error422"
                     },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
                     "429": {
                         "$ref": "#/components/responses/Error429"
                     },
@@ -669,6 +678,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
                     },
                     "429": {
                         "$ref": "#/components/responses/Error429"
