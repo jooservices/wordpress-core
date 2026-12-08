@@ -18,7 +18,16 @@ final class MetaSchemaTest extends TestCase
 {
     public function testTheSchemaEnumeratesTheSameObjectTypesTheCapabilityNames(): void
     {
-        foreach (['get-input.json', 'get-output.json', 'set-input.json', 'set-output.json'] as $file) {
+        foreach (
+            [
+                'get-input.json',
+                'get-output.json',
+                'set-input.json',
+                'set-output.json',
+                'delete-input.json',
+                'delete-output.json',
+            ] as $file
+        ) {
             self::assertSame(MetaCapabilities::OBJECT_TYPES, $this->enumeratedTypes($file));
         }
     }
@@ -31,6 +40,14 @@ final class MetaSchemaTest extends TestCase
         self::assertSame(
             ['/object_type'],
             $this->pointers('schemas/meta/set-input.json', $input + ['value' => 'Ada']),
+        );
+        self::assertSame(
+            ['/object_type'],
+            $this->pointers('schemas/meta/list-input.json', ['object_type' => 'blog', 'object_id' => 4]),
+        );
+        self::assertSame(
+            ['/object_type'],
+            $this->pointers('schemas/meta/delete-input.json', $input),
         );
     }
 
@@ -47,6 +64,15 @@ final class MetaSchemaTest extends TestCase
                 'object_id' => '4',
                 'key' => 'joos_note',
                 'value' => null,
+            ]));
+            self::assertSame([], $this->pointers('schemas/meta/list-input.json', [
+                'object_type' => $type,
+                'object_id' => 4,
+            ]));
+            self::assertSame([], $this->pointers('schemas/meta/delete-input.json', [
+                'object_type' => $type,
+                'object_id' => '4',
+                'key' => 'joos_note',
             ]));
         }
     }
@@ -87,6 +113,42 @@ final class MetaSchemaTest extends TestCase
             'key' => 'joos_note',
             'extra' => true,
         ]));
+        self::assertNotSame([], $this->pointers('schemas/meta/delete-input.json', [
+            'object_type' => 'post',
+            'object_id' => 4,
+            'key' => 'joos_note',
+            'extra' => true,
+        ]));
+    }
+
+    public function testADeleteRefusesAValueWordPressTreatsAsNoValue(): void
+    {
+        foreach ([null, '', false] as $value) {
+            self::assertNotSame([], $this->pointers('schemas/meta/delete-input.json', [
+                'object_type' => 'post',
+                'object_id' => 4,
+                'key' => 'joos_note',
+                'value' => $value,
+            ]));
+        }
+
+        self::assertSame([], $this->pointers('schemas/meta/delete-input.json', [
+            'object_type' => 'post',
+            'object_id' => 4,
+            'key' => 'joos_note',
+        ]));
+        self::assertSame([], $this->pointers('schemas/meta/delete-input.json', [
+            'object_type' => 'post',
+            'object_id' => 4,
+            'key' => 'joos_note',
+            'value' => 0,
+        ]));
+        self::assertSame([], $this->pointers('schemas/meta/delete-input.json', [
+            'object_type' => 'post',
+            'object_id' => 4,
+            'key' => 'joos_note',
+            'value' => '0',
+        ]));
     }
 
     public function testTheAnswerKeepsTheIdAsAnInteger(): void
@@ -109,6 +171,40 @@ final class MetaSchemaTest extends TestCase
             'key' => 'joos_note',
             'value' => 'Ada',
             'changed' => false,
+        ]));
+        self::assertSame([], $this->pointers('schemas/meta/list-output.json', [
+            'items' => [
+                ['key' => 'joos_note', 'registered' => true, 'protected' => false],
+            ],
+            'next' => null,
+        ]));
+        self::assertNotSame([], $this->pointers('schemas/meta/list-output.json', [
+            'items' => [['key' => 'joos_note']],
+            'next' => null,
+        ]));
+        self::assertSame([], $this->pointers('schemas/meta/delete-output.json', [
+            'object_type' => 'post',
+            'object_id' => 4,
+            'key' => 'joos_note',
+            'scope' => 'value',
+            'value' => 'Ada',
+            'deleted' => true,
+        ]));
+        self::assertSame([], $this->pointers('schemas/meta/delete-output.json', [
+            'object_type' => 'post',
+            'object_id' => 4,
+            'key' => 'joos_note',
+            'scope' => 'key',
+            'value' => null,
+            'deleted' => false,
+        ]));
+        self::assertNotSame([], $this->pointers('schemas/meta/delete-output.json', [
+            'object_type' => 'post',
+            'object_id' => 4,
+            'key' => 'joos_note',
+            'scope' => 'all',
+            'value' => null,
+            'deleted' => true,
         ]));
     }
 

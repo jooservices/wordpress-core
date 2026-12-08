@@ -1,0 +1,36 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/meta/delete-output.json",
+    "title": "meta.delete output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["object_type", "object_id", "key", "scope", "value", "deleted"],
+    "properties": {
+        "object_type": {
+            "type": "string",
+            "enum": ["post", "term", "user", "comment"],
+            "description": "The kind of object that was asked about, echoed so a batched caller can match answers."
+        },
+        "object_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The object that was asked about."
+        },
+        "key": {
+            "type": "string",
+            "description": "The meta key that was asked to be removed."
+        },
+        "scope": {
+            "type": "string",
+            "enum": ["key", "value"],
+            "description": "Whether the whole key or one value of a multi-value key was the target."
+        },
+        "value": {
+            "description": "The value that was targeted, or null for a whole-key delete. Redacted when it looks like a credential."
+        },
+        "deleted": {
+            "type": "boolean",
+            "description": "False when the object held no such key or value, which is not a failure."
+        }
+    }
+}

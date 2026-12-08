@@ -162,6 +162,11 @@ final class Catalogue
             'status' => 428,
             'detail' => 'This write must carry an If-Match header with the ETag of the state it is changing.',
         ],
+        'joos.meta.not_deleted' => [
+            'title' => 'Meta not deleted',
+            'status' => 500,
+            'detail' => 'The site refused to remove the meta the object held.',
+        ],
     ];
 
     public static function has(string $code): bool

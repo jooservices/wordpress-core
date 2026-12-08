@@ -14,6 +14,8 @@ return [
     'settings.delete@v1',
     'meta.get@v1',
     'meta.set@v1',
+    'meta.list@v1',
+    'meta.delete@v1',
     'role.create@v1',
     'role.get@v1',
     'role.update@v1',

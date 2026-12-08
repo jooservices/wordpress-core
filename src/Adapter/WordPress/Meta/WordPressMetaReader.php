@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JOOservices\Core\Adapter\WordPress\Meta;
 
 use JOOservices\Core\Error\ProblemException;
+use JOOservices\Core\Meta\MetaKey;
 use JOOservices\Core\Meta\MetaReader;
 
 /**
@@ -19,10 +20,7 @@ final readonly class WordPressMetaReader implements MetaReader
 {
     public function read(string $objectType, int $objectId, string $key): mixed
     {
-        if (!$this->exists($objectType, $objectId)) {
-            throw new ProblemException('joos.not_found');
-        }
-
+        $this->requireExists($objectType, $objectId);
         $value = \get_metadata($objectType, $objectId, $key, true);
 
         // False is what get_metadata answers for an id it considers invalid, not a
@@ -36,6 +34,51 @@ final readonly class WordPressMetaReader implements MetaReader
         }
 
         return $value;
+    }
+
+    public function keys(string $objectType, int $objectId): array
+    {
+        $this->requireExists($objectType, $objectId);
+        $stored = \get_metadata($objectType, $objectId);
+
+        // False is what get_metadata answers for an id it considers invalid, not an
+        // object with no meta. The object was just found, so this is the same outcome.
+        if (!is_array($stored)) {
+            throw new ProblemException('joos.not_found');
+        }
+
+        $registered = array_fill_keys(array_keys(\get_registered_meta_keys($objectType)), true);
+        $subtype = \get_object_subtype($objectType, $objectId);
+
+        // A key can be registered for every object of the type or for this subtype
+        // alone, and WordPress keeps the two in separate buckets.
+        if ($subtype !== '') {
+            foreach (array_keys(\get_registered_meta_keys($objectType, $subtype)) as $key) {
+                $registered[$key] = true;
+            }
+        }
+
+        $keys = [];
+
+        foreach (array_keys($stored) as $key) {
+            $key = (string) $key;
+            $keys[] = new MetaKey(
+                $key,
+                isset($registered[$key]),
+                \is_protected_meta($key, $objectType),
+            );
+        }
+
+        return $keys;
+    }
+
+    public function requireExists(string $objectType, int $objectId): void
+    {
+        if ($this->exists($objectType, $objectId)) {
+            return;
+        }
+
+        throw new ProblemException('joos.not_found');
     }
 
     public function isProtected(string $objectType, string $key): bool

@@ -1,0 +1,41 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/meta/delete-input.json",
+    "title": "meta.delete input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["object_type", "object_id", "key"],
+    "properties": {
+        "object_type": {
+            "type": "string",
+            "enum": ["post", "term", "user", "comment"],
+            "description": "The kind of object the meta belongs to. Anything else is rejected before a delete."
+        },
+        "object_id": {
+            "description": "The object the meta belongs to. A REST query sends the id as digits; a JSON body may send it as a number.",
+            "anyOf": [
+                {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$",
+                    "maxLength": 18
+                }
+            ]
+        },
+        "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "The meta key to remove. A key WordPress marks as protected needs the capability's policy."
+        },
+        "value": {
+            "not": {
+                "enum": [null, "", false]
+            },
+            "description": "The value to remove. Omit it to remove the whole key. WordPress treats null, an empty string and false as no value, so those cannot name one row and are refused; delete the whole key instead."
+        }
+    }
+}

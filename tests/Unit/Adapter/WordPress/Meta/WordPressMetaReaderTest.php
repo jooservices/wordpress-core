@@ -24,6 +24,8 @@ final class WordPressMetaReaderTest extends TestCase
         $GLOBALS['joos_meta_reads'] = 0;
         $GLOBALS['joos_meta_unreadable'] = false;
         $GLOBALS['joos_meta_protected'] = [];
+        $GLOBALS['joos_meta_registered'] = [];
+        $GLOBALS['joos_meta_subtypes'] = [];
         $this->reader = new WordPressMetaReader();
     }
 
@@ -77,6 +79,64 @@ final class WordPressMetaReaderTest extends TestCase
         }
 
         self::assertSame(0, $GLOBALS['joos_meta_reads']);
+    }
+
+    public function testTheKeysCarryTheFlagsWordPressAnswersForEach(): void
+    {
+        $this->addObject('post', 7);
+        $GLOBALS['joos_meta'] = ['post' => [7 => [
+            'joos_first' => 'one',
+            'joos_page' => new \JoosMetaRows(['two', 'three']),
+            '_joos_hidden' => 'secret',
+        ]]];
+        $GLOBALS['joos_meta_registered'] = ['post' => [
+            '' => ['joos_first' => []],
+            'page' => ['joos_page' => []],
+        ]];
+        $GLOBALS['joos_meta_subtypes'] = ['post' => [7 => 'page']];
+
+        $keys = $this->reader->keys('post', 7);
+        $byKey = [];
+
+        foreach ($keys as $key) {
+            $byKey[$key->key] = [$key->registered, $key->protected];
+        }
+
+        self::assertSame([
+            'joos_first' => [true, false],
+            'joos_page' => [true, false],
+            '_joos_hidden' => [false, true],
+        ], $byKey);
+    }
+
+    public function testAnObjectWithoutMetaHasNoKeys(): void
+    {
+        $this->addObject('term', 7);
+
+        self::assertSame([], $this->reader->keys('term', 7));
+    }
+
+    public function testKeysForAnObjectThatDoesNotExistAreNotFound(): void
+    {
+        try {
+            $this->reader->keys('comment', 8);
+            self::fail('A missing object was listed as holding keys.');
+        } catch (ProblemException $missing) {
+            self::assertSame('joos.not_found', $missing->problemCode());
+        }
+    }
+
+    public function testAnUnreadableKeyListIsReportedAsNotFound(): void
+    {
+        $this->addObject('user', 7);
+        $GLOBALS['joos_meta_unreadable'] = true;
+
+        try {
+            $this->reader->keys('user', 7);
+            self::fail('A key list get_metadata refused was returned.');
+        } catch (ProblemException $missing) {
+            self::assertSame('joos.not_found', $missing->problemCode());
+        }
     }
 
     public function testProtectionIsWhateverWordPressSaysIncludingAKeyWithoutAnUnderscore(): void

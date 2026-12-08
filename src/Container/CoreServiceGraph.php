@@ -32,8 +32,10 @@ use JOOservices\Core\Http\Problem\ProblemRenderer;
 use JOOservices\Core\Identity\ActorResolver;
 use JOOservices\Core\Identity\PolicyAuthority;
 use JOOservices\Core\Kernel\KernelBootRegistrar;
+use JOOservices\Core\Meta\MetaDeleteHandler;
 use JOOservices\Core\Meta\MetaGetHandler;
 use JOOservices\Core\Meta\MetaKeyPolicy;
+use JOOservices\Core\Meta\MetaListHandler;
 use JOOservices\Core\Meta\MetaReader;
 use JOOservices\Core\Meta\MetaSetHandler;
 use JOOservices\Core\Meta\MetaWriter;
@@ -360,6 +362,20 @@ final class CoreServiceGraph
                 new ServiceDefinition(
                     MetaSetHandler::class,
                     MetaSetHandler::class,
+                    [
+                        new ServiceReference(MetaKeyPolicy::class),
+                        new ServiceReference(MetaWriter::class),
+                        new ServiceReference(Redactor::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    MetaListHandler::class,
+                    MetaListHandler::class,
+                    [new ServiceReference(MetaReader::class)],
+                ),
+                new ServiceDefinition(
+                    MetaDeleteHandler::class,
+                    MetaDeleteHandler::class,
                     [
                         new ServiceReference(MetaKeyPolicy::class),
                         new ServiceReference(MetaWriter::class),
