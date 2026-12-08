@@ -54,4 +54,17 @@ final class JobRepositoryTest extends TestCase
 
         self::assertSame(['wp_joos_jobs', 'failed', 50], $this->database->statements[1][1]);
     }
+
+    public function testOnlyFinishedUnleasedJobsPastTheWindowAreDeleted(): void
+    {
+        $this->database->affected = 2;
+
+        self::assertSame(2, $this->jobs->deleteFinishedOlderThan(30, 500));
+
+        [$sql, $arguments] = $this->database->statements[0];
+        self::assertStringContainsString('status IN (%s, %s)', $sql);
+        self::assertStringContainsString('updated_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)', $sql);
+        self::assertStringContainsString('(lease_until IS NULL OR lease_until < UTC_TIMESTAMP())', $sql);
+        self::assertSame(['wp_joos_jobs', 'completed', 'failed', 30, 500], $arguments);
+    }
 }

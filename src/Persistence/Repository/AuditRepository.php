@@ -23,6 +23,9 @@ final class AuditRepository
     private const BY_REQUEST = 'SELECT id, actor, capability, result, request_id, duration_ms, context, created_at'
         . ' FROM %i WHERE request_id = %s ORDER BY id ASC';
 
+    private const DELETE_OLDER = 'DELETE FROM %i WHERE created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)'
+        . ' ORDER BY id ASC LIMIT %d';
+
     public function __construct(private readonly Database $database)
     {
     }
@@ -72,6 +75,20 @@ final class AuditRepository
         return $this->database->rows(
             self::BY_REQUEST,
             [$this->database->table(CoreTables::AUDIT), $requestId],
+        );
+    }
+
+    /**
+     * Remove up to $limit rows written more than $days days ago, oldest first, so retention
+     * can keep the table bounded without one statement holding the table for long.
+     *
+     * @return int how many rows were removed
+     */
+    public function deleteOlderThan(int $days, int $limit): int
+    {
+        return $this->database->execute(
+            self::DELETE_OLDER,
+            [$this->database->table(CoreTables::AUDIT), $days, $limit],
         );
     }
 }

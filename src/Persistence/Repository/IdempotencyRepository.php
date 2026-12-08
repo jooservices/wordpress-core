@@ -30,6 +30,18 @@ final class IdempotencyRepository
 
     private const PURGE = 'DELETE FROM %i WHERE expires_at <= UTC_TIMESTAMP()';
 
+    /**
+     * A key a job in flight still carries is kept even when it is long expired: the job
+     * may yet be retried, and a retry that finds no record would run the work twice. A job
+     * is in flight unless it is finished and holds no lease, the same rule the job
+     * repository applies to its own rows.
+     */
+    private const DELETE_EXPIRED_UNREFERENCED = 'DELETE FROM %i'
+        . ' WHERE expires_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)'
+        . ' AND NOT EXISTS (SELECT 1 FROM %i WHERE %i.idempotency_key = %i.idempotency_key'
+        . ' AND NOT (%i.status IN (%s, %s) AND (%i.lease_until IS NULL OR %i.lease_until < UTC_TIMESTAMP())))'
+        . ' ORDER BY id ASC LIMIT %d';
+
     public function __construct(private readonly Database $database, private readonly CachePort $cache)
     {
     }
@@ -102,5 +114,35 @@ final class IdempotencyRepository
     private function cacheKey(string $scope, string $key): string
     {
         return $scope . '|' . $key;
+    }
+
+    /**
+     * Remove up to $limit records that expired more than $days days ago and that no job in
+     * flight refers to. The window runs from the expiry, not the creation, so a record is
+     * never removed while it can still answer a retry.
+     *
+     * @return int how many rows were removed
+     */
+    public function deleteExpiredUnreferenced(int $days, int $limit): int
+    {
+        $idempotency = $this->database->table(CoreTables::IDEMPOTENCY);
+        $jobs = $this->database->table(CoreTables::JOBS);
+
+        return $this->database->execute(
+            self::DELETE_EXPIRED_UNREFERENCED,
+            [
+                $idempotency,
+                $days,
+                $jobs,
+                $jobs,
+                $idempotency,
+                $jobs,
+                JobRepository::STATUS_COMPLETED,
+                JobRepository::STATUS_FAILED,
+                $jobs,
+                $jobs,
+                $limit,
+            ],
+        );
     }
 }

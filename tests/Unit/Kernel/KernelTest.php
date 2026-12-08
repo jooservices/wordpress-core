@@ -51,6 +51,7 @@ final class KernelTest extends TestCase
         $this->defineWordPressStubs();
         require_once __DIR__ . '/../Fixtures/RestRouteRecorder.php';
         $GLOBALS['joos_actions'] = [];
+        $GLOBALS['joos_scheduled'] = [];
         WpCliProbe::reset();
 
         self::assertFalse(Kernel::booted());
@@ -70,13 +71,15 @@ final class KernelTest extends TestCase
         // Core's own capabilities are registered by the boot itself, so every surface
         // carries them on a site with no module installed at all.
         self::assertSame(
-            ['joos core migrate', 'joos core doctor', 'joos core settings.get@v1'],
+            ['joos core migrate', 'joos core doctor', 'joos core retention:run', 'joos core settings.get@v1'],
             array_column(WpCliProbe::$commands, 0),
         );
         $actions = $GLOBALS['joos_actions'];
         self::assertIsArray($actions);
+        // Booting twice schedules once: the second boot is refused before it registers anything.
+        self::assertSame([['daily', 'joos_core_retention_run']], $GLOBALS['joos_scheduled']);
         self::assertSame(
-            ['admin_notices', 'admin_notices', 'admin_notices', 'rest_api_init'],
+            ['admin_notices', 'admin_notices', 'admin_notices', 'joos_core_retention_run', 'rest_api_init'],
             array_column($actions, 0),
         );
 
@@ -86,11 +89,11 @@ final class KernelTest extends TestCase
 
         self::assertInstanceOf(RuntimeContainer::class, Kernel::container());
         self::assertSame(
-            ['joos core migrate', 'joos core doctor', 'joos core settings.get@v1'],
+            ['joos core migrate', 'joos core doctor', 'joos core retention:run', 'joos core settings.get@v1'],
             array_column(WpCliProbe::$commands, 0),
         );
         self::assertSame(
-            ['admin_notices', 'admin_notices', 'admin_notices', 'rest_api_init'],
+            ['admin_notices', 'admin_notices', 'admin_notices', 'joos_core_retention_run', 'rest_api_init'],
             array_column((array) $GLOBALS['joos_actions'], 0),
         );
 
@@ -98,7 +101,7 @@ final class KernelTest extends TestCase
         $registry = Kernel::container()->get(CapabilityRegistry::class);
         self::assertInstanceOf(CapabilityRegistry::class, $registry);
         $registry->register(IdentityFixtures::contract('manage_options'), IdentityFixtures::handlerContainer());
-        $restHook = array_column($actions, 1)[3] ?? null;
+        $restHook = array_column($actions, 1)[4] ?? null;
         self::assertIsCallable($restHook);
 
         $restHook();
@@ -159,6 +162,24 @@ final class KernelTest extends TestCase
                 ): void
                 {
                     $GLOBALS['joos_actions'][] = [$hook_name, $callback, $priority, $accepted_args];
+                }
+                PHP,
+            );
+        }
+
+        if (!function_exists('wp_next_scheduled')) {
+            $this->defineFunction(
+                <<<'PHP'
+                function wp_next_scheduled(string $hook): int|false
+                {
+                    return false;
+                }
+
+                function wp_schedule_event(int $timestamp, string $recurrence, string $hook): bool
+                {
+                    $GLOBALS['joos_scheduled'][] = [$recurrence, $hook];
+
+                    return true;
                 }
                 PHP,
             );
