@@ -1,0 +1,19 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/roles/create-input.json",
+    "title": "role.create input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["slug", "name"],
+    "properties": {
+        "slug": {"type": "string", "pattern": "^[a-z0-9_-]+$", "minLength": 1, "maxLength": 64, "description": "The role's identifier, which users hold it by. It is never changed once the role exists."},
+        "name": {"type": "string", "minLength": 1, "maxLength": 191, "description": "The display name of the role."},
+        "capabilities": {
+            "type": ["object", "array"],
+            "maxItems": 0,
+            "propertyNames": {"pattern": "^[A-Za-z0-9_-]+$", "maxLength": 191},
+            "additionalProperties": {"type": "boolean"},
+            "description": "Capability name to whether it is granted. An empty array is accepted as the empty map, because a JSON body that is decoded to PHP arrays cannot tell the two apart."
+        }
+    }
+}

@@ -1,0 +1,17 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/roles/get-output.json",
+    "title": "role.get output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["slug", "name", "capabilities"],
+    "properties": {
+        "slug": {"type": "string", "description": "The role's identifier."},
+        "name": {"type": "string", "description": "The display name of the role."},
+        "capabilities": {
+            "type": "object",
+            "additionalProperties": {"type": "boolean"},
+            "description": "Capability name to whether it is granted, as WordPress stores it."
+        }
+    }
+}

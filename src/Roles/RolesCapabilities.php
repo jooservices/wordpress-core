@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace JOOservices\Core\Roles;
+
+use JOOservices\Core\Capability\Contract\AbilityExposure;
+use JOOservices\Core\Capability\Contract\CapabilityContract;
+use JOOservices\Core\Capability\Contract\CapabilityHandlerReference;
+use JOOservices\Core\Capability\Contract\CapabilityKey;
+use JOOservices\Core\Capability\Contract\ExposureFlags;
+use JOOservices\Core\Capability\Contract\IdempotencyRule;
+use JOOservices\Core\Capability\Contract\PolicyRequirement;
+use JOOservices\Core\Capability\Contract\SchemaReference;
+use JOOservices\Core\Capability\Contract\SideEffectClass;
+use JOOservices\Core\Capability\Contract\TransactionMode;
+use JOOservices\Core\Capability\Registry\CapabilityProvider;
+
+/**
+ * The role operations Core ships.
+ *
+ * WordPress exposes no REST route for a role, so these four are how a role is created or
+ * changed without PHP on the box. Reading needs list_users and every write needs
+ * promote_users, the capabilities WordPress itself asks before it lets someone see or
+ * change what users may do.
+ */
+final class RolesCapabilities implements CapabilityProvider
+{
+    /**
+     * @return list<CapabilityContract>
+     */
+    public static function contracts(): array
+    {
+        return [
+            self::contract(
+                'role.create@v1',
+                RoleCreateHandler::class,
+                'create',
+                'promote_users',
+                SideEffectClass::LOCAL_WRITE,
+                IdempotencyRule::NONE,
+            ),
+            self::contract(
+                'role.get@v1',
+                RoleGetHandler::class,
+                'get',
+                'list_users',
+                SideEffectClass::PURE,
+                IdempotencyRule::IDEMPOTENT,
+            ),
+            self::contract(
+                'role.update@v1',
+                RoleUpdateHandler::class,
+                'update',
+                'promote_users',
+                SideEffectClass::LOCAL_WRITE,
+                IdempotencyRule::IDEMPOTENT,
+            ),
+            self::contract(
+                'role.delete@v1',
+                RoleDeleteHandler::class,
+                'delete',
+                'promote_users',
+                SideEffectClass::LOCAL_WRITE,
+                IdempotencyRule::NONE,
+            ),
+        ];
+    }
+
+    private static function contract(
+        string $key,
+        string $handler,
+        string $schema,
+        string $policy,
+        SideEffectClass $sideEffect,
+        IdempotencyRule $idempotency,
+    ): CapabilityContract {
+        return new CapabilityContract(
+            CapabilityKey::fromString($key),
+            new CapabilityHandlerReference($handler),
+            new SchemaReference('schemas/roles/' . $schema . '-input.json'),
+            new SchemaReference('schemas/roles/' . $schema . '-output.json'),
+            new PolicyRequirement($policy),
+            $sideEffect,
+            TransactionMode::NONE,
+            $idempotency,
+            new ExposureFlags(true, new AbilityExposure(true, true), true),
+        );
+    }
+}

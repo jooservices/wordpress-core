@@ -18,6 +18,14 @@ if (!class_exists('WP_User')) {
         {
             $this->ID = $id;
         }
+
+        public function add_role(string $role): void
+        {
+        }
+
+        public function remove_role(string $role): void
+        {
+        }
     }
 }
 

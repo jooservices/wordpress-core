@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JOOservices\Core\Capability\Registry;
 
 use JOOservices\Core\Capability\Contract\CapabilityContract;
+use JOOservices\Core\Roles\RolesCapabilities;
 use JOOservices\Core\Settings\SettingsCapabilities;
 use Psr\Container\ContainerInterface;
 
@@ -28,6 +29,7 @@ final class CoreCapabilities
      */
     private const PROVIDERS = [
         SettingsCapabilities::class,
+        RolesCapabilities::class,
     ];
 
     /**

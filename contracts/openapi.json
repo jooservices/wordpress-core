@@ -122,6 +122,312 @@
                     }
                 }
             }
+        },
+        "/joos/v1/capabilities/role/create/v1": {
+            "post": {
+                "operationId": "role_create_v1",
+                "summary": "Invoke role.create@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/role_create_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/roles/create-input.json",
+                                "title": "role.create input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "slug",
+                                    "name"
+                                ],
+                                "properties": {
+                                    "slug": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9_-]+$",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "The role's identifier, which users hold it by. It is never changed once the role exists."
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The display name of the role."
+                                    },
+                                    "capabilities": {
+                                        "type": [
+                                            "object",
+                                            "array"
+                                        ],
+                                        "maxItems": 0,
+                                        "propertyNames": {
+                                            "pattern": "^[A-Za-z0-9_-]+$",
+                                            "maxLength": 191
+                                        },
+                                        "additionalProperties": {
+                                            "type": "boolean"
+                                        },
+                                        "description": "Capability name to whether it is granted. An empty array is accepted as the empty map, because a JSON body that is decoded to PHP arrays cannot tell the two apart."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/joos/v1/capabilities/role/get/v1": {
+            "get": {
+                "operationId": "role_get_v1",
+                "summary": "Invoke role.get@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/role_get_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[a-z0-9_-]+$",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "The role's identifier, which users hold it by. It is never changed once the role exists."
+                        }
+                    }
+                ]
+            }
+        },
+        "/joos/v1/capabilities/role/update/v1": {
+            "post": {
+                "operationId": "role_update_v1",
+                "summary": "Invoke role.update@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/role_update_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/roles/update-input.json",
+                                "title": "role.update input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "slug"
+                                ],
+                                "anyOf": [
+                                    {
+                                        "required": [
+                                            "name"
+                                        ]
+                                    },
+                                    {
+                                        "required": [
+                                            "capabilities"
+                                        ]
+                                    }
+                                ],
+                                "properties": {
+                                    "slug": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9_-]+$",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "The role's identifier, which users hold it by. It is never changed once the role exists."
+                                    },
+                                    "name": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The new display name. Left out, the name stays."
+                                    },
+                                    "capabilities": {
+                                        "type": [
+                                            "object",
+                                            "array"
+                                        ],
+                                        "maxItems": 0,
+                                        "propertyNames": {
+                                            "pattern": "^[A-Za-z0-9_-]+$",
+                                            "maxLength": 191
+                                        },
+                                        "additionalProperties": {
+                                            "type": "boolean"
+                                        },
+                                        "description": "The whole capability map of the role: a capability left out is removed. Left out, the capabilities stay. An empty array is accepted as the empty map."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/joos/v1/capabilities/role/delete/v1": {
+            "post": {
+                "operationId": "role_delete_v1",
+                "summary": "Invoke role.delete@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/role_delete_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/roles/delete-input.json",
+                                "title": "role.delete input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "slug"
+                                ],
+                                "properties": {
+                                    "slug": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9_-]+$",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "The role's identifier, which users hold it by. It is never changed once the role exists."
+                                    },
+                                    "reassign_to": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9_-]+$",
+                                        "minLength": 1,
+                                        "maxLength": 64,
+                                        "description": "The role to move the users to. Required when any user still holds the role being deleted; it must exist."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -237,6 +543,156 @@
                                 "changed": {
                                     "type": "boolean",
                                     "description": "False when the value was already the stored one, which is not a failure."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "role_create_v1": {
+                "description": "Successful invocation of role.create@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/roles/create-output.json",
+                            "title": "role.create output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "slug",
+                                "name",
+                                "capabilities"
+                            ],
+                            "properties": {
+                                "slug": {
+                                    "type": "string",
+                                    "description": "The role's identifier."
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "description": "The display name of the role."
+                                },
+                                "capabilities": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                        "type": "boolean"
+                                    },
+                                    "description": "Capability name to whether it is granted, as WordPress stores it."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "role_get_v1": {
+                "description": "Successful invocation of role.get@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/roles/get-output.json",
+                            "title": "role.get output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "slug",
+                                "name",
+                                "capabilities"
+                            ],
+                            "properties": {
+                                "slug": {
+                                    "type": "string",
+                                    "description": "The role's identifier."
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "description": "The display name of the role."
+                                },
+                                "capabilities": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                        "type": "boolean"
+                                    },
+                                    "description": "Capability name to whether it is granted, as WordPress stores it."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "role_update_v1": {
+                "description": "Successful invocation of role.update@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/roles/update-output.json",
+                            "title": "role.update output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "slug",
+                                "name",
+                                "capabilities"
+                            ],
+                            "properties": {
+                                "slug": {
+                                    "type": "string",
+                                    "description": "The role's identifier."
+                                },
+                                "name": {
+                                    "type": "string",
+                                    "description": "The display name of the role."
+                                },
+                                "capabilities": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                        "type": "boolean"
+                                    },
+                                    "description": "Capability name to whether it is granted, as WordPress stores it."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "role_delete_v1": {
+                "description": "Successful invocation of role.delete@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/roles/delete-output.json",
+                            "title": "role.delete output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "slug",
+                                "deleted",
+                                "reassigned",
+                                "reassigned_to"
+                            ],
+                            "properties": {
+                                "slug": {
+                                    "type": "string",
+                                    "description": "The role that was deleted."
+                                },
+                                "deleted": {
+                                    "type": "boolean",
+                                    "description": "Always true: a role that could not be deleted is refused, not reported."
+                                },
+                                "reassigned": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "How many users were moved to another role before the deletion."
+                                },
+                                "reassigned_to": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "The role the users were moved to, or null when none was asked for."
                                 }
                             }
                         }
