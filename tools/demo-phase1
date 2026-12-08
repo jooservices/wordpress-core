@@ -1,0 +1,265 @@
+#!/usr/bin/env bash
+# demo-phase1 - start a disposable WordPress, activate Core, and show the phase working.
+#
+# Usage:
+#   tools/demo-phase1
+#
+# Starts a loopback-only disposable WordPress with a unique Compose project, applies the Core
+# schema, and then calls Core's own capability over REST, as a WordPress ability and through
+# WP-CLI, prints a problem document for a refusal, the audit row each call left, and the
+# boundary gate's verdict on a deliberate violation. Removes its containers, volumes, network
+# and generated environment file on success or failure.
+# Changes state: ensures Composer dependencies are installed and creates/removes disposable
+# Docker resources.
+set -Eeuo pipefail
+
+usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
+die() { echo "demo-phase1: $*" >&2; exit "${2:-1}"; }
+heading() { printf '\n== %s ==\n' "$*"; }
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+	usage
+	exit 0
+fi
+[[ "$#" -eq 0 ]] || { usage; die 'This command does not accept arguments.' 2; }
+
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "$repo_root"
+
+for command in composer docker make python3; do
+	command -v "$command" >/dev/null 2>&1 || die "Required command not found: $command."
+done
+docker compose version >/dev/null || die 'Docker Compose is not available.'
+
+composer install --no-interaction --prefer-dist --no-progress
+
+mkdir -p "$repo_root/.tmp"
+run_dir="$(mktemp -d "$repo_root/.tmp/phase1-demo.XXXXXX")"
+env_file="$run_dir/env.test"
+project_name="joos-phase1-${BASHPID}-${RANDOM}"
+site_port=''
+cleanup_armed=0
+
+verify_teardown() {
+	local containers volumes networks port_free
+	local failure=0
+
+	if ! containers="$(docker ps -aq --filter "label=com.docker.compose.project=$project_name")"; then
+		printf 'Teardown verification: could not list containers for %s.\n' "$project_name" >&2
+		return 1
+	fi
+	if ! volumes="$(docker volume ls -q --filter "label=com.docker.compose.project=$project_name")"; then
+		printf 'Teardown verification: could not list volumes for %s.\n' "$project_name" >&2
+		return 1
+	fi
+	if ! networks="$(docker network ls -q --filter "label=com.docker.compose.project=$project_name")"; then
+		printf 'Teardown verification: could not list networks for %s.\n' "$project_name" >&2
+		return 1
+	fi
+
+	if [[ -n "$containers" || -n "$volumes" || -n "$networks" || -e "$env_file" ]]; then
+		printf 'Teardown verification: FAIL (project=%s; containers=%s; volumes=%s; networks=%s; env_file=%s).\n' \
+			"$project_name" "${containers:-none}" "${volumes:-none}" "${networks:-none}" \
+			"$([[ -e "$env_file" ]] && echo present || echo removed)" >&2
+		failure=1
+	fi
+
+	if [[ -n "$site_port" ]]; then
+		if python3 - "$site_port" <<'PY'
+import socket
+import sys
+
+sock = socket.socket()
+try:
+    sock.bind(("127.0.0.1", int(sys.argv[1])))
+except OSError:
+    raise SystemExit(1)
+finally:
+    sock.close()
+PY
+		then
+			port_free='yes'
+		else
+			port_free='no'
+			failure=1
+		fi
+	else
+		port_free='not allocated'
+	fi
+
+	if ((failure == 0)); then
+		printf 'Teardown verification: PASS (project=%s; containers=none; volumes=none; networks=none; env_file=removed; loopback_port=%s is free).\n' \
+			"$project_name" "$site_port"
+		return 0
+	fi
+
+	printf 'Teardown verification: FAIL (project=%s; loopback_port=%s free=%s).\n' \
+		"$project_name" "$site_port" "$port_free" >&2
+	return 1
+}
+
+finish() {
+	local status=$?
+	trap - EXIT
+	set +e
+
+	if ((cleanup_armed == 1)); then
+		printf 'Tearing down disposable project %s.\n' "$project_name"
+		if WP_TEST_ENV_FILE="$env_file" WP_TEST_PROJECT="$project_name" \
+			"$repo_root/tools/test-wordpress" down; then
+			verify_teardown || status=1
+		else
+			printf 'Teardown command failed for project %s.\n' "$project_name" >&2
+			status=1
+		fi
+	fi
+
+	if [[ -d "$run_dir" ]]; then
+		if ! rmdir "$run_dir"; then
+			printf 'demo-phase1: could not remove temporary directory %s.\n' "$run_dir" >&2
+			status=1
+		fi
+	fi
+	exit "$status"
+}
+trap finish EXIT
+
+export WP_TEST_ENV_FILE="$env_file"
+export WP_TEST_PROJECT="$project_name"
+export WP_TEST_PORT=auto
+export WP_TEST_WORDPRESS_IMAGE='wordpress:7.1.5-php8.5-apache'
+export WP_TEST_EXPECT_VERSION='7.1.5'
+
+cleanup_armed=1
+printf 'Starting disposable WordPress project %s on an automatically selected loopback port.\n' "$project_name"
+tools/test-wordpress up
+
+site_port="$(awk -F= '$1 == "WP_TEST_PORT" { print $2; exit }' "$env_file")"
+[[ "$site_port" =~ ^[0-9]+$ ]] || die 'The disposable site did not report a numeric loopback port.'
+export WP_TEST_PORT="$site_port"
+
+compose=(docker compose --project-name "$project_name" --env-file "$env_file" -f "$repo_root/compose.test.yaml")
+container_id="$("${compose[@]}" ps -q wordpress)"
+[[ -n "$container_id" ]] || die 'The disposable WordPress container is not running.'
+
+plugin_dir='/var/www/html/wp-content/plugins/jooservices-core'
+docker exec "$container_id" mkdir -p "$plugin_dir"
+docker cp "$repo_root/jooservices-core.php" "$container_id:$plugin_dir/jooservices-core.php"
+docker cp "$repo_root/src" "$container_id:$plugin_dir/src"
+docker cp "$repo_root/schemas" "$container_id:$plugin_dir/schemas"
+docker cp "$repo_root/vendor" "$container_id:$plugin_dir/vendor"
+docker exec "$container_id" chmod -R a+rX "$plugin_dir"
+
+# Run a PHP snippet inside the site, with WordPress loaded, and print what it echoes.
+site_eval() { docker exec -i "$container_id" php -d display_errors=1 -r "require '/var/www/html/wp-load.php'; $1"; }
+
+heading 'The schema before Core is activated'
+"${compose[@]}" run --rm wpcli wp plugin activate jooservices-core --skip-plugins=jooservices-core >/dev/null
+site_eval "require '$plugin_dir/vendor/autoload.php';
+\$pending = JOOservices\\Core\\Adapter\\WordPress\\Activation::pendingMigrations();
+echo 'Pending migrations: ', implode(', ', \$pending), PHP_EOL;
+global \$wpdb;
+\$tables = \$wpdb->get_col(\"SHOW TABLES LIKE '\" . \$wpdb->get_blog_prefix() . \"joos_%'\");
+echo 'Core tables present: ', \$tables === [] ? 'none' : implode(', ', \$tables), PHP_EOL;"
+
+heading 'wp joos core migrate'
+"${compose[@]}" run --rm wpcli wp joos core migrate
+
+heading 'The schema after the migration'
+site_eval "require '$plugin_dir/vendor/autoload.php';
+\$pending = JOOservices\\Core\\Adapter\\WordPress\\Activation::pendingMigrations();
+echo 'Pending migrations: ', \$pending === [] ? 'none' : implode(', ', \$pending), PHP_EOL;
+global \$wpdb;
+\$tables = \$wpdb->get_col(\"SHOW TABLES LIKE '\" . \$wpdb->get_blog_prefix() . \"joos_%'\");
+sort(\$tables);
+echo 'Core tables present: ', implode(', ', \$tables), PHP_EOL;"
+
+heading 'The capability Core ships, resolved from the registry by key and version'
+site_eval "do_action('plugins_loaded');
+\$registry = JOOservices\\Core\\Kernel\\Kernel::container()->get(JOOservices\\Core\\Capability\\Registry\\CapabilityRegistry::class);
+\$key = JOOservices\\Core\\Capability\\Contract\\CapabilityKey::fromString('settings.get@v1');
+\$contract = \$registry->resolve(\$key);
+echo 'key: ', \$contract->key->toString(), PHP_EOL;
+echo 'version: v', \$contract->key->version, PHP_EOL;
+echo 'handler: ', \$contract->handler->serviceId, PHP_EOL;
+echo 'input schema: ', \$contract->inputSchema->fileName, PHP_EOL;
+echo 'output schema: ', \$contract->outputSchema->fileName, PHP_EOL;
+echo 'required policy: ', \$contract->requiredPolicy->name, PHP_EOL;
+echo 'side effects: ', \$contract->sideEffectClass->value, PHP_EOL;
+echo 'exposed over: REST=', \$contract->exposure->rest ? 'yes' : 'no',
+    ', abilities=', \$contract->exposure->abilities->enabled ? 'yes' : 'no',
+    ', wp-cli=', \$contract->exposure->wpCli ? 'yes' : 'no', PHP_EOL;
+echo 'REST route: GET /wp-json/joos/v1', JOOservices\\Core\\Http\\CapabilityRoute::path(\$key), PHP_EOL;"
+
+heading 'An administrator and an application password, for the calls below'
+credentials="$(site_eval "add_filter('wp_is_application_passwords_available', '__return_true');
+\$login = 'joos-demo-' . wp_generate_password(6, false, false);
+\$id = wp_insert_user(['user_login' => \$login, 'user_pass' => wp_generate_password(24), 'user_email' => \$login . '@example.test', 'role' => 'administrator']);
+if (is_wp_error(\$id)) { fwrite(STDERR, \$id->get_error_message()); exit(1); }
+\$password = WP_Application_Passwords::create_new_application_password(\$id, ['name' => 'demo']);
+echo \$login, ' ', \$password[0];")"
+login="${credentials%% *}"
+password="${credentials#* }"
+printf 'Administrator: %s (application password created)\n' "$login"
+
+route="/wp-json/joos/v1/capabilities/settings/get/v1"
+heading "REST: GET http://127.0.0.1:$site_port$route?key=blogname"
+docker exec "$container_id" php -r "
+\$context = stream_context_create(['http' => ['method' => 'GET', 'ignore_errors' => true, 'header' => 'Authorization: Basic ' . base64_encode('$login:$password')]]);
+echo file_get_contents('http://127.0.0.1/$route?key=blogname', false, \$context), PHP_EOL;" 2>/dev/null \
+	|| docker exec "$container_id" sh -c "php -r \"\\\$c = stream_context_create(['http' => ['method' => 'GET', 'ignore_errors' => true, 'header' => 'Authorization: Basic ' . base64_encode('$login:$password')]]); echo file_get_contents('http://localhost$route?key=blogname', false, \\\$c), PHP_EOL;\""
+
+heading "Ability: GET /wp-json/wp-abilities/v1/abilities/joos/settings-get-v1/run?input[key]=blogname"
+docker exec "$container_id" php -r "
+\$context = stream_context_create(['http' => ['method' => 'GET', 'ignore_errors' => true, 'header' => 'Authorization: Basic ' . base64_encode('$login:$password')]]);
+echo file_get_contents('http://localhost/wp-json/wp-abilities/v1/abilities/joos/settings-get-v1/run?input%5Bkey%5D=blogname', false, \$context), PHP_EOL;"
+
+heading "WP-CLI: wp joos core settings.get@v1 --key=blogname --format=json --user=$login"
+"${compose[@]}" run --rm wpcli wp joos core 'settings.get@v1' --key=blogname --format=json --user="$login"
+
+heading 'WP-CLI without --user: there is no caller, so Core refuses'
+"${compose[@]}" run --rm wpcli wp joos core 'settings.get@v1' --key=blogname --format=json || true
+
+heading 'A refusal, as an RFC 9457 problem document'
+docker exec "$container_id" php -r "
+\$context = stream_context_create(['http' => ['method' => 'GET', 'ignore_errors' => true, 'header' => 'Authorization: Basic ' . base64_encode('$login:$password')]]);
+echo file_get_contents('http://localhost$route?key=siteurl', false, \$context), PHP_EOL;"
+
+heading 'What those calls left in the audit table'
+site_eval "require '$plugin_dir/vendor/autoload.php';
+\$repository = new JOOservices\\Core\\Persistence\\Repository\\AuditRepository(
+    new JOOservices\\Core\\Adapter\\WordPress\\Persistence\\WpdbDatabase()
+);
+printf(\"%-22s %-26s %-34s %s\n\", 'capability', 'result', 'request id', 'ms');
+foreach (array_reverse(\$repository->recentByCapability('settings.get@v1', 10)) as \$row) {
+    printf(\"%-22s %-26s %-34s %s\n\", \$row['capability'], \$row['result'], \$row['request_id'], \$row['duration_ms']);
+}"
+
+heading 'The boundary gate, on a deliberate violation'
+violation="$repo_root/src/DemoBoundaryViolation.php"
+cat >"$violation" <<'VIOLATION'
+<?php
+
+declare(strict_types=1);
+
+namespace JOOservices\Core;
+
+final class DemoBoundaryViolation
+{
+    public function name(): string
+    {
+        return get_bloginfo('name');
+    }
+}
+VIOLATION
+if make -C "$repo_root" boundary >/dev/null 2>&1; then
+	rm -f "$violation"
+	die 'The boundary gate accepted a WordPress call outside the adapter.'
+fi
+printf 'The gate refused a WordPress call outside the adapter, as it must.\n'
+make -C "$repo_root" boundary 2>&1 | grep -E 'WordPress|Failed asserting|FAILURES' | head -4 || true
+rm -f "$violation"
+make -C "$repo_root" boundary >/dev/null && printf 'With the violation removed the gate passes again.\n'
+
+heading 'Phase 1 evidence'
+printf 'Every command above, its output and the measurements are recorded in docs/evidence/phase-1.md.\n'

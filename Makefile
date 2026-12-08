@@ -38,6 +38,9 @@ smoke:
 phase0:
 	tools/demo-phase0
 
+phase1:
+	tools/demo-phase1
+
 # Branch coverage needs a driver with path-coverage support. pcov measures lines
 # only, so the run is refused rather than silently reporting line coverage alone.
 test-coverage:
