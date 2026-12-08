@@ -11,6 +11,32 @@ use PHPUnit\Framework\TestCase;
 
 final class RoleDeleteHandlerTest extends TestCase
 {
+    public function testTheAdministratorRoleIsNeverDeletedWhateverTheCallerAsks(): void
+    {
+        // WordPress has no way back from this: nobody would be left who could create the
+        // role again, from the admin screens or from this capability.
+        $roles = new InMemoryRoles(
+            [
+                'administrator' => new Role('administrator', 'Administrator', ['manage_options' => true]),
+                'subscriber' => new Role('subscriber', 'Subscriber', ['read' => true]),
+            ],
+            ['administrator' => [1]],
+        );
+        $handler = new RoleDeleteHandler($roles);
+        $asked = [['slug' => 'administrator'], ['slug' => 'administrator', 'reassign_to' => 'subscriber']];
+
+        foreach ($asked as $input) {
+            try {
+                $handler->handle($input);
+                self::fail('The administrator role was deleted.');
+            } catch (ProblemException $refusal) {
+                self::assertSame('joos.role.protected', $refusal->problemCode());
+            }
+        }
+
+        self::assertNotNull($roles->find('administrator'));
+    }
+
     public function testARoleNobodyHoldsIsDeletedWithNothingReassigned(): void
     {
         $roles = $this->site();

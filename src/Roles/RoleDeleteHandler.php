@@ -16,9 +16,20 @@ use JOOservices\Core\Error\ProblemException;
  * name the role to move them to, and the answer says how many were moved. Everything
  * that can be refused is checked before the first user is touched, so a refusal never
  * leaves the site half moved.
+ *
+ * The administrator role is never deleted. WordPress has no way back from that: there
+ * would be nobody left who could create it again, from the admin screens or from this
+ * capability, and a framework that can brick a site on one request is a liability
+ * whatever the caller asked for.
  */
 final readonly class RoleDeleteHandler implements CapabilityHandler
 {
+    /**
+     * The role WordPress itself depends on. Removing it leaves no one who can administer
+     * the site, including no one who could put it back.
+     */
+    private const PROTECTED = 'administrator';
+
     public function __construct(private Roles $roles)
     {
     }
@@ -28,6 +39,10 @@ final readonly class RoleDeleteHandler implements CapabilityHandler
         $members = RoleInput::members($input);
         $slug = RoleInput::text($members, 'slug');
         $target = RoleInput::optionalText($members, 'reassign_to');
+
+        if ($slug === self::PROTECTED) {
+            throw new ProblemException('joos.role.protected');
+        }
 
         if ($this->roles->find($slug) === null) {
             throw new ProblemException('joos.not_found');
