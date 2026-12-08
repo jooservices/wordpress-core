@@ -26,6 +26,26 @@ if (!class_exists('WP_User')) {
         public function remove_role(string $role): void
         {
         }
+
+        /**
+         * The capabilities the user holds in their own right. This fixture is the
+         * declaration PHPStan resolves for WP_User, so the members the capabilities
+         * adapter touches are declared here even though the tests that drive that
+         * adapter use the role fixture, which stores them.
+         *
+         * @var array<string, bool>
+         */
+        public array $caps = [];
+
+        public function add_cap(string $cap, bool $grant = true): void
+        {
+            $this->caps[$cap] = $grant;
+        }
+
+        public function remove_cap(string $cap): void
+        {
+            unset($this->caps[$cap]);
+        }
     }
 }
 

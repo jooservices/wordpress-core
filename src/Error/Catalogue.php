@@ -147,6 +147,11 @@ final class Catalogue
             'status' => 500,
             'detail' => 'The site refused to store that meta value.',
         ],
+        'joos.capability.not_held' => [
+            'title' => 'Capability not held by the caller',
+            'status' => 403,
+            'detail' => 'A capability can only be granted by someone who holds it.',
+        ],
     ];
 
     public static function has(string $code): bool

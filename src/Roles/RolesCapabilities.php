@@ -64,7 +64,27 @@ final class RolesCapabilities implements CapabilityProvider
                 SideEffectClass::LOCAL_WRITE,
                 IdempotencyRule::NONE,
             ),
+            // The two capability operations share one pair of schemas, because the
+            // request and the answer are the same shape whichever way the capability
+            // moves; which way is the handler behind it.
+            self::capabilityChange('capability.grant@v1', CapabilityChangeHandler::GRANT),
+            self::capabilityChange('capability.revoke@v1', CapabilityChangeHandler::REVOKE),
         ];
+    }
+
+    private static function capabilityChange(string $key, string $change): CapabilityContract
+    {
+        return new CapabilityContract(
+            CapabilityKey::fromString($key),
+            new CapabilityHandlerReference(CapabilityChangeHandler::class . '.' . $change),
+            new SchemaReference('schemas/capability/change-input.json'),
+            new SchemaReference('schemas/capability/change-output.json'),
+            new PolicyRequirement('promote_users'),
+            SideEffectClass::LOCAL_WRITE,
+            TransactionMode::NONE,
+            IdempotencyRule::IDEMPOTENT,
+            new ExposureFlags(true, new AbilityExposure(true, true), true),
+        );
     }
 
     private static function contract(

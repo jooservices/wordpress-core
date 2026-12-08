@@ -9,6 +9,7 @@ use JOOservices\Core\Capability\Contract\FieldPolicy;
 use JOOservices\Core\Capability\Contract\FieldRule;
 use JOOservices\Core\Capability\Contract\PolicyRequirement;
 use JOOservices\Core\Capability\Pipeline\ActorAuthentication;
+use JOOservices\Core\Capability\Pipeline\CallerUnderWay;
 use JOOservices\Core\Capability\Pipeline\CapabilityDispatcher;
 use JOOservices\Core\Capability\Pipeline\FieldPolicyExecution;
 use JOOservices\Core\Capability\Pipeline\PipelineResponse;
@@ -122,7 +123,7 @@ final class AuthenticationAndPolicyChainTest extends TestCase
 
         $dispatcher = new CapabilityDispatcher(
             $registry,
-            new ActorAuthentication(new FakeActorResolver($actor), $actors),
+            new ActorAuthentication(new FakeActorResolver($actor), $actors, new CallerUnderWay()),
             new PassValidation(),
             new PolicyEnforcement($actors, $authority),
             new FieldPolicyExecution($execution, $actors, $authority),

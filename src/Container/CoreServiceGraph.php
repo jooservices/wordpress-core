@@ -10,6 +10,7 @@ use JOOservices\Core\Audit\Redactor;
 use JOOservices\Core\Capability\Pagination\CursorSigner;
 use JOOservices\Core\Capability\Pagination\PagedExecution;
 use JOOservices\Core\Capability\Pipeline\ActorAuthentication;
+use JOOservices\Core\Capability\Pipeline\CallerUnderWay;
 use JOOservices\Core\Capability\Pipeline\AuditStage;
 use JOOservices\Core\Capability\Pipeline\AuthenticationStage;
 use JOOservices\Core\Capability\Pipeline\CapabilityDispatcher;
@@ -41,6 +42,8 @@ use JOOservices\Core\Persistence\Repository\IdempotencyRepository;
 use JOOservices\Core\Persistence\Repository\JobRepository;
 use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
 use JOOservices\Core\Persistence\Repository\TokenRepository;
+use JOOservices\Core\Roles\Capabilities;
+use JOOservices\Core\Roles\CapabilityChangeHandler;
 use JOOservices\Core\Roles\RoleCreateHandler;
 use JOOservices\Core\Roles\RoleDeleteHandler;
 use JOOservices\Core\Roles\RoleGetHandler;
@@ -111,10 +114,15 @@ final class CoreServiceGraph
                     'JOOservices\\Core\\Adapter\\WordPress\\Identity\\WordPressPolicyAuthority',
                 ),
                 new ServiceDefinition(ResolvedActors::class, ResolvedActors::class),
+                new ServiceDefinition(CallerUnderWay::class, CallerUnderWay::class),
                 new ServiceDefinition(
                     AuthenticationStage::class,
                     ActorAuthentication::class,
-                    [new ServiceReference(ActorResolver::class), new ServiceReference(ResolvedActors::class)],
+                    [
+                        new ServiceReference(ActorResolver::class),
+                        new ServiceReference(ResolvedActors::class),
+                        new ServiceReference(CallerUnderWay::class),
+                    ],
                 ),
                 new ServiceDefinition(
                     ValidationStage::class,
@@ -256,6 +264,12 @@ final class CoreServiceGraph
                     [new ServiceReference(Roles::class)],
                 ),
                 new ServiceDefinition(
+                    Capabilities::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Roles\\WordPressCapabilities',
+                ),
+                self::capabilityChange(CapabilityChangeHandler::GRANT),
+                self::capabilityChange(CapabilityChangeHandler::REVOKE),
+                new ServiceDefinition(
                     MetaReader::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Meta\\WordPressMetaReader',
                 ),
@@ -342,6 +356,25 @@ final class CoreServiceGraph
             ],
             'aliases' => [],
         ];
+    }
+
+    /**
+     * One of the two capability-change handlers. They differ only in the direction they
+     * move a capability, so the service id carries the direction and the handler is told
+     * which one it is; the contract's handler reference names the same id.
+     */
+    private static function capabilityChange(string $change): ServiceDefinition
+    {
+        return new ServiceDefinition(
+            CapabilityChangeHandler::class . '.' . $change,
+            CapabilityChangeHandler::class,
+            [
+                new ServiceReference(Capabilities::class),
+                new ServiceReference(CallerUnderWay::class),
+                new ServiceReference(PolicyAuthority::class),
+                $change,
+            ],
+        );
     }
 
     public static function schemaLoader(): SchemaLoader

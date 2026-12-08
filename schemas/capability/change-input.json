@@ -1,0 +1,27 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/capability/change-input.json",
+    "title": "capability change input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["capability"],
+    "properties": {
+        "capability": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "The capability to move, as WordPress names it."
+        },
+        "role": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "The role to change. Name this or a user, never both."
+        },
+        "user": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The user whose own capabilities change, leaving their roles alone."
+        }
+    }
+}

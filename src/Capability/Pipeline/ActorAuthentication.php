@@ -11,6 +11,7 @@ final class ActorAuthentication implements AuthenticationStage
     public function __construct(
         private readonly ActorResolver $resolver,
         private readonly ResolvedActors $actors,
+        private readonly CallerUnderWay $caller,
     ) {
     }
 
@@ -18,6 +19,9 @@ final class ActorAuthentication implements AuthenticationStage
     {
         $actor = $this->resolver->resolve();
         $this->actors->remember($context, $actor);
+        // The stages read the actor from the context they are given; a handler has no
+        // context, so the few that must know the caller read it here.
+        $this->caller->is($actor);
 
         if ($actor->isAnonymous() && !PublicAccess::allows($context->capability)) {
             return PipelineResponse::refusal('joos.unauthenticated');

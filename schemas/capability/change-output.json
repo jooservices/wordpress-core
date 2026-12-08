@@ -1,0 +1,30 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/capability/change-output.json",
+    "title": "capability change output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["target", "capability", "changed"],
+    "properties": {
+        "target": {
+            "enum": ["role", "user"],
+            "description": "What was changed, so a caller that sent either can read one answer."
+        },
+        "role": {
+            "type": "string",
+            "description": "The role that changed, when the target was a role."
+        },
+        "user": {
+            "type": "integer",
+            "description": "The user that changed, when the target was a user."
+        },
+        "capability": {
+            "type": "string",
+            "description": "The capability that was moved."
+        },
+        "changed": {
+            "type": "boolean",
+            "description": "False when it was already held, or already absent, which is not a failure."
+        }
+    }
+}

@@ -32,6 +32,7 @@ final class AuthenticationAndPolicyTest extends TestCase
         use JOOservices\Core\Capability\Contract\SideEffectClass;
         use JOOservices\Core\Capability\Contract\TransactionMode;
         use JOOservices\Core\Capability\Pipeline\ActorAuthentication;
+        use JOOservices\Core\Capability\Pipeline\CallerUnderWay;
         use JOOservices\Core\Capability\Pipeline\AuditStage;
         use JOOservices\Core\Capability\Pipeline\CapabilityDispatcher;
         use JOOservices\Core\Capability\Pipeline\ExecutionStage;
@@ -153,7 +154,7 @@ final class AuthenticationAndPolicyTest extends TestCase
 
             $dispatcher = new CapabilityDispatcher(
                 $registry,
-                new ActorAuthentication(new WordPressActorResolver($server), $actors),
+                new ActorAuthentication(new WordPressActorResolver($server), $actors, new CallerUnderWay()),
                 $validation,
                 new PolicyEnforcement($actors, $authority),
                 new FieldPolicyExecution($execution, $actors, $authority),

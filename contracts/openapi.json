@@ -429,6 +429,154 @@
                 }
             }
         },
+        "/joos/v1/capabilities/capability/grant/v1": {
+            "post": {
+                "operationId": "capability_grant_v1",
+                "summary": "Invoke capability.grant@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/capability_grant_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/capability/change-input.json",
+                                "title": "capability change input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "capability"
+                                ],
+                                "properties": {
+                                    "capability": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The capability to move, as WordPress names it."
+                                    },
+                                    "role": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The role to change. Name this or a user, never both."
+                                    },
+                                    "user": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "description": "The user whose own capabilities change, leaving their roles alone."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/joos/v1/capabilities/capability/revoke/v1": {
+            "post": {
+                "operationId": "capability_revoke_v1",
+                "summary": "Invoke capability.revoke@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/capability_revoke_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/capability/change-input.json",
+                                "title": "capability change input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "capability"
+                                ],
+                                "properties": {
+                                    "capability": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The capability to move, as WordPress names it."
+                                    },
+                                    "role": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "The role to change. Name this or a user, never both."
+                                    },
+                                    "user": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "description": "The user whose own capabilities change, leaving their roles alone."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/joos/v1/capabilities/meta/get/v1": {
             "get": {
                 "operationId": "meta_get_v1",
@@ -998,6 +1146,94 @@
                     }
                 }
             },
+            "capability_grant_v1": {
+                "description": "Successful invocation of capability.grant@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/capability/change-output.json",
+                            "title": "capability change output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "target",
+                                "capability",
+                                "changed"
+                            ],
+                            "properties": {
+                                "target": {
+                                    "enum": [
+                                        "role",
+                                        "user"
+                                    ],
+                                    "description": "What was changed, so a caller that sent either can read one answer."
+                                },
+                                "role": {
+                                    "type": "string",
+                                    "description": "The role that changed, when the target was a role."
+                                },
+                                "user": {
+                                    "type": "integer",
+                                    "description": "The user that changed, when the target was a user."
+                                },
+                                "capability": {
+                                    "type": "string",
+                                    "description": "The capability that was moved."
+                                },
+                                "changed": {
+                                    "type": "boolean",
+                                    "description": "False when it was already held, or already absent, which is not a failure."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "capability_revoke_v1": {
+                "description": "Successful invocation of capability.revoke@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/capability/change-output.json",
+                            "title": "capability change output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "target",
+                                "capability",
+                                "changed"
+                            ],
+                            "properties": {
+                                "target": {
+                                    "enum": [
+                                        "role",
+                                        "user"
+                                    ],
+                                    "description": "What was changed, so a caller that sent either can read one answer."
+                                },
+                                "role": {
+                                    "type": "string",
+                                    "description": "The role that changed, when the target was a role."
+                                },
+                                "user": {
+                                    "type": "integer",
+                                    "description": "The user that changed, when the target was a user."
+                                },
+                                "capability": {
+                                    "type": "string",
+                                    "description": "The capability that was moved."
+                                },
+                                "changed": {
+                                    "type": "boolean",
+                                    "description": "False when it was already held, or already absent, which is not a failure."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "meta_get_v1": {
                 "description": "Successful invocation of meta.get@v1",
                 "content": {
@@ -1295,7 +1531,7 @@
                 }
             },
             "Error403": {
-                "description": "Permission denied; Protected meta key; Setting not exposed",
+                "description": "Capability not held by the caller; Permission denied; Protected meta key; Setting not exposed",
                 "content": {
                     "application/problem+json": {
                         "schema": {
@@ -1308,6 +1544,7 @@
                                     "properties": {
                                         "code": {
                                             "enum": [
+                                                "joos.capability.not_held",
                                                 "joos.forbidden",
                                                 "joos.meta.protected",
                                                 "joos.setting.not_exposed"
