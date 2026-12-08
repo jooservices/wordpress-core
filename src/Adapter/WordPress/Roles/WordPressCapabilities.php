@@ -64,7 +64,12 @@ final readonly class WordPressCapabilities implements Capabilities
             return null;
         }
 
-        return $this->effective($user);
+        // The WP_User is unpacked here and the rest of the work is done on plain
+        // values. Three fixtures in this project declare their own WP_User, so a method
+        // typed on the class compiles to a different shape depending on which one is
+        // loaded, and the coverage of those shapes is merged into branches no test can
+        // reach. Plain arrays have one shape everywhere.
+        return self::sourcesOf($user->roles, $user->caps, $user->allcaps, $user->ID);
     }
 
     private function user(int $userId): ?WP_User
@@ -77,53 +82,36 @@ final readonly class WordPressCapabilities implements Capabilities
     /**
      * The user's effective capabilities, each with the source that grants it.
      *
-     * The three sources are told apart by where a capability appears. A capability in
-     * the user's own map is theirs; otherwise one in a role's map is the role's; a
-     * capability in neither but in the set the user_has_cap filter returned was added by
-     * a filter. The set itself is what WordPress would answer, because it is the same
-     * allcaps the filter is given, so no meta capability is reimplemented here.
+     * Two questions are answered here and they are not the same question. What a user
+     * holds is read from the maps: a capability in the user's own map is theirs,
+     * otherwise one in a role's map is the role's, and one in neither but in the set the
+     * user_has_cap filter returned was added by a filter. Whether WordPress will act on
+     * it is then asked of WordPress itself, once per candidate, because map_meta_cap
+     * denies capabilities that sit in the map all the same: manage_links while the links
+     * manager is off, unfiltered_upload without the constant that allows it, and
+     * whatever a plugin denies in its own rules. Reporting the map alone would tell a
+     * caller it may do something the next request refuses.
      *
+     * @param list<string> $roles the role slugs the user holds
+     * @param array<string, bool> $caps what was granted on the user itself
+     * @param array<string, bool> $allcaps what a role and a user produce together
      * @return array<string, 'role'|'user'|'filter'>
      */
-    private function effective(WP_User $user): array
+    private static function sourcesOf(array $roles, array $caps, array $allcaps, int $userId): array
     {
-        $roles = array_values($user->roles);
-
-        $roleCaps = [];
-        foreach ($roles as $slug) {
-            $role = \get_role((string) $slug);
-
-            if ($role === null) {
-                continue;
-            }
-
-            foreach ($role->capabilities as $capability => $granted) {
-                if ($granted) {
-                    $roleCaps[(string) $capability] = true;
-                }
-            }
-        }
-
-        // A user's own map holds what was granted on the user itself. The role names
-        // are stored beside those grants, so they are left out: a role is not a
-        // capability the user holds.
-        $ownCaps = [];
-        foreach ($user->caps as $capability => $granted) {
-            if ($granted && !in_array((string) $capability, $roles, true)) {
-                $ownCaps[(string) $capability] = true;
-            }
-        }
+        $roleCaps = self::fromRoles($roles);
+        $ownCaps = self::ownOf($caps, $roles);
 
         // The set WordPress itself would answer: the allcaps a role and a user produce,
         // widened or narrowed by whatever hooks user_has_cap, with no one capability in
         // question because the read answers the whole set.
-        $effective = \apply_filters('user_has_cap', $user->allcaps, [], [], $user);
-
+        $candidates = \apply_filters('user_has_cap', $allcaps, [], [], \get_userdata($userId));
         $sources = [];
-        foreach (is_array($effective) ? $effective : [] as $capability => $granted) {
+
+        foreach (is_array($candidates) ? $candidates : [] as $capability => $granted) {
             $name = (string) $capability;
 
-            if ($granted !== true || in_array($name, $roles, true)) {
+            if ($granted !== true || in_array($name, $roles, true) || !\user_can($userId, $name)) {
                 continue;
             }
 
@@ -133,5 +121,49 @@ final readonly class WordPressCapabilities implements Capabilities
         ksort($sources);
 
         return $sources;
+    }
+
+    /**
+     * What the roles grant. A role the site no longer defines contributes nothing.
+     *
+     * @param list<string> $roles
+     * @return array<string, true>
+     */
+    private static function fromRoles(array $roles): array
+    {
+        $granted = [];
+
+        foreach ($roles as $slug) {
+            $role = \get_role((string) $slug);
+
+            foreach ($role === null ? [] : $role->capabilities as $capability => $allowed) {
+                if ($allowed) {
+                    $granted[(string) $capability] = true;
+                }
+            }
+        }
+
+        return $granted;
+    }
+
+    /**
+     * What was granted on the user itself. WordPress keeps the user's role names in the
+     * same map, so they are left out: a role is not a capability the user holds.
+     *
+     * @param array<string, bool> $caps
+     * @param list<string> $roles
+     * @return array<string, true>
+     */
+    private static function ownOf(array $caps, array $roles): array
+    {
+        $own = [];
+
+        foreach ($caps as $capability => $granted) {
+            if ($granted && !in_array((string) $capability, $roles, true)) {
+                $own[(string) $capability] = true;
+            }
+        }
+
+        return $own;
     }
 }

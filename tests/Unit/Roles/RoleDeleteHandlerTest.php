@@ -6,6 +6,7 @@ namespace JOOservices\Core\Tests\Unit\Roles;
 
 use JOOservices\Core\Error\ProblemException;
 use JOOservices\Core\Roles\Role;
+use JOOservices\Core\Roles\EffectiveCapabilitiesCache;
 use JOOservices\Core\Roles\RoleDeleteHandler;
 use PHPUnit\Framework\TestCase;
 
@@ -22,7 +23,7 @@ final class RoleDeleteHandlerTest extends TestCase
             ],
             ['administrator' => [1]],
         );
-        $handler = new RoleDeleteHandler($roles);
+        $handler = self::handler($roles);
         $asked = [['slug' => 'administrator'], ['slug' => 'administrator', 'reassign_to' => 'subscriber']];
 
         foreach ($asked as $input) {
@@ -41,7 +42,7 @@ final class RoleDeleteHandlerTest extends TestCase
     {
         $roles = $this->site();
 
-        $answer = (new RoleDeleteHandler($roles))->handle(['slug' => 'unused']);
+        $answer = (self::handler($roles))->handle(['slug' => 'unused']);
 
         self::assertSame(['slug' => 'unused', 'deleted' => true, 'reassigned' => 0, 'reassigned_to' => null], $answer);
         self::assertNull($roles->find('unused'));
@@ -63,7 +64,7 @@ final class RoleDeleteHandlerTest extends TestCase
     {
         $roles = $this->site();
 
-        $answer = (new RoleDeleteHandler($roles))->handle(['slug' => 'shop_helper', 'reassign_to' => 'subscriber']);
+        $answer = (self::handler($roles))->handle(['slug' => 'shop_helper', 'reassign_to' => 'subscriber']);
 
         self::assertSame(
             ['slug' => 'shop_helper', 'deleted' => true, 'reassigned' => 2, 'reassigned_to' => 'subscriber'],
@@ -78,7 +79,7 @@ final class RoleDeleteHandlerTest extends TestCase
     {
         $roles = $this->site();
 
-        $answer = (new RoleDeleteHandler($roles))->handle(['slug' => 'unused', 'reassign_to' => 'subscriber']);
+        $answer = (self::handler($roles))->handle(['slug' => 'unused', 'reassign_to' => 'subscriber']);
 
         self::assertSame(
             ['slug' => 'unused', 'deleted' => true, 'reassigned' => 0, 'reassigned_to' => 'subscriber'],
@@ -138,10 +139,18 @@ final class RoleDeleteHandlerTest extends TestCase
     private function assertRefused(InMemoryRoles $roles, array $input, string $code): void
     {
         try {
-            (new RoleDeleteHandler($roles))->handle($input);
+            (self::handler($roles))->handle($input);
             self::fail('The role was deleted when it should have been refused.');
         } catch (ProblemException $refusal) {
             self::assertSame($code, $refusal->problemCode());
         }
+    }
+
+    /**
+     * The handler over a cache of its own, so each case starts with nothing remembered.
+     */
+    private static function handler(InMemoryRoles $roles): RoleDeleteHandler
+    {
+        return new RoleDeleteHandler($roles, new EffectiveCapabilitiesCache(new RecordingCachePort()));
     }
 }

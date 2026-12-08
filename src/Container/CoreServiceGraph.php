@@ -575,6 +575,7 @@ final class CoreServiceGraph
                         new ServiceReference(SchemaLoader::class),
                         new ServiceReference(CapabilityDispatcher::class),
                         new ServiceReference(PolicyAuthority::class),
+                        new ServiceReference(EffectiveCapabilitiesCache::class),
                     ],
                 ),
             ],

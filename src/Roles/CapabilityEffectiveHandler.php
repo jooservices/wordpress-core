@@ -8,6 +8,7 @@ use JOOservices\Core\Capability\Contract\CapabilityHandler;
 use JOOservices\Core\Capability\Contract\PolicyRequirement;
 use JOOservices\Core\Capability\Pipeline\CallerUnderWay;
 use JOOservices\Core\Error\ProblemException;
+use JOOservices\Core\Identity\Actor;
 use JOOservices\Core\Identity\PolicyAuthority;
 
 /**
@@ -49,8 +50,8 @@ final readonly class CapabilityEffectiveHandler implements CapabilityHandler
 
         $target = $this->targetUser(RoleInput::members($input), $actor->id);
 
-        if ($target !== $actor->id && !$this->authority->permits($actor, new PolicyRequirement(self::OTHER_USER_POLICY))) {
-            throw new ProblemException('joos.forbidden');
+        if ($target !== $actor->id) {
+            $this->requireTheCallerMayReadAnotherUser($actor);
         }
 
         $cached = $this->cache->lookup($target);
@@ -68,6 +69,18 @@ final readonly class CapabilityEffectiveHandler implements CapabilityHandler
         $this->cache->remember($target, $effective);
 
         return $this->answer($target, $effective);
+    }
+
+    /**
+     * Reading somebody else is what list_users exists for. It is asked here rather than
+     * on the contract, because the policy stage runs before the handler and a contract
+     * that required it would refuse a subscriber reading its own capabilities too.
+     */
+    private function requireTheCallerMayReadAnotherUser(Actor $actor): void
+    {
+        if (!$this->authority->permits($actor, new PolicyRequirement(self::OTHER_USER_POLICY))) {
+            throw new ProblemException('joos.forbidden');
+        }
     }
 
     /**

@@ -47,6 +47,16 @@ final class InMemoryCapabilities implements Capabilities
             : null;
     }
 
+    /**
+     * What the site would say the user holds in effect, as the test set it up.
+     *
+     * @return array<string, 'role'|'user'|'filter'>|null
+     */
+    public function effectiveFor(int $userId): ?array
+    {
+        return $this->effective[$userId] ?? null;
+    }
+
     public function grantToRole(string $slug, string $capability): void
     {
         $this->writes[] = 'grant:role:' . $slug . ':' . $capability;

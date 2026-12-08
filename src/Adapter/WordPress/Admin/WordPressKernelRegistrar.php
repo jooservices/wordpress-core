@@ -7,6 +7,7 @@ namespace JOOservices\Core\Adapter\WordPress\Admin;
 use JOOservices\Core\Adapter\WordPress\Cli\WpCliRegistrar;
 use JOOservices\Core\Adapter\WordPress\Rest\CapabilityRestRegistrar;
 use JOOservices\Core\Adapter\WordPress\Retention\RetentionSchedule;
+use JOOservices\Core\Adapter\WordPress\Roles\EffectiveCapabilitiesInvalidation;
 use JOOservices\Core\Adapter\WordPress\Abilities\AbilityDefinition;
 use JOOservices\Core\Adapter\WordPress\Abilities\WordPressAbilities;
 use JOOservices\Core\Adapter\WordPress\Cli\Capability\CapabilityCliRegistrar;
@@ -16,6 +17,7 @@ use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Capability\Registry\CoreCapabilities;
 use JOOservices\Core\Capability\Schema\SchemaLoader;
 use JOOservices\Core\Identity\PolicyAuthority;
+use JOOservices\Core\Roles\EffectiveCapabilitiesCache;
 use LogicException;
 use JOOservices\Core\Kernel\KernelBootRegistrar;
 use Psr\Container\ContainerInterface;
@@ -35,6 +37,7 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
         private readonly SchemaLoader $schemas,
         private readonly CapabilityDispatcher $dispatcher,
         private readonly PolicyAuthority $authority,
+        private readonly EffectiveCapabilitiesCache $effectiveCapabilities,
     ) {
     }
 
@@ -58,6 +61,9 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
         ContainerNotCompiledNotice::registerOnSite($containerCompiled);
         WpCliRegistrar::register();
         RetentionSchedule::register();
+        // WordPress is not the only writer of who holds what, so the cached effective
+        // capabilities are dropped on its own user events too.
+        (new EffectiveCapabilitiesInvalidation($this->effectiveCapabilities))->listen();
         CapabilityRestRegistrar::register($container);
         CapabilityCliRegistrar::register($this->registry->contracts(), $this->schemas, $this->dispatcher);
 

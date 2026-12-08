@@ -32,7 +32,24 @@ final readonly class EffectiveCapabilitiesCache
     {
         $cached = $this->cache->get(self::GROUP, (string) $userId);
 
-        return is_array($cached) ? $cached : null;
+        if (!is_array($cached)) {
+            return null;
+        }
+
+        // Anything the cache hands back that is not the shape this class stored is read
+        // as a miss: an entry another writer left under this group is not an answer
+        // about what a user may do, and recomputing is always safe.
+        $answer = [];
+
+        foreach ($cached as $capability => $source) {
+            if (!is_string($capability) || !in_array($source, ['role', 'user', 'filter'], true)) {
+                return null;
+            }
+
+            $answer[$capability] = $source;
+        }
+
+        return $answer;
     }
 
     /**
