@@ -80,13 +80,13 @@ final class SchemaValidation implements ValidationStage
         $value = array_key_exists('value', $input) ? $input['value'] : null;
         $schema = $this->schemas->compileInline($declared, 'declared-meta/' . $objectType . '/' . $key . '.json');
 
-        return array_map(
+        return array_values(array_map(
             static fn (Violation $violation): Violation => new Violation(
                 $violation->pointer === '' ? '/value' : '/value' . $violation->pointer,
                 $violation->message,
             ),
             $this->validator->validate($value, $schema),
-        );
+        ));
     }
 
     /**

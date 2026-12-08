@@ -280,6 +280,69 @@ final class SafeModuleBootTest extends TestCase
         self::assertSame(['broken', 'healthy'], $started);
     }
 
+    public function testAC1AndAC3AnAcceptedModuleRegistersItsMetaForValidationAndWithThePlatform(): void
+    {
+        $module = $this->module('billing', '1.0.0', 'joos_billing_rows');
+        $this->rewrite($module->manifestFile, [
+            'owns' => [
+                'tables' => ['joos_billing_rows'],
+                'meta' => [[
+                    'key' => 'invoice_total',
+                    'object_type' => 'post',
+                    'single' => true,
+                    'schema' => ['type' => 'integer'],
+                ]],
+            ],
+        ]);
+
+        $this->boot->boot([$module]);
+
+        // Both halves happen together: a key validated but unregistered would not be
+        // reported as registered, and one registered but unvalidated would take anything.
+        self::assertSame(['post/invoice_total'], $this->metaRegistrar->keys());
+        self::assertSame('integer', $this->metaSchemas->schemaFor('post', 'invoice_total')->type ?? null);
+    }
+
+    public function testAModuleThatIsRefusedRegistersNoMetaAtAll(): void
+    {
+        $module = $this->module('billing', '1.0.0', 'joos_billing_rows');
+        $this->rewrite($module->manifestFile, [
+            'core' => '^9.0',
+            'owns' => [
+                'tables' => ['joos_billing_rows'],
+                'meta' => [[
+                    'key' => 'invoice_total',
+                    'object_type' => 'post',
+                    'single' => true,
+                    'schema' => ['type' => 'integer'],
+                ]],
+            ],
+        ]);
+
+        $this->boot->boot([$module]);
+
+        self::assertSame([], $this->metaRegistrar->keys());
+        self::assertNull($this->metaSchemas->schemaFor('post', 'invoice_total'));
+    }
+
+    public function testAHostWithNoMetaRegistriesStillBootsItsModules(): void
+    {
+        // A registry a host does not hold means it declares no meta of its own; it must
+        // not mean the site's modules quietly stop booting.
+        $boot = new SafeModuleBoot(
+            new ModuleStateRepository($this->database, new ArrayCache()),
+            new CapabilityRegistry(),
+            '0.1.0',
+        );
+
+        $boot->boot([$this->module('billing', '1.0.0', 'joos_billing_rows')]);
+
+        self::assertSame(
+            [['wp_joos_module_state', 'billing', 'active', '1.0.0', '']],
+            $this->saves(),
+        );
+    }
+
     /**
      * @param null|callable(): void $start
      */

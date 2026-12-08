@@ -68,4 +68,26 @@ final class ClaimLedgerTest extends TestCase
         self::assertNull($empty->tableOwner('joos_invoices'));
         self::assertNull($empty->capabilityOwner('invoice.issue@v1'));
     }
+
+    public function testAC4ADeclaredMetaKeyHasAnOwnerPerObjectType(): void
+    {
+        $core = ClaimLedger::core();
+        $module = new ModuleManifest(
+            'billing',
+            '1.0.0',
+            '*',
+            '^8.3',
+            [],
+            [],
+            [],
+            [new MetaKeyDeclaration('invoice_total', 'post', true, (object) ['type' => 'integer'])],
+        );
+
+        $next = $core->withModule($module);
+
+        self::assertNull($core->metaOwner('post', 'invoice_total'));
+        self::assertSame('billing', $next->metaOwner('post', 'invoice_total'));
+        // The same key on another object type is a different claim.
+        self::assertNull($next->metaOwner('term', 'invoice_total'));
+    }
 }

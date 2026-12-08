@@ -7,6 +7,7 @@ namespace JOOservices\Core\Adapter\WordPress\Meta;
 use JOOservices\Core\Error\ProblemException;
 use JOOservices\Core\Meta\MetaKeyDeclaration;
 use JOOservices\Core\Meta\MetaKeyRegistrar;
+use stdClass;
 
 /**
  * Registers a declared meta key through WordPress's own register_meta call.
@@ -37,11 +38,11 @@ final readonly class WordPressMetaKeyRegistrar implements MetaKeyRegistrar
      * no type at all, falls back to "string", WordPress's own default, because the schema
      * already constrains the value and the type is only what WordPress stores it as.
      *
-     * @param array<string, mixed> $schema
+     * The schema is the decoded document, so its keywords are properties of an object.
      */
-    private function type(array $schema): string
+    private function type(stdClass $schema): string
     {
-        $type = $schema['type'] ?? null;
+        $type = $schema->type ?? null;
 
         return is_string($type)
             && in_array($type, ['string', 'boolean', 'integer', 'number', 'array', 'object'], true)

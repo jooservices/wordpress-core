@@ -182,6 +182,11 @@ final class Catalogue
             'status' => 403,
             'detail' => 'cache.flush is off until the site defines JOOS_CACHE_FLUSH as true.',
         ],
+        'joos.module.meta_collision' => [
+            'title' => 'Meta key already claimed',
+            'status' => 409,
+            'detail' => 'The module declares a meta key for an object type another owner already holds.',
+        ],
     ];
 
     public static function has(string $code): bool

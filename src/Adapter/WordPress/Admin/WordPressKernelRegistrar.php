@@ -38,6 +38,8 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
         private readonly SchemaLoader $schemas,
         private readonly CapabilityDispatcher $dispatcher,
         private readonly PolicyAuthority $authority,
+        private readonly MetaKeySchemas $metaKeys,
+        private readonly MetaKeyRegistrar $metaRegistrar,
     ) {
     }
 
@@ -53,7 +55,7 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
         // that throws must not stop Core answering, and before any surface is wired,
         // because each surface generates itself from what the registry holds then.
         CoreCapabilities::registerInto($this->registry, $container);
-        $this->registerCoreMetaKeys($container);
+        $this->registerCoreMetaKeys();
         (new WordPressModuleBoot())->boot($container);
 
         PendingMigrationNotice::registerOnSite();
@@ -80,18 +82,11 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
      * registered in meta.list even when no module is installed. They are filled into the
      * shared schema registry and handed to the platform registrar together.
      */
-    private function registerCoreMetaKeys(ContainerInterface $container): void
+    private function registerCoreMetaKeys(): void
     {
-        $metaKeys = $container->get(MetaKeySchemas::class);
-        $registrar = $container->get(MetaKeyRegistrar::class);
-
-        if (!$metaKeys instanceof MetaKeySchemas || !$registrar instanceof MetaKeyRegistrar) {
-            return;
-        }
-
         foreach (CoreMetaKeys::declared() as $declaration) {
-            $metaKeys->register($declaration);
-            $registrar->register($declaration);
+            $this->metaKeys->register($declaration);
+            $this->metaRegistrar->register($declaration);
         }
     }
 }

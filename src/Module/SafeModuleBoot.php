@@ -28,8 +28,8 @@ final class SafeModuleBoot
         private readonly ModuleStateRepository $states,
         private readonly CapabilityRegistry $capabilities,
         private readonly string $coreVersion,
-        private readonly MetaKeySchemas $metaKeys,
-        private readonly MetaKeyRegistrar $metaRegistrar,
+        private readonly ?MetaKeySchemas $metaKeys = null,
+        private readonly ?MetaKeyRegistrar $metaRegistrar = null,
     ) {
     }
 
@@ -98,6 +98,13 @@ final class SafeModuleBoot
      */
     private function registerMeta(ModuleManifest $manifest): void
     {
+        if ($this->metaKeys === null || $this->metaRegistrar === null) {
+            // A host that holds neither registry declares no meta of its own either, so
+            // there is nothing to record. The modules still boot: a missing registry
+            // must not quietly stop a site's modules from starting.
+            return;
+        }
+
         foreach ($manifest->meta as $declaration) {
             $this->metaKeys->register($declaration);
             $this->metaRegistrar->register($declaration);

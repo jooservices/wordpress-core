@@ -78,12 +78,6 @@
         "detail": "The module claims a table another owner already holds."
     },
     {
-        "code": "joos.module.meta_collision",
-        "title": "Meta key already claimed",
-        "status": 409,
-        "detail": "The module declares a meta key for an object type another owner already holds."
-    },
-    {
         "code": "joos.module.malformed",
         "title": "Malformed module manifest",
         "status": 422,
@@ -202,5 +196,11 @@
         "title": "Cache flushing is disabled",
         "status": 403,
         "detail": "cache.flush is off until the site defines JOOS_CACHE_FLUSH as true."
+    },
+    {
+        "code": "joos.module.meta_collision",
+        "title": "Meta key already claimed",
+        "status": 409,
+        "detail": "The module declares a meta key for an object type another owner already holds."
     }
 ]

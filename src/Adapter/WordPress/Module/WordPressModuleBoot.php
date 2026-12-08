@@ -55,15 +55,12 @@ final class WordPressModuleBoot
 
         $states = $container->get(ModuleStateRepository::class);
         $capabilities = $container->get(CapabilityRegistry::class);
-        $metaKeys = $container->get(MetaKeySchemas::class);
-        $metaRegistrar = $container->get(MetaKeyRegistrar::class);
+        $metaKeys = $container->has(MetaKeySchemas::class) ? $container->get(MetaKeySchemas::class) : null;
+        $metaRegistrar = $container->has(MetaKeyRegistrar::class)
+            ? $container->get(MetaKeyRegistrar::class)
+            : null;
 
-        if (
-            !$states instanceof ModuleStateRepository
-            || !$capabilities instanceof CapabilityRegistry
-            || !$metaKeys instanceof MetaKeySchemas
-            || !$metaRegistrar instanceof MetaKeyRegistrar
-        ) {
+        if (!$states instanceof ModuleStateRepository || !$capabilities instanceof CapabilityRegistry) {
             return;
         }
 
@@ -75,8 +72,8 @@ final class WordPressModuleBoot
             $states,
             $capabilities,
             CoreVersion::fromPluginHeader($this->pluginFile()),
-            $metaKeys,
-            $metaRegistrar,
+            $metaKeys instanceof MetaKeySchemas ? $metaKeys : null,
+            $metaRegistrar instanceof MetaKeyRegistrar ? $metaRegistrar : null,
         );
         $boot->boot($this->order($container)->order($registry));
     }

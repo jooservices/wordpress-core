@@ -8,6 +8,8 @@ declare(strict_types=1);
  * value that is already stored. An integer answer is a key that was added.
  */
 
+require_once __DIR__ . '/meta-registration.php';
+
 if (!class_exists('WP_Post', false)) {
     class WP_Post
     {
@@ -201,25 +203,6 @@ function get_metadata(string $metaType, int $objectId, string $metaKey = '', boo
     $rows = joos_meta_rows($values[$metaKey]);
 
     return $single ? (array_key_exists(0, $rows) ? $rows[0] : '') : $rows;
-}
-
-/**
- * @return array<string, mixed>
- */
-function get_registered_meta_keys(string $objectType, string $objectSubtype = ''): array
-{
-    $registered = $GLOBALS['joos_meta_registered'] ?? [];
-    $bySubtype = is_array($registered) ? ($registered[$objectType] ?? []) : [];
-    $keys = is_array($bySubtype) ? ($bySubtype[$objectSubtype] ?? []) : [];
-    $answer = [];
-
-    foreach (is_array($keys) ? $keys : [] as $key => $definition) {
-        if (is_string($key)) {
-            $answer[$key] = $definition;
-        }
-    }
-
-    return $answer;
 }
 
 function get_object_subtype(string $objectType, int $objectId): string

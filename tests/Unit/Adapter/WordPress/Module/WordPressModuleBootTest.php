@@ -12,6 +12,9 @@ use JOOservices\Core\Module\ModuleBootOrder;
 use JOOservices\Core\Module\ModuleRegistrar;
 use JOOservices\Core\Module\ModuleRegistry;
 use JOOservices\Core\Persistence\Database;
+use JOOservices\Core\Meta\MetaKeyRegistrar;
+use JOOservices\Core\Meta\MetaKeySchemas;
+use JOOservices\Core\Tests\Unit\Module\RecordingMetaKeyRegistrar;
 use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
 use JOOservices\Core\Tests\Unit\Module\HookRecorder;
 use JOOservices\Core\Tests\Unit\Fixtures\ArrayCache;
@@ -195,8 +198,80 @@ final class WordPressModuleBootTest extends TestCase
         return $path;
     }
 
+    public function testAC1TheMetaRegistriesOfTheContainerAreTheOnesTheModulesFill(): void
+    {
+        $schemas = new MetaKeySchemas();
+        $registrar = new RecordingMetaKeyRegistrar();
+        $manifest = $this->manifest('billing', 'joos_billing_rows');
+        $this->declareMeta($manifest);
+        $modules = new ModuleRegistrar();
+        $modules->register('billing', $manifest);
+        ActiveModuleSet::remember($modules->close());
+
+        (new WordPressModuleBoot())->boot($this->container(new ScriptedDatabase(), [
+            MetaKeySchemas::class => $schemas,
+            MetaKeyRegistrar::class => $registrar,
+        ]));
+
+        self::assertSame(['post/invoice_total'], $registrar->keys());
+        self::assertSame('integer', $schemas->schemaFor('post', 'invoice_total')->type ?? null);
+    }
+
+    public function testAContainerWithoutTheMetaRegistriesStillBootsItsModules(): void
+    {
+        // They are Core's own services, but a host that does not hold them declares no
+        // meta rather than losing its modules.
+        $booted = false;
+        $manifest = $this->manifest('billing', 'joos_billing_rows');
+        $modules = new ModuleRegistrar();
+        $modules->register('billing', $manifest, static function () use (&$booted): void {
+            $booted = true;
+        });
+        ActiveModuleSet::remember($modules->close());
+
+        (new WordPressModuleBoot())->boot($this->container(new ScriptedDatabase()));
+
+        self::assertTrue($booted);
+    }
+
+    public function testMetaRegistriesOfTheWrongTypeAreIgnored(): void
+    {
+        $booted = false;
+        $manifest = $this->manifest('billing', 'joos_billing_rows');
+        $modules = new ModuleRegistrar();
+        $modules->register('billing', $manifest, static function () use (&$booted): void {
+            $booted = true;
+        });
+        ActiveModuleSet::remember($modules->close());
+
+        (new WordPressModuleBoot())->boot($this->container(new ScriptedDatabase(), [
+            MetaKeySchemas::class => new ArrayCache(),
+            MetaKeyRegistrar::class => new ArrayCache(),
+        ]));
+
+        self::assertTrue($booted);
+    }
+
     /**
-     * @param array<string, object> $replacements
+     * Rewrites a written manifest so it declares one meta key.
+     */
+    private function declareMeta(string $manifest): void
+    {
+        $decoded = json_decode((string) file_get_contents($manifest), true);
+        $decoded = is_array($decoded) ? $decoded : [];
+        $owns = is_array($decoded['owns'] ?? null) ? $decoded['owns'] : [];
+        $owns['meta'] = [[
+            'key' => 'invoice_total',
+            'object_type' => 'post',
+            'single' => true,
+            'schema' => ['type' => 'integer'],
+        ]];
+        $decoded['owns'] = $owns;
+        file_put_contents($manifest, (string) json_encode($decoded, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * @param array<class-string, object> $replacements
      */
     private function container(Database $database, array $replacements = []): ContainerInterface
     {

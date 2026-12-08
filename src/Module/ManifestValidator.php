@@ -229,6 +229,11 @@ final class ManifestValidator
                 $this->refuse(sprintf(ManifestException::FIELD_TYPE, 'owns.meta'), ManifestException::CODE_MALFORMED);
             }
 
+            // A member nobody declared is refused here as it is everywhere else in the
+            // manifest: a typo in a key's declaration must not be read as a key with a
+            // default, which is what silently ignoring it would do.
+            $this->rejectUnknown($item, ['key', 'object_type', 'single', 'schema'], 'owns.meta');
+
             $meta[] = new MetaKeyDeclaration(
                 $this->metaString($item, 'key'),
                 $this->metaObjectType($item),
