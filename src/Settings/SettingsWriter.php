@@ -18,4 +18,11 @@ interface SettingsWriter
      * stores what was already there changed nothing, which is not a failure.
      */
     public function write(string $key, mixed $value): bool;
+
+    /**
+     * Removes the stored setting and answers whether there was one to remove. A key
+     * the site does not hold answers false, which is the absence itself and not a
+     * failure of the removal.
+     */
+    public function delete(string $key): bool;
 }

@@ -37,3 +37,27 @@ function update_option(string $option, mixed $value): bool
 
     return true;
 }
+
+/**
+ * Stands in for delete_option. It answers false both when the name is refused and
+ * when the option is not stored, exactly as a deletion WordPress did not perform.
+ */
+function delete_option(string $option): bool
+{
+    $refused = $GLOBALS['joos_options_refuse'] ?? [];
+
+    if (is_array($refused) && in_array($option, $refused, true)) {
+        return false;
+    }
+
+    $options = $GLOBALS['joos_options'] ?? [];
+
+    if (!is_array($options) || !array_key_exists($option, $options)) {
+        return false;
+    }
+
+    unset($options[$option]);
+    $GLOBALS['joos_options'] = $options;
+
+    return true;
+}

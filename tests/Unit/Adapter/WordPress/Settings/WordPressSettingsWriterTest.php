@@ -50,4 +50,55 @@ final class WordPressSettingsWriterTest extends TestCase
             throw $failure;
         }
     }
+
+    public function testAStoredSettingIsRemoved(): void
+    {
+        require_once __DIR__ . '/../../../Fixtures/options.php';
+        $GLOBALS['joos_options'] = ['blogname' => 'Ada', 'blogdescription' => ''];
+
+        self::assertTrue((new WordPressSettingsWriter())->delete('blogname'));
+        $stored = $GLOBALS['joos_options'];
+        self::assertIsArray($stored);
+        self::assertArrayNotHasKey('blogname', $stored);
+        self::assertSame('', $stored['blogdescription']);
+    }
+
+    public function testAStoredFalseIsRemovedRatherThanReadAsAbsence(): void
+    {
+        require_once __DIR__ . '/../../../Fixtures/options.php';
+        $GLOBALS['joos_options'] = ['show_avatars' => false];
+
+        // WordPress answers false for a missing option. A stored false is a value, and
+        // treating it as absence would refuse to remove it and report it missing.
+        self::assertTrue((new WordPressSettingsWriter())->delete('show_avatars'));
+        $stored = $GLOBALS['joos_options'];
+        self::assertIsArray($stored);
+        self::assertArrayNotHasKey('show_avatars', $stored);
+    }
+
+    public function testAnOptionTheSiteDoesNotStoreIsReportedAsAbsence(): void
+    {
+        require_once __DIR__ . '/../../../Fixtures/options.php';
+        $GLOBALS['joos_options'] = ['blogname' => 'Ada'];
+
+        self::assertFalse((new WordPressSettingsWriter())->delete('blogdescription'));
+        self::assertSame(['blogname' => 'Ada'], $GLOBALS['joos_options']);
+    }
+
+    public function testARefusedRemovalIsNotReportedAsAbsence(): void
+    {
+        require_once __DIR__ . '/../../../Fixtures/options.php';
+        $GLOBALS['joos_options'] = ['blogname' => 'Ada'];
+        $GLOBALS['joos_options_refuse'] = ['blogname'];
+
+        $this->expectException(ProblemException::class);
+
+        try {
+            (new WordPressSettingsWriter())->delete('blogname');
+        } catch (ProblemException $failure) {
+            self::assertSame('joos.setting.not_deleted', $failure->problemCode());
+            self::assertSame(['blogname' => 'Ada'], $GLOBALS['joos_options']);
+            throw $failure;
+        }
+    }
 }

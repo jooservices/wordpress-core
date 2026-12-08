@@ -128,13 +128,30 @@ final readonly class PagedExecution implements ExecutionStage
     }
 
     /**
+     * The page size the caller asked for, or null when it did not ask.
+     *
+     * A caller that builds the input itself sends an integer. A query string and a
+     * command flag both send the same number as text. Text that is one integer is
+     * that integer; anything else was not a size, so the declared default applies
+     * instead of a guess at what was meant.
+     *
      * @param array<string, mixed> $input
      */
     private static function requestedSize(array $input): ?int
     {
         $size = $input['pageSize'] ?? null;
 
-        return is_int($size) ? $size : null;
+        if (is_int($size)) {
+            return $size;
+        }
+
+        if (!is_string($size)) {
+            return null;
+        }
+
+        $parsed = filter_var($size, FILTER_VALIDATE_INT);
+
+        return is_int($parsed) ? $parsed : null;
     }
 
     /**

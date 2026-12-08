@@ -1,0 +1,14 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/settings/delete-output.json",
+    "title": "settings.delete output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["key"],
+    "properties": {
+        "key": {
+            "type": "string",
+            "description": "The setting that was removed."
+        }
+    }
+}
