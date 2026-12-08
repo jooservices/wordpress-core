@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace JOOservices\Core\Module;
 
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Meta\MetaKeyDeclaration;
+use JOOservices\Core\Meta\MetaKeyRegistrar;
+use JOOservices\Core\Meta\MetaKeySchemas;
 use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
 use Throwable;
 
@@ -25,6 +28,8 @@ final class SafeModuleBoot
         private readonly ModuleStateRepository $states,
         private readonly CapabilityRegistry $capabilities,
         private readonly string $coreVersion,
+        private readonly MetaKeySchemas $metaKeys,
+        private readonly MetaKeyRegistrar $metaRegistrar,
     ) {
     }
 
@@ -73,6 +78,7 @@ final class SafeModuleBoot
             }
 
             $this->start($module);
+            $this->registerMeta($manifest);
             $this->states->save($module->key, self::ACTIVE, $manifest->version, '');
         } catch (Throwable $failure) {
             $this->recordFailure($module->key, $version, $failure);
@@ -81,6 +87,21 @@ final class SafeModuleBoot
         }
 
         return $claims->withModule($manifest);
+    }
+
+    /**
+     * Registers the module's declared meta keys for validation and with the platform.
+     *
+     * The two registrations happen together so a key is never validated but unregistered,
+     * or the reverse. A throw here is caught as the module failing, because a key it
+     * declared but could not register is a fault of that module, not of a later caller.
+     */
+    private function registerMeta(ModuleManifest $manifest): void
+    {
+        foreach ($manifest->meta as $declaration) {
+            $this->metaKeys->register($declaration);
+            $this->metaRegistrar->register($declaration);
+        }
     }
 
     /**

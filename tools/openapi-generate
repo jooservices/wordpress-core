@@ -14,6 +14,7 @@
 
 declare(strict_types=1);
 
+use JOOservices\Core\Meta\CoreMetaKeys;
 use JOOservices\Core\OpenApi\OpenApiGenerator;
 
 require __DIR__ . '/openapi-lib.php';
@@ -37,7 +38,7 @@ try {
     $contracts = openapi_contracts($registry);
     $entries = openapi_catalogue($catalogue);
     $loader = openapi_schema_loader($schemaDir);
-    $document = (new OpenApiGenerator($loader, $schemaDir, $entries))->generate($contracts);
+    $document = (new OpenApiGenerator($loader, $schemaDir, $entries, CoreMetaKeys::openApiSchemas()))->generate($contracts);
     $json = OpenApiGenerator::encode($document);
 
     $directory = dirname($output);

@@ -6,6 +6,9 @@ namespace JOOservices\Core\Tests\Unit\Module;
 
 use Closure;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Meta\MetaKeyDeclaration;
+use JOOservices\Core\Meta\MetaKeyRegistrar;
+use JOOservices\Core\Meta\MetaKeySchemas;
 use JOOservices\Core\Module\ModuleRegistration;
 use JOOservices\Core\Module\SafeModuleBoot;
 use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
@@ -24,15 +27,23 @@ final class SafeModuleBootTest extends TestCase
 
     private SafeModuleBoot $boot;
 
+    private MetaKeySchemas $metaSchemas;
+
+    private RecordingMetaKeyRegistrar $metaRegistrar;
+
     protected function setUp(): void
     {
         $this->directory = sys_get_temp_dir() . '/joos-safe-boot-' . bin2hex(random_bytes(4));
         mkdir($this->directory);
         $this->database = new ScriptedDatabase();
+        $this->metaSchemas = new MetaKeySchemas();
+        $this->metaRegistrar = new RecordingMetaKeyRegistrar();
         $this->boot = new SafeModuleBoot(
             new ModuleStateRepository($this->database, new ArrayCache()),
             new CapabilityRegistry(),
             '0.1.0',
+            $this->metaSchemas,
+            $this->metaRegistrar,
         );
     }
 
@@ -163,7 +174,13 @@ final class SafeModuleBootTest extends TestCase
     public function testAnUnreadableManifestIsRecordedOnceAndThenSkipped(): void
     {
         $states = new ModuleStateRepository($this->database, new ArrayCache());
-        $boot = new SafeModuleBoot($states, new CapabilityRegistry(), '0.1.0');
+        $boot = new SafeModuleBoot(
+            $states,
+            new CapabilityRegistry(),
+            '0.1.0',
+            $this->metaSchemas,
+            $this->metaRegistrar,
+        );
         $module = new ModuleRegistration('ghost', $this->directory . '/missing.json');
 
         $boot->boot([$module]);
@@ -244,6 +261,8 @@ final class SafeModuleBootTest extends TestCase
             new ModuleStateRepository($database, new ArrayCache()),
             new CapabilityRegistry(),
             '0.1.0',
+            $this->metaSchemas,
+            $this->metaRegistrar,
         );
         $started = [];
 

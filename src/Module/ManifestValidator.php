@@ -8,6 +8,8 @@ use InvalidArgumentException;
 use JOOservices\Core\Capability\Contract\CapabilityKey;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Capability\Registry\UnknownCapabilityException;
+use JOOservices\Core\Meta\MetaCapabilities;
+use JOOservices\Core\Meta\MetaKeyDeclaration;
 use JOOservices\Core\Persistence\Migration\CoreMigrations;
 use JsonException;
 use stdClass;
@@ -63,6 +65,7 @@ final class ManifestValidator
         $modules = $this->optionalListField($requires, 'modules', 'requires.modules');
         $owns = $this->objectField($data, 'owns');
         $tables = $this->listField($owns, 'tables', 'owns.tables');
+        $meta = $this->metaField($owns);
         $capabilities = $this->listField($data, 'capabilities');
 
         $this->rejectUnknown($data, $this->rootNames(), '');
@@ -76,11 +79,13 @@ final class ManifestValidator
         $this->assertModules($modules);
         $this->assertCapabilities($capabilities);
         $this->assertTables($tables);
+        $this->assertMeta($meta);
         $this->assertCore($coreRange, $core);
         $this->assertCapabilityClaims($capabilities, $key);
         $this->assertTableClaims($tables, $key);
+        $this->assertMetaClaims($meta, $key);
 
-        return new ModuleManifest($key, $version, $core, $php, $capabilities, $tables, $modules);
+        return new ModuleManifest($key, $version, $core, $php, $capabilities, $tables, $modules, $meta);
     }
 
     private function read(string $manifestFile): stdClass
@@ -194,6 +199,144 @@ final class ManifestValidator
         }
 
         return $items;
+    }
+
+    /**
+     * The meta keys a module declares it owns, as the declarations the boot will register.
+     *
+     * An absent list means the module owns no meta key, so a manifest written before meta
+     * existed is still accepted. Each entry is read here so a wrong shape is one refusal
+     * that names the field, rather than a later fault in the boot.
+     *
+     * @return list<MetaKeyDeclaration>
+     */
+    private function metaField(stdClass $owns): array
+    {
+        if (!property_exists($owns, 'meta')) {
+            return [];
+        }
+
+        $value = $owns->meta;
+
+        if (!is_array($value)) {
+            $this->refuse(sprintf(ManifestException::FIELD_TYPE, 'owns.meta'), ManifestException::CODE_MALFORMED);
+        }
+
+        $meta = [];
+
+        foreach ($value as $item) {
+            if (!$item instanceof stdClass) {
+                $this->refuse(sprintf(ManifestException::FIELD_TYPE, 'owns.meta'), ManifestException::CODE_MALFORMED);
+            }
+
+            $meta[] = new MetaKeyDeclaration(
+                $this->metaString($item, 'key'),
+                $this->metaObjectType($item),
+                $this->metaSingle($item),
+                $this->metaSchema($item),
+            );
+        }
+
+        return $meta;
+    }
+
+    /**
+     * A required, non-empty string member of one meta declaration.
+     */
+    private function metaString(stdClass $item, string $name): string
+    {
+        if (!property_exists($item, $name)) {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_REQUIRED, 'owns.meta.' . $name),
+                ManifestException::CODE_MALFORMED,
+            );
+        }
+
+        $value = $item->{$name};
+
+        if (!is_string($value)) {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_TYPE, 'owns.meta.' . $name),
+                ManifestException::CODE_MALFORMED,
+            );
+        }
+
+        if ($value === '') {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_EMPTY, 'owns.meta.' . $name),
+                ManifestException::CODE_MALFORMED,
+            );
+        }
+
+        return $value;
+    }
+
+    /**
+     * The object type a declared key belongs to, which must be one of the four the meta
+     * capabilities speak. Anything else would register a key no capability can reach.
+     */
+    private function metaObjectType(stdClass $item): string
+    {
+        $objectType = $this->metaString($item, 'object_type');
+
+        if (!in_array($objectType, MetaCapabilities::OBJECT_TYPES, true)) {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_INVALID, 'owns.meta.object_type'),
+                ManifestException::CODE_MALFORMED,
+            );
+        }
+
+        return $objectType;
+    }
+
+    /**
+     * Whether the key is single-value, which the declaration states as a boolean.
+     */
+    private function metaSingle(stdClass $item): bool
+    {
+        if (!property_exists($item, 'single')) {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_REQUIRED, 'owns.meta.single'),
+                ManifestException::CODE_MALFORMED,
+            );
+        }
+
+        $single = $item->single;
+
+        if (!is_bool($single)) {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_TYPE, 'owns.meta.single'),
+                ManifestException::CODE_MALFORMED,
+            );
+        }
+
+        return $single;
+    }
+
+    /**
+     * The JSON Schema the value must satisfy, required to be an object so the validation
+     * stage always has a document to compile. A boolean schema would be valid JSON Schema
+     * but says nothing about a shape, so it is refused rather than stored unjudged.
+     */
+    private function metaSchema(stdClass $item): stdClass
+    {
+        if (!property_exists($item, 'schema')) {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_REQUIRED, 'owns.meta.schema'),
+                ManifestException::CODE_MALFORMED,
+            );
+        }
+
+        $schema = $item->schema;
+
+        if (!$schema instanceof stdClass) {
+            $this->refuse(
+                sprintf(ManifestException::FIELD_TYPE, 'owns.meta.schema'),
+                ManifestException::CODE_MALFORMED,
+            );
+        }
+
+        return $schema;
     }
 
     /**
@@ -418,6 +561,55 @@ final class ManifestValidator
             $this->refuse(
                 sprintf(ManifestException::TABLE_COLLISION, $table, $holder, $asking),
                 ManifestException::CODE_TABLE_COLLISION,
+            );
+        }
+    }
+
+    /**
+     * A meta key listed twice for the same object type in one manifest is malformed, the
+     * same way a table or capability listed twice is.
+     *
+     * @param list<MetaKeyDeclaration> $meta
+     */
+    private function assertMeta(array $meta): void
+    {
+        $seen = [];
+
+        foreach ($meta as $declaration) {
+            $target = $declaration->objectType . ':' . $declaration->key;
+
+            if (isset($seen[$target])) {
+                $this->refuse(
+                    sprintf(ManifestException::FIELD_DUPLICATE, 'owns.meta', $target),
+                    ManifestException::CODE_MALFORMED,
+                );
+            }
+
+            $seen[$target] = true;
+        }
+    }
+
+    /**
+     * @param list<MetaKeyDeclaration> $meta
+     */
+    private function assertMetaClaims(array $meta, string $asking): void
+    {
+        foreach ($meta as $declaration) {
+            $holder = $this->claims->metaOwner($declaration->objectType, $declaration->key);
+
+            if ($holder === null) {
+                continue;
+            }
+
+            $this->refuse(
+                sprintf(
+                    ManifestException::META_COLLISION,
+                    $declaration->key,
+                    $declaration->objectType,
+                    $holder,
+                    $asking,
+                ),
+                ManifestException::CODE_META_COLLISION,
             );
         }
     }

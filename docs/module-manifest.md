@@ -38,6 +38,7 @@ Every field is required. A string field may not be empty. A property that is not
 | `requires.modules` | no | Keys of the modules this one must boot after. Leave it out when there are none. |
 | `owns` | yes | Object that holds the resources the module claims. |
 | `owns.tables` | yes | Logical table names, with no site prefix. |
+| `owns.meta` | no | Meta keys the module declares it owns, each with the object type, single/multi, and the value's JSON Schema. |
 | `capabilities` | yes | Capability keys in the `name@vN` form. |
 
 `key` is a lowercase identifier. Segments may be separated by `.`, `_`, `/`, or `-`, as in `billing` or `joos/billing`. A module key equal to `CoreMigrations::OWNER` is reserved, so a module cannot present itself as Core.
@@ -91,6 +92,39 @@ throws nothing for a bad graph, because one module's problem must not stop the o
 Nothing boots a module yet; JOOWP-97 consumes the plan. The three codes are declared in
 `src/Error/catalogue.json`.
 
+## Meta keys
+
+`owns.meta` is optional: a module that owns no meta key leaves it out, and a manifest written
+before meta existed is still valid. Each entry declares one key:
+
+| Field | Required | Purpose |
+| --- | --- | --- |
+| `owns.meta.key` | yes | The meta key, a non-empty string. |
+| `owns.meta.object_type` | yes | One of `post`, `term`, `user` or `comment`, the types the meta capabilities speak. |
+| `owns.meta.single` | yes | Whether the key is single-value or multi-value. |
+| `owns.meta.schema` | yes | The JSON Schema object every value must satisfy. |
+
+```json
+{
+    "owns": {
+        "tables": [],
+        "meta": [
+            {
+                "key": "invoice_due",
+                "object_type": "post",
+                "single": true,
+                "schema": { "type": "string", "format": "date" }
+            }
+        ]
+    }
+}
+```
+
+A declared key is registered with the platform and its value schema is judged in the validation
+stage, so a write that does not match is refused with the field path. The same key for the same
+object type cannot be declared by two owners: the second is refused with both owners named, the
+same way a table or capability collision is.
+
 ## Core range
 
 The range is compared with the running Core version.
@@ -121,6 +155,7 @@ A table is owned when the ledger has it. That is every Core table, and every tab
 | `core range` | `joos.module.core_range` | `Core range "%s" does not match the running Core %s.` |
 | `capability collision` | `joos.module.capability_collision` | `Capability "%s" is already owned by "%s"; "%s" cannot claim it.` |
 | `table collision` | `joos.module.table_collision` | `Table "%s" is already owned by "%s"; "%s" cannot claim it.` |
+| `meta collision` | `joos.module.meta_collision` | `Meta key "%s" for "%s" is already owned by "%s"; "%s" cannot claim it.` |
 | `required field` | `joos.module.malformed` | `Manifest field "%s" is required.` |
 | `wrong type` | `joos.module.malformed` | `Manifest field "%s" has the wrong type.` |
 | `empty field` | `joos.module.malformed` | `Manifest field "%s" is empty.` |

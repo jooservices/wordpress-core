@@ -16,6 +16,9 @@ use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Capability\Registry\CoreCapabilities;
 use JOOservices\Core\Capability\Schema\SchemaLoader;
 use JOOservices\Core\Identity\PolicyAuthority;
+use JOOservices\Core\Meta\CoreMetaKeys;
+use JOOservices\Core\Meta\MetaKeyRegistrar;
+use JOOservices\Core\Meta\MetaKeySchemas;
 use LogicException;
 use JOOservices\Core\Kernel\KernelBootRegistrar;
 use Psr\Container\ContainerInterface;
@@ -50,6 +53,7 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
         // that throws must not stop Core answering, and before any surface is wired,
         // because each surface generates itself from what the registry holds then.
         CoreCapabilities::registerInto($this->registry, $container);
+        $this->registerCoreMetaKeys($container);
         (new WordPressModuleBoot())->boot($container);
 
         PendingMigrationNotice::registerOnSite();
@@ -69,5 +73,25 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
             $this->authority,
             $this->dispatcher,
         ))->listen();
+    }
+
+    /**
+     * Registers Core's own declared meta keys, so they are validated and appear as
+     * registered in meta.list even when no module is installed. They are filled into the
+     * shared schema registry and handed to the platform registrar together.
+     */
+    private function registerCoreMetaKeys(ContainerInterface $container): void
+    {
+        $metaKeys = $container->get(MetaKeySchemas::class);
+        $registrar = $container->get(MetaKeyRegistrar::class);
+
+        if (!$metaKeys instanceof MetaKeySchemas || !$registrar instanceof MetaKeyRegistrar) {
+            return;
+        }
+
+        foreach (CoreMetaKeys::declared() as $declaration) {
+            $metaKeys->register($declaration);
+            $registrar->register($declaration);
+        }
     }
 }

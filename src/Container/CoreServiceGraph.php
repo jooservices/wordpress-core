@@ -42,6 +42,8 @@ use JOOservices\Core\Kernel\KernelBootRegistrar;
 use JOOservices\Core\Meta\MetaDeleteHandler;
 use JOOservices\Core\Meta\MetaGetHandler;
 use JOOservices\Core\Meta\MetaKeyPolicy;
+use JOOservices\Core\Meta\MetaKeyRegistrar;
+use JOOservices\Core\Meta\MetaKeySchemas;
 use JOOservices\Core\Meta\MetaListHandler;
 use JOOservices\Core\Meta\MetaReader;
 use JOOservices\Core\Meta\MetaSetHandler;
@@ -186,7 +188,11 @@ final class CoreServiceGraph
                 new ServiceDefinition(
                     ValidationStage::class,
                     SchemaValidation::class,
-                    [new ServiceReference(SchemaLoader::class), new ServiceReference(SchemaValidator::class)],
+                    [
+                        new ServiceReference(SchemaLoader::class),
+                        new ServiceReference(SchemaValidator::class),
+                        new ServiceReference(MetaKeySchemas::class),
+                    ],
                 ),
                 new ServiceDefinition(
                     PolicyStage::class,
@@ -433,6 +439,11 @@ final class CoreServiceGraph
                 ),
                 self::capabilityChange(CapabilityChangeHandler::GRANT),
                 self::capabilityChange(CapabilityChangeHandler::REVOKE),
+                new ServiceDefinition(MetaKeySchemas::class, MetaKeySchemas::class),
+                new ServiceDefinition(
+                    MetaKeyRegistrar::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Meta\\WordPressMetaKeyRegistrar',
+                ),
                 new ServiceDefinition(
                     MetaReader::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Meta\\WordPressMetaReader',

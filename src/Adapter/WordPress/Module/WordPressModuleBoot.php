@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace JOOservices\Core\Adapter\WordPress\Module;
 
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Meta\MetaKeyRegistrar;
+use JOOservices\Core\Meta\MetaKeySchemas;
 use JOOservices\Core\Module\ActiveModuleSet;
 use JOOservices\Core\Module\CoreVersion;
 use JOOservices\Core\Module\ModuleBootOrder;
@@ -53,8 +55,15 @@ final class WordPressModuleBoot
 
         $states = $container->get(ModuleStateRepository::class);
         $capabilities = $container->get(CapabilityRegistry::class);
+        $metaKeys = $container->get(MetaKeySchemas::class);
+        $metaRegistrar = $container->get(MetaKeyRegistrar::class);
 
-        if (!$states instanceof ModuleStateRepository || !$capabilities instanceof CapabilityRegistry) {
+        if (
+            !$states instanceof ModuleStateRepository
+            || !$capabilities instanceof CapabilityRegistry
+            || !$metaKeys instanceof MetaKeySchemas
+            || !$metaRegistrar instanceof MetaKeyRegistrar
+        ) {
             return;
         }
 
@@ -62,7 +71,13 @@ final class WordPressModuleBoot
         // the same modules. Collecting here is the path a boot takes when nothing
         // collected ahead of it.
         $registry = ActiveModuleSet::registry() ?? (new WordPressModuleHook())->collect();
-        $boot = new SafeModuleBoot($states, $capabilities, CoreVersion::fromPluginHeader($this->pluginFile()));
+        $boot = new SafeModuleBoot(
+            $states,
+            $capabilities,
+            CoreVersion::fromPluginHeader($this->pluginFile()),
+            $metaKeys,
+            $metaRegistrar,
+        );
         $boot->boot($this->order($container)->order($registry));
     }
 
