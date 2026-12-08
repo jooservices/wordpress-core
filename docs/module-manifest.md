@@ -35,7 +35,7 @@ Every field is required. A string field may not be empty. A property that is not
 | `core` | yes | The Core range this module declares. |
 | `requires` | yes | Object that holds the module's runtime requirements. |
 | `requires.php` | yes | PHP range, checked as a range and not compared with the running PHP. |
-| `requires.modules` | yes | Keys of the modules this one must boot after; an empty list when it has none. |
+| `requires.modules` | no | Keys of the modules this one must boot after. Leave it out when there are none. |
 | `owns` | yes | Object that holds the resources the module claims. |
 | `owns.tables` | yes | Logical table names, with no site prefix. |
 | `capabilities` | yes | Capability keys in the `name@vN` form. |
@@ -66,7 +66,9 @@ A capability value has to be a key `CapabilityKey::fromString()` accepts, such a
 
 ## Dependencies
 
-`requires.modules` lists module keys, each shaped like `key` and not `core`, and none twice. It says
+`requires.modules` is optional: a module that depends on no other module leaves it out, and a manifest
+written before dependencies existed is still valid. When present it lists module keys, each shaped like
+`key` and not `core`, and none twice. It says
 what the module must boot after; the version of a dependency is not resolved here, so a dependency
 is a key and nothing more. The field is read like the others and a wrong shape is refused as
 `joos.module.malformed`.

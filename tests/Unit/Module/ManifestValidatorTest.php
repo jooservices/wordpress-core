@@ -235,6 +235,17 @@ final class ManifestValidatorTest extends TestCase
         }
     }
 
+    public function testAnOptionalFieldMayBeLeftOutAndIsEmptyWhenItIs(): void
+    {
+        // A module that depends on nothing says nothing, so every manifest written
+        // before dependencies existed is still a valid manifest.
+        foreach (ModuleManifest::OPTIONAL_FIELDS as $field) {
+            $manifest = $this->validator('1.4.0')->boot($this->without($field));
+
+            self::assertSame([], $manifest->modules, $field);
+        }
+    }
+
     public function testAFieldOfTheWrongTypeOrAnEmptyFieldIsNamed(): void
     {
         /** @var array<string, array{array<string, mixed>, string}> $cases */
@@ -478,14 +489,22 @@ final class ManifestValidatorTest extends TestCase
         $refusals = $this->section($document, 'Refusals');
 
         preg_match_all('/^\| `([^`]+)` \| (yes|no) \|/m', $fields, $fieldRows, PREG_SET_ORDER);
-        $names = [];
+        $required = [];
+        $optional = [];
 
         foreach ($fieldRows as $row) {
-            self::assertSame('yes', $row[2], $row[1]);
-            $names[] = $row[1];
+            if ($row[2] === 'yes') {
+                $required[] = $row[1];
+                continue;
+            }
+
+            $optional[] = $row[1];
         }
 
-        self::assertSame(ModuleManifest::FIELDS, $names);
+        // The table is what a module author reads, so it says of every field whether it
+        // must be declared, and both lists are the ones the validator enforces.
+        self::assertSame(ModuleManifest::FIELDS, $required);
+        self::assertSame(ModuleManifest::OPTIONAL_FIELDS, $optional);
 
         preg_match_all('/^\| `([^`]+)` \| `([^`]+)` \| `([^`]+)` \|/m', $refusals, $refusalRows, PREG_SET_ORDER);
         $parsed = [];

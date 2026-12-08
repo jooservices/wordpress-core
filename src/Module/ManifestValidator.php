@@ -60,7 +60,7 @@ final class ManifestValidator
         $core = $this->stringField($data, 'core');
         $requires = $this->objectField($data, 'requires');
         $php = $this->stringField($requires, 'php', 'requires.php');
-        $modules = $this->listField($requires, 'modules', 'requires.modules');
+        $modules = $this->optionalListField($requires, 'modules', 'requires.modules');
         $owns = $this->objectField($data, 'owns');
         $tables = $this->listField($owns, 'tables', 'owns.tables');
         $capabilities = $this->listField($data, 'capabilities');
@@ -148,6 +148,23 @@ final class ManifestValidator
     /**
      * @return list<string>
      */
+    /**
+     * A list that a manifest need not declare at all.
+     *
+     * Most modules depend on no other module, and making them write an empty list to say
+     * so would refuse every manifest written before dependencies existed. A declared list
+     * is judged exactly like a required one.
+     *
+     * @return list<string>
+     */
+    private function optionalListField(stdClass $object, string $name, string $label): array
+    {
+        return property_exists($object, $name) ? $this->listField($object, $name, $label) : [];
+    }
+
+    /**
+     * @return list<string>
+     */
     private function listField(stdClass $object, string $name, ?string $label = null): array
     {
         $label ??= $name;
@@ -195,11 +212,26 @@ final class ManifestValidator
     /**
      * @return list<string>
      */
+    /**
+     * Every field a manifest may carry, required or not. A field that is optional is
+     * still a field, so leaving it out of this list would refuse the manifests that
+     * declare it as if they had invented a name.
+     *
+     * @return list<string>
+     */
+    private static function declarableFields(): array
+    {
+        return [...ModuleManifest::FIELDS, ...ModuleManifest::OPTIONAL_FIELDS];
+    }
+
+    /**
+     * @return list<string>
+     */
     private function rootNames(): array
     {
         $names = [];
 
-        foreach (ModuleManifest::FIELDS as $field) {
+        foreach (self::declarableFields() as $field) {
             $names[] = explode('.', $field, 2)[0];
         }
 
@@ -209,12 +241,15 @@ final class ManifestValidator
     /**
      * @return list<string>
      */
+    /**
+     * @return list<string>
+     */
     private function childNames(string $parent): array
     {
         $names = [];
         $prefix = $parent . '.';
 
-        foreach (ModuleManifest::FIELDS as $field) {
+        foreach (self::declarableFields() as $field) {
             if (str_starts_with($field, $prefix)) {
                 $names[] = substr($field, strlen($prefix));
             }
