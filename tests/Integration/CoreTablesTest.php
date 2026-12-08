@@ -231,9 +231,12 @@ final class CoreTablesTest extends TestCase
         $log = self::state(self::$afterSecond)['log'];
 
         self::assertIsArray($log);
-        self::assertCount(1, $log);
-        self::assertSame(['core'], array_column($log, 'owner'));
-        self::assertSame(['2026120401_create_core_tables'], array_column($log, 'migration'));
+        self::assertCount(2, $log);
+        self::assertSame(['core', 'core'], array_column($log, 'owner'));
+        self::assertSame(
+            ['2026120401_create_core_tables', '2026120801_module_state_message'],
+            array_column($log, 'migration'),
+        );
     }
 
     public function testTablesUseTheSitesCharsetAndCollation(): void
@@ -290,7 +293,10 @@ final class CoreTablesTest extends TestCase
 
     public function testReportingBeforeActivationCreatesNothing(): void
     {
-        self::assertSame(['2026120401_create_core_tables'], self::$beforeActivation['pending']);
+        self::assertSame(
+            ['2026120401_create_core_tables', '2026120801_module_state_message'],
+            self::$beforeActivation['pending'],
+        );
         self::assertSame(0, self::$beforeActivation['tablesAfterReport']);
     }
 

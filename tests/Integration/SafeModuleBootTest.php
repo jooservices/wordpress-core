@@ -85,6 +85,40 @@ final class SafeModuleBootTest extends TestCase
         $this->assertFailureIsReported($third);
     }
 
+    public function testAnInstalledSiteGainsTheColumnTheFailureMessageNeeds(): void
+    {
+        // The column arrived with its own migration, not as a line added to the one that
+        // created the table: a site records which migrations it ran, so a changed
+        // definition under an applied id reaches a fresh install and never reaches an
+        // installed one, which would then write a message into a column it does not have.
+        $result = Site::evaluate(<<<'PHP'
+        require_once '/var/www/html/wp-content/plugins/jooservices-core/vendor/autoload.php';
+        global $wpdb;
+        $table = $wpdb->get_blog_prefix() . 'joos_module_state';
+        $versions = $wpdb->get_blog_prefix() . 'joos_schema_versions';
+
+        // Put the site back to what it looked like before this ticket: the column gone
+        // and only the first migration recorded as applied.
+        $wpdb->query('ALTER TABLE `' . $table . '` DROP COLUMN `message`');
+        $wpdb->query(
+            "DELETE FROM `" . $versions . "` WHERE migration = '2026120801_module_state_message'"
+        );
+        $before = $wpdb->get_col('SHOW COLUMNS FROM `' . $table . '`');
+
+        \JOOservices\Core\Adapter\WordPress\Activation::activate();
+
+        joos_result([
+            'before' => $before,
+            'after' => $wpdb->get_col('SHOW COLUMNS FROM `' . $table . '`'),
+        ]);
+        PHP);
+
+        self::assertIsArray($result['before'] ?? null);
+        self::assertIsArray($result['after'] ?? null);
+        self::assertNotContains('message', $result['before']);
+        self::assertContains('message', $result['after']);
+    }
+
     /**
      * @param array<string, mixed> $seen
      */

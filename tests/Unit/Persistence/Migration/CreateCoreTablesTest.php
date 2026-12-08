@@ -7,6 +7,7 @@ namespace JOOservices\Core\Tests\Unit\Persistence\Migration;
 use JOOservices\Core\Persistence\Migration\CoreMigrations;
 use JOOservices\Core\Persistence\Migration\CoreTables;
 use JOOservices\Core\Persistence\Migration\CreateCoreTables;
+use JOOservices\Core\Persistence\Migration\Migration;
 use PHPUnit\Framework\TestCase;
 
 final class CreateCoreTablesTest extends TestCase
@@ -77,13 +78,19 @@ final class CreateCoreTablesTest extends TestCase
         self::assertStringStartsWith('CREATE TABLE wp_2_joos_jobs ', $database->schemas[6]);
     }
 
-    public function testTheMigrationIsTheOnlyCoreMigrationAndHasAStableId(): void
+    public function testTheCoreMigrationsAreListedInOrderWithStableIds(): void
     {
         $migrations = CoreMigrations::all();
 
-        self::assertCount(1, $migrations);
+        // The ids are what a site records as applied, so the first one keeps its id for
+        // ever: a changed id would re-run on every installation that already has it, and
+        // a changed definition under the same id would reach a fresh install alone.
         self::assertInstanceOf(CreateCoreTables::class, $migrations[0]);
         self::assertSame('2026120401_create_core_tables', $migrations[0]->id());
+        self::assertSame(
+            ['2026120401_create_core_tables', '2026120801_module_state_message'],
+            array_map(static fn (Migration $migration): string => $migration->id(), $migrations),
+        );
         self::assertSame('core', CoreMigrations::OWNER);
     }
 }

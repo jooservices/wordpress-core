@@ -19,7 +19,7 @@ final class MigrationRegistryTest extends TestCase
 
         self::assertSame(['core', 'portfolio'], $registry->owners());
         self::assertSame(
-            ['2026120401_create_core_tables'],
+            ['2026120401_create_core_tables', '2026120801_module_state_message'],
             array_map(static fn (Migration $migration): string => $migration->id(), $registry->migrations('core')),
         );
         self::assertSame(
