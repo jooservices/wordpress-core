@@ -16,6 +16,9 @@ final class WordPressCachePortTest extends TestCase
     {
         parent::setUpBeforeClass();
         require_once __DIR__ . '/../../../Fixtures/wordpress-cache.php';
+        // The generation counter lives in an option, which cannot be evicted while the
+        // entries it governs survive.
+        require_once __DIR__ . '/../../../Fixtures/options.php';
     }
 
     protected function setUp(): void
@@ -23,7 +26,30 @@ final class WordPressCachePortTest extends TestCase
         CacheProbe::$store = [];
         CacheProbe::$expiry = [];
         CacheProbe::$blogId = 1;
+        $GLOBALS['joos_options'] = [];
         $this->cache = new WordPressCachePort();
+    }
+
+    public function testAnInvalidatedValueStaysGoneWhenTheCacheLosesEverythingButTheEntries(): void
+    {
+        // A persistent object cache evicts one entry while its neighbours survive. If
+        // the generation counter lived in the cache it could fall back to zero while an
+        // entry written under generation zero was still there, and this get would answer
+        // a value the site had already invalidated. The counter is an option, which no
+        // cache can evict.
+        $this->cache->set('settings', 'blogname', 'before');
+        $this->cache->invalidate('settings');
+        $this->cache->set('settings', 'blogname', 'after');
+
+        // Everything the cache holds is dropped except the entry written before the
+        // invalidation, which is what an eviction of the newer key would leave behind.
+        CacheProbe::$store = array_filter(
+            CacheProbe::$store,
+            static fn (mixed $value): bool => $value === 'before',
+        );
+
+        self::assertSame(['settings|1:0:blogname' => 'before'], CacheProbe::$store);
+        self::assertNull($this->cache->get('settings', 'blogname'));
     }
 
     public function testAnEntryComesBackFromItsGroupAndKey(): void
@@ -95,6 +121,7 @@ final class WordPressCachePortTest extends TestCase
     public function testAValueWrittenOnOneSiteIsNotReadableOnAnother(): void
     {
         CacheProbe::$blogId = 1;
+        $GLOBALS['joos_options'] = [];
         $this->cache->set('g', 'a', 'site-one');
 
         CacheProbe::$blogId = 2;
@@ -102,6 +129,7 @@ final class WordPressCachePortTest extends TestCase
         self::assertNull($this->cache->get('g', 'a'));
 
         CacheProbe::$blogId = 1;
+        $GLOBALS['joos_options'] = [];
 
         self::assertSame('site-one', $this->cache->get('g', 'a'));
     }

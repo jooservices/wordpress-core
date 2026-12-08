@@ -20,11 +20,18 @@ use JOOservices\Core\Persistence\Cache\CachePort;
  * reliable group flush: the real key embeds the group's generation, and
  * invalidating a group increments that generation, which orphans every entry of
  * the group at once.
+ *
+ * That counter is kept in an option, not in the cache. A persistent object cache
+ * evicts one entry while its neighbours survive, so a counter held in the cache
+ * could fall back to zero while entries written under a later generation were
+ * still there, and a get would then answer a value the site had already
+ * invalidated. An option cannot be evicted, is autoloaded into the request that
+ * reads it, and is per site like every other option.
  */
 final class WordPressCachePort implements CachePort
 {
-    /** The reserved key inside each group that holds that group's generation. */
-    private const GENERATION = ':joos:generation';
+    /** The prefix of the option that holds a group's generation. */
+    private const GENERATION = 'joos_cache_generation_';
 
     public function get(string $group, string $key): mixed
     {
@@ -54,7 +61,9 @@ final class WordPressCachePort implements CachePort
     {
         $this->ensureGlobal($group);
 
-        wp_cache_set($this->generationKey($group), $this->generation($group) + 1, $group);
+        // Left autoloaded on purpose: it is read on every get of the group, so loading
+        // it with the request's other options costs less than a query each time.
+        \update_option($this->generationOption($group), $this->generation($group) + 1);
     }
 
     /**
@@ -64,24 +73,29 @@ final class WordPressCachePort implements CachePort
      */
     private function realKey(string $group, string $key): string
     {
-        return get_current_blog_id() . ':' . $this->generation($group) . ':' . $key;
+        return \get_current_blog_id() . ':' . $this->generation($group) . ':' . $key;
     }
 
     /**
-     * The key under which the group's generation is stored, resolved on every
-     * call so a switch of site never reads another site's generation.
+     * The option that holds the group's generation. Options are per site already,
+     * so the name carries the group alone.
      */
-    private function generationKey(string $group): string
+    private function generationOption(string $group): string
     {
-        return get_current_blog_id() . self::GENERATION;
+        return self::GENERATION . $group;
     }
 
+    /**
+     * The group's generation, zero before anything was ever invalidated. A stored
+     * value that is not a whole number is read as zero rather than trusted: the
+     * only thing it could do is build a key, and a key built from nonsense would
+     * miss for ever.
+     */
     private function generation(string $group): int
     {
-        $found = false;
-        $value = wp_cache_get($this->generationKey($group), $group, false, $found);
+        $stored = \get_option($this->generationOption($group), 0);
 
-        return is_int($value) ? $value : 0;
+        return is_int($stored) ? $stored : (int) (is_numeric($stored) ? $stored : 0);
     }
 
     /**
