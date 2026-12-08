@@ -181,7 +181,10 @@ final class OpenApiGenerator
         // A GET route reads its input from the query string, so describing a request
         // body would tell a caller to send what WordPress never reads.
         if (CapabilityRoute::method($contract) === 'GET') {
-            $operation['parameters'] = self::queryParameters($schema);
+            $operation['parameters'] = [
+                ...self::queryParameters($schema),
+                ...self::pagingParameters($contract),
+            ];
 
             return $operation;
         }
@@ -192,6 +195,47 @@ final class OpenApiGenerator
         ];
 
         return $operation;
+    }
+
+    /**
+     * The paging parameters of a capability that declares it answers one page at a time.
+     *
+     * They are generated rather than written into each list's schema, so a client reads
+     * one description of paging and a list operation that forgot to declare them cannot
+     * exist. A capability that answers whole gets none.
+     *
+     * @return list<QueryParameter>
+     */
+    private static function pagingParameters(CapabilityContract $contract): array
+    {
+        $pagination = $contract->pagination;
+
+        if ($pagination === null) {
+            return [];
+        }
+
+        return [
+            [
+                'name' => 'cursor',
+                'in' => 'query',
+                'required' => false,
+                'schema' => (object) [
+                    'type' => 'string',
+                    'description' => 'The opaque cursor from the previous page. Omit it for the first page.',
+                ],
+            ],
+            [
+                'name' => 'pageSize',
+                'in' => 'query',
+                'required' => false,
+                'schema' => (object) [
+                    'type' => 'integer',
+                    'minimum' => 1,
+                    'maximum' => $pagination->maximumSize,
+                    'default' => $pagination->defaultSize,
+                ],
+            ],
+        ];
     }
 
     /**

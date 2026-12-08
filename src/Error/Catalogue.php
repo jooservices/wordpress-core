@@ -122,6 +122,11 @@ final class Catalogue
             'status' => 500,
             'detail' => 'The site refused to store that setting.',
         ],
+        'joos.cursor.invalid' => [
+            'title' => 'Cursor not usable',
+            'status' => 400,
+            'detail' => 'That cursor does not belong to this request.',
+        ],
     ];
 
     public static function has(string $code): bool

@@ -14,6 +14,7 @@ use JOOservices\Core\Capability\Contract\PolicyRequirement;
 use JOOservices\Core\Capability\Contract\SchemaReference;
 use JOOservices\Core\Capability\Contract\SideEffectClass;
 use JOOservices\Core\Capability\Contract\TransactionMode;
+use JOOservices\Core\Capability\Pagination\Pagination;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Container\RuntimeContainer;
 use JOOservices\Core\Container\ServiceDefinition;
@@ -33,6 +34,7 @@ final class Fixtures
         string $input = 'input.json',
         string $output = 'output.json',
         SideEffectClass $sideEffect = SideEffectClass::PURE,
+        ?Pagination $pagination = null,
     ): CapabilityContract {
         return new CapabilityContract(
             CapabilityKey::fromString($key),
@@ -44,6 +46,7 @@ final class Fixtures
             TransactionMode::NONE,
             IdempotencyRule::IDEMPOTENT,
             new ExposureFlags($rest, new AbilityExposure($abilities, false), false),
+            pagination: $pagination,
         );
     }
 

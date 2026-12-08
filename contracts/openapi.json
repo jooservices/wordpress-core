@@ -13,6 +13,9 @@
                     "200": {
                         "$ref": "#/components/responses/settings_get_v1"
                     },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
                     "401": {
                         "$ref": "#/components/responses/Error401"
                     },
@@ -60,6 +63,9 @@
                 "responses": {
                     "200": {
                         "$ref": "#/components/responses/settings_set_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
                     },
                     "401": {
                         "$ref": "#/components/responses/Error401"
@@ -233,6 +239,30 @@
                                     "description": "False when the value was already the stored one, which is not a failure."
                                 }
                             }
+                        }
+                    }
+                }
+            },
+            "Error400": {
+                "description": "Cursor not usable",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/components/schemas/Problem"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "code": {
+                                            "enum": [
+                                                "joos.cursor.invalid"
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }

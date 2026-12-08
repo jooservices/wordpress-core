@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Capability\Contract;
 
+use JOOservices\Core\Capability\Pagination\Pagination;
+
 final readonly class CapabilityContract
 {
     public function __construct(
@@ -17,6 +19,12 @@ final readonly class CapabilityContract
         public IdempotencyRule $idempotencyRule,
         public ExposureFlags $exposure,
         public FieldPolicy $fieldPolicy = new FieldPolicy(),
+        /**
+         * How this capability pages, or null when it answers whole. The declaration
+         * belongs here so the pipeline, the generated description and the client all
+         * read paging from the contract and no list operation writes paging code.
+         */
+        public ?Pagination $pagination = null,
     ) {
     }
 }
