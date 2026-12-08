@@ -34,7 +34,31 @@ final class MetaTargetTest extends TestCase
         $target = MetaTarget::from($this->input(value: null), true);
 
         self::assertNull($target->value);
+        self::assertTrue($target->hasValue);
         self::assertSame('joos_note', $target->key);
+    }
+
+    public function testADeleteMayOmitTheValueButCannotTargetOneWordPressTreatsAsNoValue(): void
+    {
+        $wholeKey = MetaTarget::from(['object_type' => 'post', 'object_id' => 4, 'key' => 'joos_note'], false, true);
+        $oneValue = MetaTarget::from($this->input(value: 'Ada'), false, true);
+        $read = MetaTarget::from($this->input(value: 'ignored'), false);
+
+        self::assertFalse($wholeKey->hasValue);
+        self::assertNull($wholeKey->value);
+        self::assertTrue($oneValue->hasValue);
+        self::assertSame('Ada', $oneValue->value);
+        self::assertFalse($read->hasValue);
+        self::assertNull($read->value);
+
+        foreach ([null, '', false] as $value) {
+            try {
+                MetaTarget::from($this->input(value: $value), false, true);
+                self::fail('A delete target WordPress treats as no value was accepted.');
+            } catch (ProblemException $failure) {
+                self::assertSame('joos.internal', $failure->problemCode());
+            }
+        }
     }
 
     public function testAnUnknownObjectTypeIsAnInternalFaultSoItNeverReachesTheAdapter(): void
@@ -70,6 +94,13 @@ final class MetaTargetTest extends TestCase
         foreach ([null, 'post', 4] as $input) {
             $this->assertInternal($input, false);
             $this->assertInternal($input, true);
+
+            try {
+                MetaTarget::object($input);
+                self::fail('A non-array object was accepted.');
+            } catch (ProblemException $failure) {
+                self::assertSame('joos.internal', $failure->problemCode());
+            }
         }
     }
 

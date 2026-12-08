@@ -14,10 +14,12 @@ use JOOservices\Core\Capability\Contract\PolicyRequirement;
 use JOOservices\Core\Capability\Contract\SchemaReference;
 use JOOservices\Core\Capability\Contract\SideEffectClass;
 use JOOservices\Core\Capability\Contract\TransactionMode;
+use JOOservices\Core\Capability\Pagination\Pagination;
 use JOOservices\Core\Capability\Registry\CapabilityProvider;
 
 /**
- * The meta operations Core ships: one read and one write, for every object type.
+ * The meta operations Core ships: a read, a write, a list and a delete for every
+ * object type.
  */
 final class MetaCapabilities implements CapabilityProvider
 {
@@ -62,6 +64,29 @@ final class MetaCapabilities implements CapabilityProvider
                 new CapabilityHandlerReference(MetaSetHandler::class),
                 new SchemaReference('schemas/meta/set-input.json'),
                 new SchemaReference('schemas/meta/set-output.json'),
+                $policy,
+                SideEffectClass::LOCAL_WRITE,
+                TransactionMode::NONE,
+                IdempotencyRule::IDEMPOTENT,
+                $exposed,
+            ),
+            new CapabilityContract(
+                CapabilityKey::fromString('meta.list@v1'),
+                new CapabilityHandlerReference(MetaListHandler::class),
+                new SchemaReference('schemas/meta/list-input.json'),
+                new SchemaReference('schemas/meta/list-output.json'),
+                $policy,
+                SideEffectClass::PURE,
+                TransactionMode::NONE,
+                IdempotencyRule::IDEMPOTENT,
+                $exposed,
+                pagination: new Pagination(defaultSize: 50, maximumSize: 200),
+            ),
+            new CapabilityContract(
+                CapabilityKey::fromString('meta.delete@v1'),
+                new CapabilityHandlerReference(MetaDeleteHandler::class),
+                new SchemaReference('schemas/meta/delete-input.json'),
+                new SchemaReference('schemas/meta/delete-output.json'),
                 $policy,
                 SideEffectClass::LOCAL_WRITE,
                 TransactionMode::NONE,

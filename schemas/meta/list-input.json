@@ -1,0 +1,29 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/meta/list-input.json",
+    "title": "meta.list input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["object_type", "object_id"],
+    "properties": {
+        "object_type": {
+            "type": "string",
+            "enum": ["post", "term", "user", "comment"],
+            "description": "The kind of object whose meta keys are listed. Anything else is rejected before a read."
+        },
+        "object_id": {
+            "description": "The object whose meta keys are listed. A REST query sends the id as digits; a JSON body may send it as a number.",
+            "anyOf": [
+                {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$",
+                    "maxLength": 18
+                }
+            ]
+        }
+    }
+}

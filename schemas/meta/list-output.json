@@ -1,0 +1,37 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/meta/list-output.json",
+    "title": "meta.list output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["items", "next"],
+    "properties": {
+        "items": {
+            "type": "array",
+            "description": "The meta keys on this page, in key order.",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["key", "registered", "protected"],
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "description": "The meta key the object holds."
+                    },
+                    "registered": {
+                        "type": "boolean",
+                        "description": "Whether WordPress has a registration for the key on this object type."
+                    },
+                    "protected": {
+                        "type": "boolean",
+                        "description": "Whether WordPress marks the key as protected for this object type."
+                    }
+                }
+            }
+        },
+        "next": {
+            "type": ["string", "null"],
+            "description": "The cursor for the following page, or null when this page is the last one."
+        }
+    }
+}

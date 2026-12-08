@@ -914,6 +914,205 @@
                 }
             }
         },
+        "/joos/v1/capabilities/meta/list/v1": {
+            "get": {
+                "operationId": "meta_list_v1",
+                "summary": "Invoke meta.list@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/meta_list_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "object_type",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "post",
+                                "term",
+                                "user",
+                                "comment"
+                            ],
+                            "description": "The kind of object whose meta keys are listed. Anything else is rejected before a read."
+                        }
+                    },
+                    {
+                        "name": "object_id",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "description": "The object whose meta keys are listed. A REST query sends the id as digits; a JSON body may send it as a number.",
+                            "anyOf": [
+                                {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]*$",
+                                    "maxLength": 18
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "description": "The opaque cursor from the previous page. Omit it for the first page."
+                        }
+                    },
+                    {
+                        "name": "pageSize",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200,
+                            "default": 50
+                        }
+                    }
+                ]
+            }
+        },
+        "/joos/v1/capabilities/meta/delete/v1": {
+            "post": {
+                "operationId": "meta_delete_v1",
+                "summary": "Invoke meta.delete@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/meta_delete_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/meta/delete-input.json",
+                                "title": "meta.delete input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "object_type",
+                                    "object_id",
+                                    "key"
+                                ],
+                                "properties": {
+                                    "object_type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "post",
+                                            "term",
+                                            "user",
+                                            "comment"
+                                        ],
+                                        "description": "The kind of object the meta belongs to. Anything else is rejected before a delete."
+                                    },
+                                    "object_id": {
+                                        "description": "The object the meta belongs to. A REST query sends the id as digits; a JSON body may send it as a number.",
+                                        "anyOf": [
+                                            {
+                                                "type": "integer",
+                                                "minimum": 1
+                                            },
+                                            {
+                                                "type": "string",
+                                                "pattern": "^[1-9][0-9]*$",
+                                                "maxLength": 18
+                                            }
+                                        ]
+                                    },
+                                    "key": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 255,
+                                        "description": "The meta key to remove. A key WordPress marks as protected needs the capability's policy."
+                                    },
+                                    "value": {
+                                        "not": {
+                                            "enum": [
+                                                null,
+                                                "",
+                                                false
+                                            ]
+                                        },
+                                        "description": "The value to remove. Omit it to remove the whole key. WordPress treats null, an empty string and false as no value, so those cannot name one row and are refused; delete the whole key instead."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/joos/v1/capabilities/schedule/list/v1": {
             "get": {
                 "operationId": "schedule_list_v1",
@@ -1814,6 +2013,118 @@
                     }
                 }
             },
+            "meta_list_v1": {
+                "description": "Successful invocation of meta.list@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/meta/list-output.json",
+                            "title": "meta.list output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "items",
+                                "next"
+                            ],
+                            "properties": {
+                                "items": {
+                                    "type": "array",
+                                    "description": "The meta keys on this page, in key order.",
+                                    "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "key",
+                                            "registered",
+                                            "protected"
+                                        ],
+                                        "properties": {
+                                            "key": {
+                                                "type": "string",
+                                                "description": "The meta key the object holds."
+                                            },
+                                            "registered": {
+                                                "type": "boolean",
+                                                "description": "Whether WordPress has a registration for the key on this object type."
+                                            },
+                                            "protected": {
+                                                "type": "boolean",
+                                                "description": "Whether WordPress marks the key as protected for this object type."
+                                            }
+                                        }
+                                    }
+                                },
+                                "next": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "The cursor for the following page, or null when this page is the last one."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "meta_delete_v1": {
+                "description": "Successful invocation of meta.delete@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/meta/delete-output.json",
+                            "title": "meta.delete output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "object_type",
+                                "object_id",
+                                "key",
+                                "scope",
+                                "value",
+                                "deleted"
+                            ],
+                            "properties": {
+                                "object_type": {
+                                    "type": "string",
+                                    "enum": [
+                                        "post",
+                                        "term",
+                                        "user",
+                                        "comment"
+                                    ],
+                                    "description": "The kind of object that was asked about, echoed so a batched caller can match answers."
+                                },
+                                "object_id": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "The object that was asked about."
+                                },
+                                "key": {
+                                    "type": "string",
+                                    "description": "The meta key that was asked to be removed."
+                                },
+                                "scope": {
+                                    "type": "string",
+                                    "enum": [
+                                        "key",
+                                        "value"
+                                    ],
+                                    "description": "Whether the whole key or one value of a multi-value key was the target."
+                                },
+                                "value": {
+                                    "description": "The value that was targeted, or null for a whole-key delete. Redacted when it looks like a credential."
+                                },
+                                "deleted": {
+                                    "type": "boolean",
+                                    "description": "False when the object held no such key or value, which is not a failure."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "schedule_list_v1": {
                 "description": "Successful invocation of schedule.list@v1",
                 "content": {
@@ -2344,7 +2655,7 @@
                 }
             },
             "Error500": {
-                "description": "Capability already registered; Internal error; Meta not written; Setting not deleted; Setting not written",
+                "description": "Capability already registered; Internal error; Meta not deleted; Meta not written; Setting not deleted; Setting not written",
                 "content": {
                     "application/problem+json": {
                         "schema": {
@@ -2359,6 +2670,7 @@
                                             "enum": [
                                                 "joos.capability.duplicate",
                                                 "joos.internal",
+                                                "joos.meta.not_deleted",
                                                 "joos.meta.not_written",
                                                 "joos.setting.not_deleted",
                                                 "joos.setting.not_written"
