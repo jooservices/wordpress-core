@@ -15,5 +15,13 @@ final class RolesState
     /** @var array<int, list<string>> the role slugs each user holds, by user id */
     public static array $members = [];
 
+    /**
+     * The capabilities each user holds in their own right, as WordPress keeps them on
+     * the user beside the role names, by user id.
+     *
+     * @var array<int, array<string, bool>>
+     */
+    public static array $ownCapabilities = [];
+
     public static ?\WP_Roles $wpRoles = null;
 }

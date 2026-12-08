@@ -19,6 +19,7 @@ use JOOservices\Core\Capability\Contract\SchemaReference;
 use JOOservices\Core\Capability\Contract\SideEffectClass;
 use JOOservices\Core\Capability\Contract\TransactionMode;
 use JOOservices\Core\Capability\Pipeline\ActorAuthentication;
+use JOOservices\Core\Capability\Pipeline\CallerUnderWay;
 use JOOservices\Core\Capability\Pipeline\CapabilityDispatcher;
 use JOOservices\Core\Capability\Pipeline\CapabilityExecution;
 use JOOservices\Core\Capability\Pipeline\FieldPolicyExecution;
@@ -105,7 +106,7 @@ final class CapabilityCliTest extends TestCase
         $validator = new SchemaValidator($this->loader);
         $this->dispatcher = new CapabilityDispatcher(
             $registry,
-            new ActorAuthentication(new FakeActorResolver(Actor::anonymous()), $actors),
+            new ActorAuthentication(new FakeActorResolver(Actor::anonymous()), $actors, new CallerUnderWay()),
             new SchemaValidation($this->loader, $validator),
             new PolicyEnforcement($actors, $authority),
             new FieldPolicyExecution(

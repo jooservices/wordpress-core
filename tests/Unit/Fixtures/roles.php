@@ -30,6 +30,11 @@ if (!class_exists('WP_Role')) {
         {
             unset(RolesState::$roles[$this->name]['capabilities'][$cap], $this->capabilities[$cap]);
         }
+
+        public function has_cap(string $cap): bool
+        {
+            return ($this->capabilities[$cap] ?? false) === true;
+        }
     }
 
     class WP_Roles
@@ -60,8 +65,23 @@ if (!class_exists('WP_Role')) {
 
     class WP_User
     {
+        /** @var array<string, bool> the capabilities the user holds in their own right */
+        public array $caps;
+
         public function __construct(public int $ID)
         {
+            $this->caps = RolesState::$ownCapabilities[$this->ID] ?? [];
+        }
+
+        public function add_cap(string $cap, bool $grant = true): void
+        {
+            RolesState::$ownCapabilities[$this->ID][$cap] = $grant;
+            $this->caps[$cap] = $grant;
+        }
+
+        public function remove_cap(string $cap): void
+        {
+            unset(RolesState::$ownCapabilities[$this->ID][$cap], $this->caps[$cap]);
         }
 
         public function remove_role(string $role): void

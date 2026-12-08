@@ -6,6 +6,7 @@ namespace JOOservices\Core\Tests\Unit\Capability\Pipeline;
 
 use JOOservices\Core\Capability\Pipeline\ActorAuthentication;
 use JOOservices\Core\Capability\Pipeline\AuthenticationStage;
+use JOOservices\Core\Capability\Pipeline\CallerUnderWay;
 use JOOservices\Core\Capability\Pipeline\ResolvedActors;
 use JOOservices\Core\Error\ProblemException;
 use JOOservices\Core\Identity\Actor;
@@ -18,18 +19,45 @@ final class ActorAuthenticationTest extends TestCase
     {
         $actors = new ResolvedActors();
         $actor = Actor::authenticated(2, Mechanism::APPLICATION_PASSWORD);
-        $stage = new ActorAuthentication(new FakeActorResolver($actor), $actors);
+        $caller = new CallerUnderWay();
+        $stage = new ActorAuthentication(new FakeActorResolver($actor), $actors, $caller);
         $context = IdentityFixtures::context('manage_options');
 
         self::assertInstanceOf(AuthenticationStage::class, $stage);
         self::assertNull($stage->process($context));
         self::assertSame($actor, $actors->actorFor($context));
+        // The handlers that must know the caller read it from here, not from their input.
+        self::assertSame($actor, $caller->actor());
+    }
+
+    public function testACallerIsNotKnownBeforeAuthenticationHasRun(): void
+    {
+        $caller = new CallerUnderWay();
+
+        self::assertNull($caller->actor());
+    }
+
+    public function testTheAnonymousCallerIsRecordedAsTheCallerToo(): void
+    {
+        $caller = new CallerUnderWay();
+        $stage = new ActorAuthentication(
+            new FakeActorResolver(Actor::anonymous()),
+            new ResolvedActors(),
+            $caller,
+        );
+
+        self::assertNull($stage->process(IdentityFixtures::context('public')));
+        self::assertTrue($caller->actor()?->isAnonymous());
     }
 
     public function testAnAnonymousRequestToAPrivateCapabilityIsRefusedWith401(): void
     {
         $actors = new ResolvedActors();
-        $stage = new ActorAuthentication(new FakeActorResolver(Actor::anonymous()), $actors);
+        $stage = new ActorAuthentication(
+            new FakeActorResolver(Actor::anonymous()),
+            $actors,
+            new CallerUnderWay(),
+        );
         $context = IdentityFixtures::context('read');
 
         $response = $stage->process($context);
@@ -43,7 +71,11 @@ final class ActorAuthenticationTest extends TestCase
     public function testAnAnonymousRequestToAPublicCapabilityContinuesAsTheAnonymousActor(): void
     {
         $actors = new ResolvedActors();
-        $stage = new ActorAuthentication(new FakeActorResolver(Actor::anonymous()), $actors);
+        $stage = new ActorAuthentication(
+            new FakeActorResolver(Actor::anonymous()),
+            $actors,
+            new CallerUnderWay(),
+        );
         $context = IdentityFixtures::context('public');
 
         self::assertNull($stage->process($context));
@@ -55,6 +87,7 @@ final class ActorAuthenticationTest extends TestCase
         $stage = new ActorAuthentication(
             new FakeActorResolver(Actor::anonymous(), new ProblemException('joos.unauthenticated')),
             new ResolvedActors(),
+            new CallerUnderWay(),
         );
 
         $this->expectException(ProblemException::class);

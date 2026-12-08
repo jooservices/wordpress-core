@@ -18,4 +18,6 @@ return [
     'role.delete@v1',
     'schedule.list@v1',
     'schedule.get@v1',
+    'capability.grant@v1',
+    'capability.revoke@v1',
 ];

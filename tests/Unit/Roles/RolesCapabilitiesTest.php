@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Tests\Unit\Roles;
 
+use JOOservices\Core\Roles\CapabilityChangeHandler;
 use JOOservices\Core\Roles\RolesCapabilities;
 use PHPUnit\Framework\TestCase;
 
 final class RolesCapabilitiesTest extends TestCase
 {
-    public function testItDeclaresTheFourRoleOperationsEachWithItsPolicyAndSchemas(): void
+    public function testItDeclaresTheRoleAndCapabilityOperationsEachWithItsPolicyAndSchemas(): void
     {
         $declared = [];
 
@@ -43,8 +44,38 @@ final class RolesCapabilitiesTest extends TestCase
                     'schemas/roles/delete-input.json',
                     'schemas/roles/delete-output.json',
                 ],
+                'capability.grant@v1' => [
+                    'promote_users',
+                    'schemas/capability/change-input.json',
+                    'schemas/capability/change-output.json',
+                ],
+                'capability.revoke@v1' => [
+                    'promote_users',
+                    'schemas/capability/change-input.json',
+                    'schemas/capability/change-output.json',
+                ],
             ],
             $declared,
+        );
+    }
+
+    public function testTheTwoCapabilityOperationsNameDifferentHandlerServices(): void
+    {
+        $handlers = [];
+
+        foreach (RolesCapabilities::contracts() as $contract) {
+            $handlers[$contract->key->toString()] = $contract->handler->serviceId;
+        }
+
+        // One class, two services: the direction is wired in, not read from the input,
+        // so nothing a caller sends can turn a revoke into a grant.
+        self::assertSame(
+            CapabilityChangeHandler::class . '.grant',
+            $handlers['capability.grant@v1'],
+        );
+        self::assertSame(
+            CapabilityChangeHandler::class . '.revoke',
+            $handlers['capability.revoke@v1'],
         );
     }
 }

@@ -63,6 +63,20 @@ decorates the `ExecutionStage` and filters its success body: a field whose polic
 the response stays a success. Refusals, a null result and a body that is not a field map pass through unchanged.
 Only top-level fields are restricted; nested paths are not part of this ticket.
 
+## The caller inside a handler
+
+Almost no handler needs to know who is calling: the contract names the policy, and the policy stage has already
+refused anyone who does not hold it. Granting a capability is the exception, because the question is not "may you
+grant" but "may you grant *this*". `Pipeline\CallerUnderWay` carries the resolved actor into the handler for that
+case. `ActorAuthentication` is its only writer, and it writes what the resolver returned; a handler must never take
+the caller from its input, which is what the caller sent and so can claim anything.
+
+`capability.grant@v1` uses it for the escalation rule: the actor must hold the capability it is handing on, asked of
+the same `PolicyAuthority` so that roles, plugins and the `user_has_cap` filter still decide what holding means. A
+capability the caller does not hold is refused with `joos.capability.not_held` (403) before anything is written, so
+Core cannot be used to raise an account past its own rights. `capability.revoke@v1` is not bounded that way, because
+taking a capability away cannot raise anyone. A dispatch with no resolved caller is refused by the same rule.
+
 ## Audit
 
 The audit stage receives the same context, so it can read the actor from `ResolvedActors` and the code from the
