@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Tests\Integration;
 
+use JOOservices\Core\Capability\Registry\CoreCapabilities;
+use JOOservices\Core\Http\CapabilityRoute;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -121,17 +123,18 @@ final class RestExposureTest extends TestCase
             $actual[$route] = is_array($methods) ? $methods : [];
         }
 
-        // settings.get@v1 is Core's own capability, registered by the boot on every
-        // site; the three below are this test's.
-        self::assertSame([
-            '/joos/v1/capabilities/settings/get/v1' => ['GET'],
-            '/joos/v1/capabilities/settings/set/v1' => ['POST'],
-            '/joos/v1/capabilities/role/create/v1' => ['POST'],
-            '/joos/v1/capabilities/role/get/v1' => ['GET'],
-            '/joos/v1/capabilities/role/update/v1' => ['POST'],
-            '/joos/v1/capabilities/role/delete/v1' => ['POST'],
-            '/joos/v1/capabilities/meta/get/v1' => ['GET'],
-            '/joos/v1/capabilities/meta/set/v1' => ['POST'],
+        // Core's own capabilities come from the declaration rather than a list written
+        // here, which would have to be edited by every ticket that adds one; the three
+        // joowp96 routes are this test's own.
+        $expected = [];
+
+        foreach (CoreCapabilities::contracts() as $contract) {
+            if ($contract->exposure->rest) {
+                $expected['/joos/v1' . CapabilityRoute::path($contract->key)] = [CapabilityRoute::method($contract)];
+            }
+        }
+
+        self::assertSame($expected + [
             '/joos/v1/capabilities/joowp96/admin/report/v1' => ['GET'],
             '/joos/v1/capabilities/joowp96/site/update/v1' => ['POST'],
             '/joos/v1/capabilities/joowp96/external/sync/v1' => ['DELETE'],

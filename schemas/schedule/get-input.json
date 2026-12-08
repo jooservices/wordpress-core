@@ -1,0 +1,21 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/schedule/get-input.json",
+    "title": "schedule.get input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["hook"],
+    "properties": {
+        "hook": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "The hook the event is scheduled on."
+        },
+        "args": {
+            "type": "array",
+            "default": [],
+            "description": "The arguments the event was scheduled with. WordPress identifies an event by hook and arguments together, so omit them only for an event scheduled without any."
+        }
+    }
+}

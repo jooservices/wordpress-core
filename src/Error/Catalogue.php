@@ -92,6 +92,11 @@ final class Catalogue
             'status' => 403,
             'detail' => 'Core does not answer for that setting key.',
         ],
+        'joos.schedule.event_not_found' => [
+            'title' => 'Scheduled event not found',
+            'status' => 404,
+            'detail' => 'No event is scheduled on that hook with those arguments.',
+        ],
         'joos.module.duplicate' => [
             'title' => 'Module already registered',
             'status' => 409,

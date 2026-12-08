@@ -4,45 +4,36 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Container;
 
+use JOOservices\Core\Audit\AuditLog;
+use JOOservices\Core\Audit\PersistentAuditStage;
+use JOOservices\Core\Audit\Redactor;
+use JOOservices\Core\Capability\Pagination\CursorSigner;
+use JOOservices\Core\Capability\Pagination\PagedExecution;
 use JOOservices\Core\Capability\Pipeline\ActorAuthentication;
 use JOOservices\Core\Capability\Pipeline\AuditStage;
 use JOOservices\Core\Capability\Pipeline\AuthenticationStage;
 use JOOservices\Core\Capability\Pipeline\CapabilityDispatcher;
 use JOOservices\Core\Capability\Pipeline\CapabilityExecution;
-use JOOservices\Core\Capability\Pagination\CursorSigner;
-use JOOservices\Core\Capability\Pagination\PagedExecution;
 use JOOservices\Core\Capability\Pipeline\ExecutionStage;
 use JOOservices\Core\Capability\Pipeline\FieldPolicyExecution;
 use JOOservices\Core\Capability\Pipeline\PolicyEnforcement;
 use JOOservices\Core\Capability\Pipeline\PolicyStage;
-use JOOservices\Core\Audit\AuditLog;
-use JOOservices\Core\Audit\PersistentAuditStage;
-use JOOservices\Core\Audit\Redactor;
 use JOOservices\Core\Capability\Pipeline\ResolvedActors;
 use JOOservices\Core\Capability\Pipeline\SchemaValidation;
 use JOOservices\Core\Capability\Pipeline\ValidationStage;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Capability\Schema\SchemaLoader;
 use JOOservices\Core\Capability\Schema\SchemaValidator;
+use JOOservices\Core\Clock\Clock;
 use JOOservices\Core\Http\Problem\ProblemRenderer;
 use JOOservices\Core\Identity\ActorResolver;
 use JOOservices\Core\Identity\PolicyAuthority;
 use JOOservices\Core\Kernel\KernelBootRegistrar;
-use JOOservices\Core\Roles\RoleCreateHandler;
-use JOOservices\Core\Roles\RoleDeleteHandler;
-use JOOservices\Core\Roles\RoleGetHandler;
-use JOOservices\Core\Roles\RoleUpdateHandler;
-use JOOservices\Core\Roles\Roles;
 use JOOservices\Core\Meta\MetaGetHandler;
 use JOOservices\Core\Meta\MetaKeyPolicy;
 use JOOservices\Core\Meta\MetaReader;
 use JOOservices\Core\Meta\MetaSetHandler;
 use JOOservices\Core\Meta\MetaWriter;
-use JOOservices\Core\Settings\ExposedSettings;
-use JOOservices\Core\Settings\SettingsGetHandler;
-use JOOservices\Core\Settings\SettingsReader;
-use JOOservices\Core\Settings\SettingsSetHandler;
-use JOOservices\Core\Settings\SettingsWriter;
 use JOOservices\Core\Persistence\Cache\CachePort;
 use JOOservices\Core\Persistence\Database;
 use JOOservices\Core\Persistence\Repository\AuditRepository;
@@ -50,6 +41,19 @@ use JOOservices\Core\Persistence\Repository\IdempotencyRepository;
 use JOOservices\Core\Persistence\Repository\JobRepository;
 use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
 use JOOservices\Core\Persistence\Repository\TokenRepository;
+use JOOservices\Core\Roles\RoleCreateHandler;
+use JOOservices\Core\Roles\RoleDeleteHandler;
+use JOOservices\Core\Roles\RoleGetHandler;
+use JOOservices\Core\Roles\RoleUpdateHandler;
+use JOOservices\Core\Roles\Roles;
+use JOOservices\Core\Schedule\ScheduleGetHandler;
+use JOOservices\Core\Schedule\ScheduleListHandler;
+use JOOservices\Core\Schedule\ScheduledEvents;
+use JOOservices\Core\Settings\ExposedSettings;
+use JOOservices\Core\Settings\SettingsGetHandler;
+use JOOservices\Core\Settings\SettingsReader;
+use JOOservices\Core\Settings\SettingsSetHandler;
+use JOOservices\Core\Settings\SettingsWriter;
 
 /**
  * The service definitions used by both the build compiler and runtime fallback.
@@ -211,6 +215,21 @@ final class CoreServiceGraph
                         new ServiceReference(SettingsWriter::class),
                         new ServiceReference(Redactor::class),
                     ],
+                ),
+                new ServiceDefinition(Clock::class, 'JOOservices\\Core\\Adapter\\WordPress\\Schedule\\SystemClock'),
+                new ServiceDefinition(
+                    ScheduledEvents::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Schedule\\WordPressScheduledEvents',
+                ),
+                new ServiceDefinition(
+                    ScheduleListHandler::class,
+                    ScheduleListHandler::class,
+                    [new ServiceReference(ScheduledEvents::class), new ServiceReference(Clock::class)],
+                ),
+                new ServiceDefinition(
+                    ScheduleGetHandler::class,
+                    ScheduleGetHandler::class,
+                    [new ServiceReference(ScheduledEvents::class), new ServiceReference(Clock::class)],
                 ),
                 new ServiceDefinition(
                     Roles::class,
