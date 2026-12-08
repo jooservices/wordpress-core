@@ -102,6 +102,21 @@ final class Catalogue
             'status' => 409,
             'detail' => 'A module was registered after the register_modules hook had finished.',
         ],
+        'joos.module.dependency_missing' => [
+            'title' => 'Module dependency is missing',
+            'status' => 409,
+            'detail' => 'The module depends on a module that is not registered, so it cannot boot.',
+        ],
+        'joos.module.dependency_cycle' => [
+            'title' => 'Module dependency cycle',
+            'status' => 409,
+            'detail' => 'The module is part of a dependency cycle, so none of the modules in it can boot.',
+        ],
+        'joos.module.dependency_unavailable' => [
+            'title' => 'Module dependency cannot boot',
+            'status' => 409,
+            'detail' => 'The module depends on a module that was refused, so it cannot boot after it.',
+        ],
     ];
 
     public static function has(string $code): bool

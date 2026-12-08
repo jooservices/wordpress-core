@@ -35,6 +35,7 @@ Every field is required. A string field may not be empty. A property that is not
 | `core` | yes | The Core range this module declares. |
 | `requires` | yes | Object that holds the module's runtime requirements. |
 | `requires.php` | yes | PHP range, checked as a range and not compared with the running PHP. |
+| `requires.modules` | yes | Keys of the modules this one must boot after; an empty list when it has none. |
 | `owns` | yes | Object that holds the resources the module claims. |
 | `owns.tables` | yes | Logical table names, with no site prefix. |
 | `capabilities` | yes | Capability keys in the `name@vN` form. |
@@ -53,7 +54,8 @@ A capability value has to be a key `CapabilityKey::fromString()` accepts, such a
     "version": "1.2.0",
     "core": "^1.2",
     "requires": {
-        "php": "^8.3"
+        "php": "^8.3",
+        "modules": []
     },
     "owns": {
         "tables": ["joos_invoices"]
@@ -61,6 +63,31 @@ A capability value has to be a key `CapabilityKey::fromString()` accepts, such a
     "capabilities": ["invoice.issue@v1"]
 }
 ```
+
+## Dependencies
+
+`requires.modules` lists module keys, each shaped like `key` and not `core`, and none twice. It says
+what the module must boot after; the version of a dependency is not resolved here, so a dependency
+is a key and nothing more. The field is read like the others and a wrong shape is refused as
+`joos.module.malformed`.
+
+`ModuleDependencyOrder::plan()` turns the validated manifests, in registration order, into a
+`ModuleBootPlan`: the keys to boot in order and a `ModuleRefusal` for each module that cannot. It
+throws nothing for a bad graph, because one module's problem must not stop the others.
+
+- A module boots after every module it depends on.
+- A dependency nothing registered refuses that module with `joos.module.dependency_missing`, naming
+  the absent key. A module that depends on a refused module is refused with
+  `joos.module.dependency_unavailable`, naming the dependency; modules that do not depend on it boot.
+- A cycle refuses exactly the modules in it with `joos.module.dependency_cycle`, naming the path with
+  `->` meaning "depends on", for example `a -> b -> c -> a`. A module that merely depends on a cycle
+  member is refused as unavailable, because the module it must follow never boots.
+- The order is deterministic. The module placed next is always the first in registration order whose
+  dependencies are already placed, so registration order breaks every tie. A cycle path starts at its
+  first member in registration order and follows dependencies in the order they are declared.
+
+Nothing boots a module yet; JOOWP-97 consumes the plan. The three codes are declared in
+`src/Error/catalogue.json`.
 
 ## Core range
 
