@@ -606,6 +606,127 @@
                     }
                 }
             }
+        },
+        "/joos/v1/capabilities/schedule/list/v1": {
+            "get": {
+                "operationId": "schedule_list_v1",
+                "summary": "Invoke schedule.list@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/schedule_list_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "description": "The opaque cursor from the previous page. Omit it for the first page."
+                        }
+                    },
+                    {
+                        "name": "pageSize",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200,
+                            "default": 50
+                        }
+                    }
+                ]
+            }
+        },
+        "/joos/v1/capabilities/schedule/get/v1": {
+            "get": {
+                "operationId": "schedule_get_v1",
+                "summary": "Invoke schedule.get@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/schedule_get_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "hook",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 191,
+                            "description": "The hook the event is scheduled on."
+                        }
+                    },
+                    {
+                        "name": "args",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "array",
+                            "default": [],
+                            "description": "The arguments the event was scheduled with. WordPress identifies an event by hook and arguments together, so omit them only for an event scheduled without any."
+                        }
+                    }
+                ]
+            }
         }
     },
     "components": {
@@ -970,6 +1091,161 @@
                     }
                 }
             },
+            "schedule_list_v1": {
+                "description": "Successful invocation of schedule.list@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/schedule/list-output.json",
+                            "title": "schedule.list output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "items",
+                                "next"
+                            ],
+                            "properties": {
+                                "items": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "hook",
+                                            "args",
+                                            "nextRun",
+                                            "recurrence",
+                                            "overdue",
+                                            "overdueBy"
+                                        ],
+                                        "properties": {
+                                            "hook": {
+                                                "type": "string",
+                                                "description": "The hook the event runs."
+                                            },
+                                            "args": {
+                                                "type": "array",
+                                                "description": "The arguments the event runs with."
+                                            },
+                                            "nextRun": {
+                                                "type": "integer",
+                                                "description": "When the event is next due, as a unix time in seconds."
+                                            },
+                                            "recurrence": {
+                                                "type": [
+                                                    "object",
+                                                    "null"
+                                                ],
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "schedule",
+                                                    "interval"
+                                                ],
+                                                "properties": {
+                                                    "schedule": {
+                                                        "type": "string",
+                                                        "description": "The name of the schedule the event repeats on."
+                                                    },
+                                                    "interval": {
+                                                        "type": "integer",
+                                                        "description": "Seconds between runs."
+                                                    }
+                                                },
+                                                "description": "How the event repeats, or null for a single event."
+                                            },
+                                            "overdue": {
+                                                "type": "boolean",
+                                                "description": "Whether the next run is already in the past."
+                                            },
+                                            "overdueBy": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "description": "Seconds past due, measured against the time of the answer; 0 when the event is not overdue."
+                                            }
+                                        }
+                                    },
+                                    "description": "The events of this page, soonest first."
+                                },
+                                "next": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "The cursor of the next page, or null on the last page."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "schedule_get_v1": {
+                "description": "Successful invocation of schedule.get@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/schedule/get-output.json",
+                            "title": "schedule.get output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "hook",
+                                "args",
+                                "nextRun",
+                                "recurrence",
+                                "overdue",
+                                "overdueBy"
+                            ],
+                            "properties": {
+                                "hook": {
+                                    "type": "string",
+                                    "description": "The hook the event runs."
+                                },
+                                "args": {
+                                    "type": "array",
+                                    "description": "The arguments the event runs with."
+                                },
+                                "nextRun": {
+                                    "type": "integer",
+                                    "description": "When the event is next due, as a unix time in seconds."
+                                },
+                                "recurrence": {
+                                    "type": [
+                                        "object",
+                                        "null"
+                                    ],
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "schedule",
+                                        "interval"
+                                    ],
+                                    "properties": {
+                                        "schedule": {
+                                            "type": "string",
+                                            "description": "The name of the schedule the event repeats on."
+                                        },
+                                        "interval": {
+                                            "type": "integer",
+                                            "description": "Seconds between runs."
+                                        }
+                                    },
+                                    "description": "How the event repeats, or null for a single event."
+                                },
+                                "overdue": {
+                                    "type": "boolean",
+                                    "description": "Whether the next run is already in the past."
+                                },
+                                "overdueBy": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Seconds past due, measured against the time of the answer; 0 when the event is not overdue."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "Error400": {
                 "description": "Cursor not usable",
                 "content": {
@@ -1045,7 +1321,7 @@
                 }
             },
             "Error404": {
-                "description": "Capability not found; Resource not found",
+                "description": "Capability not found; Resource not found; Scheduled event not found",
                 "content": {
                     "application/problem+json": {
                         "schema": {
@@ -1059,7 +1335,8 @@
                                         "code": {
                                             "enum": [
                                                 "joos.capability.unknown",
-                                                "joos.not_found"
+                                                "joos.not_found",
+                                                "joos.schedule.event_not_found"
                                             ]
                                         }
                                     }
