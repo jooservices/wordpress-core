@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Module;
 
+use JOOservices\Core\Schedule\ScheduleInterval;
+
 /**
  * A manifest that has already been accepted. The field list is the contract
  * docs/module-manifest.md is checked against.
@@ -33,12 +35,13 @@ final readonly class ModuleManifest
      *
      * @var list<string>
      */
-    public const OPTIONAL_FIELDS = ['requires.modules'];
+    public const OPTIONAL_FIELDS = ['requires.modules', 'owns.schedules'];
 
     /**
      * @param list<string> $capabilities
      * @param list<string> $tables
      * @param list<string> $modules keys of the modules this one must boot after
+     * @param list<ScheduleInterval> $schedules the cron intervals this module declares
      */
     public function __construct(
         public string $key,
@@ -48,6 +51,7 @@ final readonly class ModuleManifest
         public array $capabilities,
         public array $tables,
         public array $modules,
+        public array $schedules = [],
     ) {
     }
 }

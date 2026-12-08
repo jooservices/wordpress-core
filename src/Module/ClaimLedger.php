@@ -18,10 +18,12 @@ final readonly class ClaimLedger
     /**
      * @param array<string, string> $capabilities
      * @param array<string, string> $tables
+     * @param array<string, string> $schedules
      */
     private function __construct(
         private array $capabilities,
         private array $tables,
+        private array $schedules = [],
     ) {
     }
 
@@ -46,6 +48,16 @@ final readonly class ClaimLedger
         return $this->tables[$table] ?? null;
     }
 
+    /**
+     * Who declared this cron interval, or null when nobody has. Two modules declaring
+     * one name is the same collision as two modules claiming one table: whichever
+     * length the second asks for, only one can be what the scheduler waits.
+     */
+    public function scheduleOwner(string $name): ?string
+    {
+        return $this->schedules[$name] ?? null;
+    }
+
     public function withModule(ModuleManifest $module): self
     {
         $capabilities = $this->capabilities;
@@ -59,6 +71,12 @@ final readonly class ClaimLedger
             $tables[$table] = $module->key;
         }
 
-        return new self($capabilities, $tables);
+        $schedules = $this->schedules;
+
+        foreach ($module->schedules as $schedule) {
+            $schedules[$schedule->name] = $module->key;
+        }
+
+        return new self($capabilities, $tables, $schedules);
     }
 }

@@ -9,7 +9,9 @@ use JOOservices\Core\Module\ActiveModuleSet;
 use JOOservices\Core\Module\CoreVersion;
 use JOOservices\Core\Module\ModuleBootOrder;
 use JOOservices\Core\Module\RegistrationOrder;
+use JOOservices\Core\Adapter\WordPress\Schedule\WordPressCronSchedules;
 use JOOservices\Core\Module\SafeModuleBoot;
+use JOOservices\Core\Schedule\DeclaredIntervals;
 use JOOservices\Core\Persistence\Database;
 use JOOservices\Core\Persistence\Migration\CoreTables;
 use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
@@ -62,8 +64,21 @@ final class WordPressModuleBoot
         // the same modules. Collecting here is the path a boot takes when nothing
         // collected ahead of it.
         $registry = ActiveModuleSet::registry() ?? (new WordPressModuleHook())->collect();
-        $boot = new SafeModuleBoot($states, $capabilities, CoreVersion::fromPluginHeader($this->pluginFile()));
+        // A host whose container does not declare the registry still boots: the site
+        // then offers no module interval, which is what it had before this existed.
+        $declared = $container->has(DeclaredIntervals::class) ? $container->get(DeclaredIntervals::class) : null;
+        $intervals = $declared instanceof DeclaredIntervals ? $declared : null;
+        $boot = new SafeModuleBoot(
+            $states,
+            $capabilities,
+            CoreVersion::fromPluginHeader($this->pluginFile()),
+            $intervals,
+        );
         $boot->boot($this->order($container)->order($registry));
+        // WordPress asks for its schedules long after the modules have booted, so the
+        // filter is added here, once, and answers from what they declared. With no
+        // registry there is nothing to answer with and the filter stays off.
+        (new WordPressCronSchedules($intervals))->listen();
     }
 
     /**
