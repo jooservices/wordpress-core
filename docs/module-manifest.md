@@ -38,6 +38,7 @@ Every field is required. A string field may not be empty. A property that is not
 | `requires.modules` | no | Keys of the modules this one must boot after. Leave it out when there are none. |
 | `owns` | yes | Object that holds the resources the module claims. |
 | `owns.tables` | yes | Logical table names, with no site prefix. |
+| `owns.schedules` | no | Cron intervals this module declares. Leave it out when there are none. |
 | `capabilities` | yes | Capability keys in the `name@vN` form. |
 
 `key` is a lowercase identifier. Segments may be separated by `.`, `_`, `/`, or `-`, as in `billing` or `joos/billing`. A module key equal to `CoreMigrations::OWNER` is reserved, so a module cannot present itself as Core.
@@ -58,11 +59,31 @@ A capability value has to be a key `CapabilityKey::fromString()` accepts, such a
         "modules": []
     },
     "owns": {
-        "tables": ["joos_invoices"]
+        "tables": ["joos_invoices"],
+        "schedules": [
+            {"name": "every_five_minutes", "interval": 300, "display": "Every five minutes"}
+        ]
     },
     "capabilities": ["invoice.issue@v1"]
 }
 ```
+
+## Schedules
+
+`owns.schedules` is optional. Each entry declares one cron interval: `name` is the schedule key
+`schedule.create@v1` and `schedule.list@v1` use, `interval` is the seconds WordPress waits between
+runs, and `display` is the sentence the WordPress admin shows. Core adds them through the
+`cron_schedules` filter, which is the only way WordPress takes an interval beyond its own hourly,
+twicedaily and daily, and which needed PHP on the box before.
+
+A name is lowercase and shaped like a schedule key: a letter, then letters, digits, and `.`, `_` or
+`-` between segments. **The floor is 60 seconds.** WordPress fires cron while serving a request and
+will not start another run inside its own 60 second cron lock, so a shorter interval cannot be
+honoured: it would wake the scheduler on every request and still never run that often. Core refuses
+such a declaration rather than accept one WordPress cannot keep, and the refusal names the floor.
+
+A declaration never replaces a schedule that already exists, and two modules declaring the same name
+is a collision like two modules claiming one table: the second is refused with both owners named.
 
 ## Dependencies
 
@@ -121,6 +142,7 @@ A table is owned when the ledger has it. That is every Core table, and every tab
 | `core range` | `joos.module.core_range` | `Core range "%s" does not match the running Core %s.` |
 | `capability collision` | `joos.module.capability_collision` | `Capability "%s" is already owned by "%s"; "%s" cannot claim it.` |
 | `table collision` | `joos.module.table_collision` | `Table "%s" is already owned by "%s"; "%s" cannot claim it.` |
+| `schedule collision` | `joos.module.schedule_collision` | `Schedule "%s" is already owned by "%s"; "%s" cannot claim it.` |
 | `required field` | `joos.module.malformed` | `Manifest field "%s" is required.` |
 | `wrong type` | `joos.module.malformed` | `Manifest field "%s" has the wrong type.` |
 | `empty field` | `joos.module.malformed` | `Manifest field "%s" is empty.` |

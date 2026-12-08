@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JOOservices\Core\Module;
 
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Schedule\DeclaredIntervals;
 use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
 use Throwable;
 
@@ -25,6 +26,7 @@ final class SafeModuleBoot
         private readonly ModuleStateRepository $states,
         private readonly CapabilityRegistry $capabilities,
         private readonly string $coreVersion,
+        private readonly ?DeclaredIntervals $intervals = null,
     ) {
     }
 
@@ -78,6 +80,12 @@ final class SafeModuleBoot
             $this->recordFailure($module->key, $version, $failure);
 
             return $claims;
+        }
+
+        // A module's cron intervals are kept only once its manifest has been accepted,
+        // so a refused module cannot leave a schedule behind on the site.
+        foreach ($manifest->schedules as $schedule) {
+            $this->intervals?->add($schedule);
         }
 
         return $claims->withModule($manifest);

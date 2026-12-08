@@ -13,6 +13,7 @@ use JOOservices\Core\Module\ModuleRegistrar;
 use JOOservices\Core\Module\ModuleRegistry;
 use JOOservices\Core\Persistence\Database;
 use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
+use JOOservices\Core\Schedule\DeclaredIntervals;
 use JOOservices\Core\Tests\Unit\Module\HookRecorder;
 use JOOservices\Core\Tests\Unit\Fixtures\ArrayCache;
 use JOOservices\Core\Tests\Unit\Persistence\Repository\ScriptedDatabase;
@@ -193,6 +194,73 @@ final class WordPressModuleBootTest extends TestCase
         ], JSON_THROW_ON_ERROR));
 
         return $path;
+    }
+
+    public function testAC1TheIntervalRegistryOfTheContainerIsTheOneTheModulesFill(): void
+    {
+        $intervals = new DeclaredIntervals();
+        $manifest = $this->manifest('timing', 'joos_timing_rows');
+        $this->declareInterval($manifest);
+        $registrar = new ModuleRegistrar();
+        $registrar->register('timing', $manifest);
+        ActiveModuleSet::remember($registrar->close());
+
+        (new WordPressModuleBoot())->boot($this->container(
+            new ScriptedDatabase(),
+            [DeclaredIntervals::class => $intervals],
+        ));
+
+        self::assertSame(['every_five_minutes'], array_keys($intervals->all()));
+    }
+
+    public function testAContainerWithoutAnIntervalRegistryStillBootsItsModules(): void
+    {
+        // The registry is Core's own service, but a host that does not hold it declares
+        // no interval rather than losing its modules.
+        $booted = false;
+        $manifest = $this->manifest('timing', 'joos_timing_rows');
+        $registrar = new ModuleRegistrar();
+        $registrar->register('timing', $manifest, static function () use (&$booted): void {
+            $booted = true;
+        });
+        ActiveModuleSet::remember($registrar->close());
+
+        (new WordPressModuleBoot())->boot($this->container(new ScriptedDatabase()));
+
+        self::assertTrue($booted);
+    }
+
+    public function testAnIntervalRegistryOfTheWrongTypeIsIgnored(): void
+    {
+        $booted = false;
+        $manifest = $this->manifest('timing', 'joos_timing_rows');
+        $registrar = new ModuleRegistrar();
+        $registrar->register('timing', $manifest, static function () use (&$booted): void {
+            $booted = true;
+        });
+        ActiveModuleSet::remember($registrar->close());
+
+        (new WordPressModuleBoot())->boot($this->container(
+            new ScriptedDatabase(),
+            [DeclaredIntervals::class => new ArrayCache()],
+        ));
+
+        self::assertTrue($booted);
+    }
+
+    /**
+     * Rewrites a written manifest so it declares one interval.
+     */
+    private function declareInterval(string $manifest): void
+    {
+        $decoded = json_decode((string) file_get_contents($manifest), true);
+        $decoded = is_array($decoded) ? $decoded : [];
+        $owns = is_array($decoded['owns'] ?? null) ? $decoded['owns'] : [];
+        $owns['schedules'] = [
+            ['name' => 'every_five_minutes', 'interval' => 300, 'display' => 'Every five minutes'],
+        ];
+        $decoded['owns'] = $owns;
+        file_put_contents($manifest, (string) json_encode($decoded, JSON_THROW_ON_ERROR));
     }
 
     /**
