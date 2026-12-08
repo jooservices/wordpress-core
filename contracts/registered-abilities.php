@@ -10,6 +10,8 @@ declare(strict_types=1);
 return [
     'settings.get@v1',
     'settings.set@v1',
+    'meta.get@v1',
+    'meta.set@v1',
     'role.create@v1',
     'role.get@v1',
     'role.update@v1',

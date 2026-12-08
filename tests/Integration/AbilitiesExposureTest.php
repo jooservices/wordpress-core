@@ -127,15 +127,19 @@ final class AbilitiesExposureTest extends TestCase
 
         self::assertSame((string) count($this->names($administrator)), $administrator['headers']['x-wp-total']);
         self::assertSame((string) count($this->names($subscriber)), $subscriber['headers']['x-wp-total']);
-        // Core's own settings.get@v1 and settings.set@v1 need manage_options and the four
-        // role capabilities need list_users or promote_users, so a subscriber sees seven
-        // fewer abilities than an administrator: those six and this test's own
-        // administrator-only one.
-        self::assertSame(
-            count($this->names($administrator)) - 7,
-            count($this->names($subscriber)),
-            'The two callers differ by the administrator-only abilities.',
-        );
+        // Every Core capability needs a policy a subscriber does not hold, and this test
+        // adds one of its own, so the subscriber's list is a strict subset of the
+        // administrator's. The rule is what matters, not the number: a count would have
+        // to be edited by every ticket that adds a capability, and such an edit says
+        // nothing about whether the totals still follow what the caller may see.
+        $forAdministrator = $this->names($administrator);
+        $forSubscriber = $this->names($subscriber);
+
+        self::assertNotSame([], $forSubscriber, 'A subscriber should still see the public abilities.');
+        self::assertSame([], array_diff($forSubscriber, $forAdministrator));
+        self::assertLessThan(count($forAdministrator), count($forSubscriber));
+        self::assertContains(self::ADMIN_ONLY, $forAdministrator);
+        self::assertNotContains(self::ADMIN_ONLY, $forSubscriber);
     }
 
     public function testAnAbilityThatIsEnabledButNotShownInRestAndOneThatIsDisabledAreNotListed(): void

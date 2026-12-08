@@ -1,0 +1,27 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/meta/get-output.json",
+    "title": "meta.get output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["object_type", "object_id", "key", "value"],
+    "properties": {
+        "object_type": {
+            "type": "string",
+            "enum": ["post", "term", "user", "comment"],
+            "description": "The kind of object that was read, echoed so a batched caller can match answers."
+        },
+        "object_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The object that was read."
+        },
+        "key": {
+            "type": "string",
+            "description": "The meta key that was read."
+        },
+        "value": {
+            "description": "The stored value, or null when the object has no such key. Redacted when it looks like a credential."
+        }
+    }
+}

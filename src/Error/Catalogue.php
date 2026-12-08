@@ -132,6 +132,16 @@ final class Catalogue
             'status' => 409,
             'detail' => 'That role is one WordPress itself depends on.',
         ],
+        'joos.meta.protected' => [
+            'title' => 'Protected meta key',
+            'status' => 403,
+            'detail' => 'That meta key is protected, and the caller lacks the policy the capability requires.',
+        ],
+        'joos.meta.not_written' => [
+            'title' => 'Meta not written',
+            'status' => 500,
+            'detail' => 'The site refused to store that meta value.',
+        ],
     ];
 
     public static function has(string $code): bool

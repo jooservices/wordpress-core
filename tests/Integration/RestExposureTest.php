@@ -130,6 +130,8 @@ final class RestExposureTest extends TestCase
             '/joos/v1/capabilities/role/get/v1' => ['GET'],
             '/joos/v1/capabilities/role/update/v1' => ['POST'],
             '/joos/v1/capabilities/role/delete/v1' => ['POST'],
+            '/joos/v1/capabilities/meta/get/v1' => ['GET'],
+            '/joos/v1/capabilities/meta/set/v1' => ['POST'],
             '/joos/v1/capabilities/joowp96/admin/report/v1' => ['GET'],
             '/joos/v1/capabilities/joowp96/site/update/v1' => ['POST'],
             '/joos/v1/capabilities/joowp96/external/sync/v1' => ['DELETE'],

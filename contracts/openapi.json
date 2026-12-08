@@ -428,6 +428,184 @@
                     }
                 }
             }
+        },
+        "/joos/v1/capabilities/meta/get/v1": {
+            "get": {
+                "operationId": "meta_get_v1",
+                "summary": "Invoke meta.get@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/meta_get_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "object_type",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "post",
+                                "term",
+                                "user",
+                                "comment"
+                            ],
+                            "description": "The kind of object the meta belongs to. Anything else is rejected before a read."
+                        }
+                    },
+                    {
+                        "name": "object_id",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "description": "The object the meta belongs to. A REST query sends the id as digits; a JSON body may send it as a number.",
+                            "anyOf": [
+                                {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]*$",
+                                    "maxLength": 18
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "name": "key",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 255,
+                            "description": "The meta key to read. A key WordPress marks as protected needs the capability's policy."
+                        }
+                    }
+                ]
+            }
+        },
+        "/joos/v1/capabilities/meta/set/v1": {
+            "post": {
+                "operationId": "meta_set_v1",
+                "summary": "Invoke meta.set@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/meta_set_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/meta/set-input.json",
+                                "title": "meta.set input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "object_type",
+                                    "object_id",
+                                    "key",
+                                    "value"
+                                ],
+                                "properties": {
+                                    "object_type": {
+                                        "type": "string",
+                                        "enum": [
+                                            "post",
+                                            "term",
+                                            "user",
+                                            "comment"
+                                        ],
+                                        "description": "The kind of object the meta belongs to. Anything else is rejected before a write."
+                                    },
+                                    "object_id": {
+                                        "description": "The object the meta belongs to. A REST query sends the id as digits; a JSON body may send it as a number.",
+                                        "anyOf": [
+                                            {
+                                                "type": "integer",
+                                                "minimum": 1
+                                            },
+                                            {
+                                                "type": "string",
+                                                "pattern": "^[1-9][0-9]*$",
+                                                "maxLength": 18
+                                            }
+                                        ]
+                                    },
+                                    "key": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 255,
+                                        "description": "The meta key to store. A key WordPress marks as protected needs the capability's policy."
+                                    },
+                                    "value": {
+                                        "description": "The value to store. Any JSON value the site can hold as meta, including null."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -699,6 +877,99 @@
                     }
                 }
             },
+            "meta_get_v1": {
+                "description": "Successful invocation of meta.get@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/meta/get-output.json",
+                            "title": "meta.get output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "object_type",
+                                "object_id",
+                                "key",
+                                "value"
+                            ],
+                            "properties": {
+                                "object_type": {
+                                    "type": "string",
+                                    "enum": [
+                                        "post",
+                                        "term",
+                                        "user",
+                                        "comment"
+                                    ],
+                                    "description": "The kind of object that was read, echoed so a batched caller can match answers."
+                                },
+                                "object_id": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "The object that was read."
+                                },
+                                "key": {
+                                    "type": "string",
+                                    "description": "The meta key that was read."
+                                },
+                                "value": {
+                                    "description": "The stored value, or null when the object has no such key. Redacted when it looks like a credential."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "meta_set_v1": {
+                "description": "Successful invocation of meta.set@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/meta/set-output.json",
+                            "title": "meta.set output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "object_type",
+                                "object_id",
+                                "key",
+                                "value",
+                                "changed"
+                            ],
+                            "properties": {
+                                "object_type": {
+                                    "type": "string",
+                                    "enum": [
+                                        "post",
+                                        "term",
+                                        "user",
+                                        "comment"
+                                    ],
+                                    "description": "The kind of object that was written, echoed so a batched caller can match answers."
+                                },
+                                "object_id": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "The object that was written."
+                                },
+                                "key": {
+                                    "type": "string",
+                                    "description": "The meta key that was written."
+                                },
+                                "value": {
+                                    "description": "The value as it was sent, redacted when it looks like a credential."
+                                },
+                                "changed": {
+                                    "type": "boolean",
+                                    "description": "False when the value was already the stored one, which is not a failure."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "Error400": {
                 "description": "Cursor not usable",
                 "content": {
@@ -748,7 +1019,7 @@
                 }
             },
             "Error403": {
-                "description": "Permission denied; Setting not exposed",
+                "description": "Permission denied; Protected meta key; Setting not exposed",
                 "content": {
                     "application/problem+json": {
                         "schema": {
@@ -762,6 +1033,7 @@
                                         "code": {
                                             "enum": [
                                                 "joos.forbidden",
+                                                "joos.meta.protected",
                                                 "joos.setting.not_exposed"
                                             ]
                                         }
@@ -880,7 +1152,7 @@
                 }
             },
             "Error500": {
-                "description": "Capability already registered; Internal error; Setting not written",
+                "description": "Capability already registered; Internal error; Meta not written; Setting not written",
                 "content": {
                     "application/problem+json": {
                         "schema": {
@@ -895,6 +1167,7 @@
                                             "enum": [
                                                 "joos.capability.duplicate",
                                                 "joos.internal",
+                                                "joos.meta.not_written",
                                                 "joos.setting.not_written"
                                             ]
                                         }
