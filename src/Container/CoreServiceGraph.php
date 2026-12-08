@@ -235,6 +235,8 @@ final class CoreServiceGraph
                     RoleDeleteHandler::class,
                     RoleDeleteHandler::class,
                     [new ServiceReference(Roles::class)],
+                ),
+                new ServiceDefinition(
                     MetaReader::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Meta\\WordPressMetaReader',
                 ),
