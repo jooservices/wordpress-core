@@ -65,6 +65,12 @@ use JOOservices\Core\Settings\SettingsListHandler;
 use JOOservices\Core\Settings\SettingsReader;
 use JOOservices\Core\Settings\SettingsSetHandler;
 use JOOservices\Core\Settings\SettingsWriter;
+use JOOservices\Core\Transients\ExposedTransients;
+use JOOservices\Core\Transients\TransientDeleteHandler;
+use JOOservices\Core\Transients\TransientGetHandler;
+use JOOservices\Core\Transients\TransientReader;
+use JOOservices\Core\Transients\TransientSetHandler;
+use JOOservices\Core\Transients\TransientWriter;
 
 /**
  * The service definitions used by both the build compiler and runtime fallback.
@@ -90,6 +96,22 @@ final class CoreServiceGraph
         'date_format',
         'time_format',
         'start_of_week',
+    ];
+
+    /**
+     * The transient keys Core answers for through transient.get@v1.
+     *
+     * They are the update-check caches WordPress itself keeps: an integration that
+     * wants to see whether updates are pending reads one of these, and one that wants
+     * WordPress to check again clears it. A key outside this list is refused, so a
+     * transient another plugin caches its own data in can never be read through Core.
+     *
+     * @var list<string>
+     */
+    private const EXPOSED_TRANSIENTS = [
+        'update_core',
+        'update_plugins',
+        'update_themes',
     ];
 
     /**
@@ -268,6 +290,43 @@ final class CoreServiceGraph
                     [
                         new ServiceReference(ExposedSettings::class),
                         new ServiceReference(SettingsWriter::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    ExposedTransients::class,
+                    ExposedTransients::class,
+                    [self::EXPOSED_TRANSIENTS],
+                ),
+                new ServiceDefinition(
+                    TransientReader::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Transients\\WordPressTransientReader',
+                ),
+                new ServiceDefinition(
+                    TransientWriter::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Transients\\WordPressTransientWriter',
+                ),
+                new ServiceDefinition(
+                    TransientGetHandler::class,
+                    TransientGetHandler::class,
+                    [
+                        new ServiceReference(ExposedTransients::class),
+                        new ServiceReference(TransientReader::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    TransientSetHandler::class,
+                    TransientSetHandler::class,
+                    [
+                        new ServiceReference(ExposedTransients::class),
+                        new ServiceReference(TransientWriter::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    TransientDeleteHandler::class,
+                    TransientDeleteHandler::class,
+                    [
+                        new ServiceReference(ExposedTransients::class),
+                        new ServiceReference(TransientWriter::class),
                     ],
                 ),
                 new ServiceDefinition(Clock::class, 'JOOservices\\Core\\Adapter\\WordPress\\Schedule\\SystemClock'),

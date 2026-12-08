@@ -1,0 +1,24 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/transients/set-input.json",
+    "title": "transient.set input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["key", "value", "expiration"],
+    "properties": {
+        "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "The transient to store. Core answers only for an allowlisted key."
+        },
+        "value": {
+            "description": "The value to store. Any JSON value the site can hold in a transient."
+        },
+        "expiration": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The lifetime the transient lives, in seconds. Zero means it does not expire."
+        }
+    }
+}

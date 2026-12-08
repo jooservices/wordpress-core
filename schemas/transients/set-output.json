@@ -1,0 +1,21 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/transients/set-output.json",
+    "title": "transient.set output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["key", "value", "expiration"],
+    "properties": {
+        "key": {
+            "type": "string",
+            "description": "The transient that was written, echoed so a batched caller can match answers."
+        },
+        "value": {
+            "description": "The value as it was stored."
+        },
+        "expiration": {
+            "type": "integer",
+            "description": "The lifetime the caller asked for, in seconds."
+        }
+    }
+}

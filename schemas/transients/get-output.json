@@ -1,0 +1,17 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/transients/get-output.json",
+    "title": "transient.get output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["key", "value"],
+    "properties": {
+        "key": {
+            "type": "string",
+            "description": "The transient that was read, echoed so a batched caller can match answers."
+        },
+        "value": {
+            "description": "The stored value, or false when the transient is absent or its lifetime has passed. A stored false reads the same, because get_transient cannot tell them apart."
+        }
+    }
+}
