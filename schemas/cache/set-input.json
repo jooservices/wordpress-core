@@ -1,0 +1,31 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/cache/set-input.json",
+    "title": "cache.set input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["group", "key", "value"],
+    "properties": {
+        "group": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "The cache group to write. Core answers only for an allowlisted group."
+        },
+        "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "The entry to write within the group."
+        },
+        "value": {
+            "description": "The value to store. Any JSON value the object cache can hold."
+        },
+        "ttl": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Seconds the entry may live; 0 keeps it until it is deleted or evicted."
+        }
+    }
+}

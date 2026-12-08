@@ -1,0 +1,21 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/cache/get-output.json",
+    "title": "cache.get output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["group", "key", "value"],
+    "properties": {
+        "group": {
+            "type": "string",
+            "description": "The group that was read, echoed so a batched caller can match answers."
+        },
+        "key": {
+            "type": "string",
+            "description": "The key that was read, echoed so a batched caller can match answers."
+        },
+        "value": {
+            "description": "The stored value, or null when the entry is absent or has expired."
+        }
+    }
+}

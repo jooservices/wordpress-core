@@ -25,6 +25,8 @@ final class WordPressCachePortTest extends TestCase
     {
         CacheProbe::$store = [];
         CacheProbe::$expiry = [];
+        CacheProbe::$expiresAt = [];
+        CacheProbe::$now = 0;
         CacheProbe::$blogId = 1;
         $GLOBALS['joos_options'] = [];
         $this->cache = new WordPressCachePort();
@@ -85,22 +87,32 @@ final class WordPressCachePortTest extends TestCase
 
     public function testAnEntryComesBackFromItsGroupAndKey(): void
     {
-        $this->cache->set('joos_tokens', 'abc', ['id' => '1', 'revoked_at' => null], 60);
+        $this->cache->set('joos_module_state', 'abc', ['id' => '1', 'revoked_at' => null], 60);
 
-        self::assertSame(['id' => '1', 'revoked_at' => null], $this->cache->get('joos_tokens', 'abc'));
+        self::assertSame(['id' => '1', 'revoked_at' => null], $this->cache->get('joos_module_state', 'abc'));
         self::assertNull($this->cache->get('other_group', 'abc'));
     }
 
     public function testTheTtlIsPassedToTheObjectCache(): void
     {
-        $this->cache->set('joos_tokens', 'abc', ['id' => '1'], 60);
+        $this->cache->set('joos_module_state', 'abc', ['id' => '1'], 60);
 
-        self::assertSame(60, CacheProbe::$expiry['joos_tokens|1:0:abc']);
+        self::assertSame(60, CacheProbe::$expiry['joos_module_state|1:0:abc']);
     }
 
     public function testAMissIsNull(): void
     {
-        self::assertNull($this->cache->get('joos_tokens', 'absent'));
+        self::assertNull($this->cache->get('joos_module_state', 'absent'));
+    }
+
+    public function testAnExpiredEntryIsReportedAsAbsent(): void
+    {
+        // A real object cache honours the ttl: once it lapses the get is a miss, which
+        // the port reports as null exactly as it reports an entry that was never written.
+        $this->cache->set('joos_module_state', 'short', 'gone', 1);
+        CacheProbe::$now = 2;
+
+        self::assertNull($this->cache->get('joos_module_state', 'short'));
     }
 
     public function testAnyCacheableValueRoundTrips(): void

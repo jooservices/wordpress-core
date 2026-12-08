@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Capability\Registry;
 
+use JOOservices\Core\Cache\CacheCapabilities;
 use JOOservices\Core\Capability\Contract\CapabilityContract;
 use JOOservices\Core\Meta\MetaCapabilities;
 use JOOservices\Core\Roles\RolesCapabilities;
@@ -36,6 +37,7 @@ final class CoreCapabilities
         MetaCapabilities::class,
         ScheduleCapabilities::class,
         TransientCapabilities::class,
+        CacheCapabilities::class,
     ];
 
     /**

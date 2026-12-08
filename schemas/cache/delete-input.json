@@ -1,0 +1,22 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/cache/delete-input.json",
+    "title": "cache.delete input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["group", "key"],
+    "properties": {
+        "group": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "The cache group to remove from. Core answers only for an allowlisted group."
+        },
+        "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "The entry to remove within the group."
+        }
+    }
+}

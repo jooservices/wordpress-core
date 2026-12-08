@@ -14,15 +14,20 @@ use JOOservices\Core\Tests\Unit\Fixtures\CacheProbe;
  */
 function wp_cache_get(int|string $key, string $group = '', bool $force = false, ?bool &$found = null): mixed
 {
-    $found = array_key_exists($group . '|' . $key, CacheProbe::$store);
+    $stored = $group . '|' . $key;
+    $expiresAt = CacheProbe::$expiresAt[$stored] ?? 0;
+    $expired = $expiresAt > 0 && CacheProbe::$now >= $expiresAt;
+    $found = array_key_exists($stored, CacheProbe::$store) && !$expired;
 
-    return $found ? CacheProbe::$store[$group . '|' . $key] : false;
+    return $found ? CacheProbe::$store[$stored] : false;
 }
 
 function wp_cache_set(int|string $key, mixed $data, string $group = '', int $expire = 0): bool
 {
-    CacheProbe::$store[$group . '|' . $key] = $data;
-    CacheProbe::$expiry[$group . '|' . $key] = $expire;
+    $stored = $group . '|' . $key;
+    CacheProbe::$store[$stored] = $data;
+    CacheProbe::$expiry[$stored] = $expire;
+    CacheProbe::$expiresAt[$stored] = $expire > 0 ? CacheProbe::$now + $expire : 0;
 
     return true;
 }
