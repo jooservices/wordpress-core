@@ -158,6 +158,49 @@ final class TransientOperationsTest extends TestCase
         self::assertSame(['key' => 'update_core', 'value' => 'round-trip'], $read['body']['data'] ?? null);
     }
 
+    public function testTheOperationsRouteThroughTheCacheWhenTheSiteUsesAnExternalOne(): void
+    {
+        // The half of AC3 the disposable site cannot show over HTTP: with an external
+        // object cache, set_transient stores no _transient_* option at all and
+        // get_transient reads the cache. The flag is turned on inside one request, so
+        // the ports take the external path for real, and the absence of the options is
+        // what proves which path ran. The limit is honest: this is one process, not a
+        // cache that survives between requests.
+        $answer = Site::evaluate(<<<'PHP'
+            require_once WP_PLUGIN_DIR . '/jooservices-core/vendor/autoload.php';
+            // A key of its own, cleared first, so an option another test left behind
+            // cannot be mistaken for one this write created.
+            delete_transient('update_themes');
+            wp_using_ext_object_cache(true);
+            $reader = new \JOOservices\Core\Adapter\WordPress\Transients\WordPressTransientReader();
+            $writer = new \JOOservices\Core\Adapter\WordPress\Transients\WordPressTransientWriter();
+            global $wpdb;
+            $written = $writer->write('update_themes', 'through-the-cache', 60);
+            $read = $reader->read('update_themes');
+            $options = (int) $wpdb->get_var(
+                "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE '_transient%update_themes'"
+            );
+            $deleted = $writer->delete('update_themes');
+            joos_result([
+                'external' => wp_using_ext_object_cache(),
+                'written' => $written,
+                'read' => $read,
+                'options' => $options,
+                'deleted' => $deleted,
+                'after' => $reader->read('update_themes'),
+            ]);
+            PHP);
+
+        self::assertTrue($answer['external'] ?? null);
+        self::assertTrue($answer['written'] ?? null);
+        self::assertSame('through-the-cache', $answer['read'] ?? null);
+        // Nothing in the options table: the value went to the cache, which is the path
+        // this test exists to exercise.
+        self::assertSame(0, $answer['options'] ?? null);
+        self::assertTrue($answer['deleted'] ?? null);
+        self::assertFalse($answer['after'] ?? null);
+    }
+
     /**
      * @param array{id: int, login: string, password: string}|null $user
      * @return array{status: int, headers: array<string, string>, body: array<mixed>}
