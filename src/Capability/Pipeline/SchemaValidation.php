@@ -78,7 +78,7 @@ final class SchemaValidation implements ValidationStage
         }
 
         $value = array_key_exists('value', $input) ? $input['value'] : null;
-        $schema = $this->schemas->compileInline($declared, 'declared-meta/' . $objectType . '/' . $key . '.json');
+        $schema = $this->schemas->compileInline($declared, self::declaredMetaUri($objectType, $key));
 
         return array_values(array_map(
             static fn (Violation $violation): Violation => new Violation(
@@ -87,6 +87,17 @@ final class SchemaValidation implements ValidationStage
             ),
             $this->validator->validate($value, $schema),
         ));
+    }
+
+    /**
+     * The name the declared schema is compiled under. Both segments are encoded,
+     * because a meta key is any string WordPress accepts: a "#" in it would otherwise
+     * become a URI fragment, and a root schema id with a fragment is refused by the
+     * schema library, so a conforming write would answer with a fault.
+     */
+    private static function declaredMetaUri(string $objectType, string $key): string
+    {
+        return 'declared-meta/' . rawurlencode($objectType) . '/' . rawurlencode($key) . '.json';
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JOOservices\Core\Adapter\WordPress\Module;
 
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Capability\Schema\SchemaValidator;
 use JOOservices\Core\Meta\MetaKeyRegistrar;
 use JOOservices\Core\Meta\MetaKeySchemas;
 use JOOservices\Core\Module\ActiveModuleSet;
@@ -59,6 +60,7 @@ final class WordPressModuleBoot
         $metaRegistrar = $container->has(MetaKeyRegistrar::class)
             ? $container->get(MetaKeyRegistrar::class)
             : null;
+        $values = $container->has(SchemaValidator::class) ? $container->get(SchemaValidator::class) : null;
 
         if (!$states instanceof ModuleStateRepository || !$capabilities instanceof CapabilityRegistry) {
             return;
@@ -74,6 +76,7 @@ final class WordPressModuleBoot
             CoreVersion::fromPluginHeader($this->pluginFile()),
             $metaKeys instanceof MetaKeySchemas ? $metaKeys : null,
             $metaRegistrar instanceof MetaKeyRegistrar ? $metaRegistrar : null,
+            $values instanceof SchemaValidator ? $values : null,
         );
         $boot->boot($this->order($container)->order($registry));
     }

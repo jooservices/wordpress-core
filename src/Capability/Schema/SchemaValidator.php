@@ -9,6 +9,8 @@ use Opis\JsonSchema\Errors\ValidationError;
 use Opis\JsonSchema\Helper;
 use Opis\JsonSchema\JsonPointer;
 use Opis\JsonSchema\Schema;
+use stdClass;
+use Throwable;
 
 final class SchemaValidator
 {
@@ -36,6 +38,28 @@ final class SchemaValidator
         }
 
         return $this->collect($error);
+    }
+
+    /**
+     * The reason a declared document cannot judge a value, or null when it can.
+     *
+     * The schema library parses a keyword the first time a schema judges something, so
+     * a document holding a keyword it refuses — a "type" of 7, say — compiles without a
+     * word and then throws on the first write. Judging a probe value here brings that
+     * refusal forward, to where whoever declared the document can still be refused.
+     * The document is compiled under a name of its own so nothing it is registered
+     * under collides with the name the real writes use.
+     */
+    public function refusalOf(stdClass $document, string $name): ?string
+    {
+        try {
+            $probe = $name . '-' . bin2hex(random_bytes(6));
+            $this->validate(null, $this->loader->compileInline(clone $document, $probe));
+        } catch (Throwable $refusal) {
+            return $refusal->getMessage();
+        }
+
+        return null;
     }
 
     /**

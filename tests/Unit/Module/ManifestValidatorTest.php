@@ -18,6 +18,8 @@ use JOOservices\Core\Capability\Contract\SchemaReference;
 use JOOservices\Core\Capability\Contract\SideEffectClass;
 use JOOservices\Core\Capability\Contract\TransactionMode;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Capability\Schema\SchemaLoader;
+use JOOservices\Core\Capability\Schema\SchemaValidator;
 use JOOservices\Core\Module\ClaimLedger;
 use JOOservices\Core\Module\CoreVersion;
 use JOOservices\Core\Module\ManifestException;
@@ -560,6 +562,61 @@ final class ManifestValidatorTest extends TestCase
         self::assertSame('integer', $manifest->meta[0]->schema->type ?? null);
     }
 
+    public function testASchemaTheValidatorCannotUseIsRefusedAtTheManifest(): void
+    {
+        // "type": 7 is an object, so the shape check passes it, and the schema library
+        // refuses the keyword only when it first judges a value. Without this the
+        // module is active and every write of that key answers with a fault.
+        $payload = $this->payload();
+        $payload['owns']['meta'] = [[
+            'key' => 'invoice_total',
+            'object_type' => 'post',
+            'single' => true,
+            'schema' => ['type' => 7],
+        ]];
+
+        $refusal = $this->refusal(
+            $this->validator('1.4.0', null, null, $this->values()),
+            $this->write($payload),
+        );
+
+        self::assertSame(ManifestException::CODE_MALFORMED, $refusal->errorCode());
+        self::assertStringContainsString('owns.meta.schema', $refusal->getMessage());
+        self::assertStringContainsString('type', $refusal->getMessage());
+    }
+
+    public function testASchemaTheValidatorCanUseIsAccepted(): void
+    {
+        $payload = $this->payload();
+        $payload['owns']['meta'] = [[
+            'key' => 'invoice_total',
+            'object_type' => 'post',
+            'single' => true,
+            'schema' => ['type' => 'integer', 'minimum' => 0],
+        ]];
+
+        $manifest = $this->validator('1.4.0', null, null, $this->values())->boot($this->write($payload));
+
+        self::assertSame('invoice_total', $manifest->meta[0]->key);
+    }
+
+    public function testWithNoValidatorTheShapeOfTheSchemaIsAllThatIsJudged(): void
+    {
+        // A caller that holds no engine keeps what it had before: the declaration is
+        // an object, and nothing more is claimed about it.
+        $payload = $this->payload();
+        $payload['owns']['meta'] = [[
+            'key' => 'invoice_total',
+            'object_type' => 'post',
+            'single' => true,
+            'schema' => ['type' => 7],
+        ]];
+
+        $manifest = $this->validator('1.4.0')->boot($this->write($payload));
+
+        self::assertSame(7, $manifest->meta[0]->schema->type ?? null);
+    }
+
     public function testAManifestThatDeclaresNoMetaIsStillValid(): void
     {
         self::assertSame([], $this->validator('1.4.0')->boot($this->write($this->payload()))->meta);
@@ -712,12 +769,25 @@ final class ManifestValidatorTest extends TestCase
         string $coreVersion,
         ?CapabilityRegistry $registry = null,
         ?ClaimLedger $claims = null,
+        ?SchemaValidator $values = null,
     ): ManifestValidator {
         return new ManifestValidator(
             $registry ?? new CapabilityRegistry(),
             $coreVersion,
             $claims ?? ClaimLedger::core(),
+            $values,
         );
+    }
+
+    /**
+     * The engine Core's own container holds, so a declared schema is judged by the
+     * same library that will judge the values written against it.
+     */
+    private function values(): SchemaValidator
+    {
+        $loader = new SchemaLoader('https://joos.test/schemas/', dirname(__DIR__, 3) . '/schemas');
+
+        return new SchemaValidator($loader);
     }
 
     private function refusal(ManifestValidator $validator, string $file): ManifestException

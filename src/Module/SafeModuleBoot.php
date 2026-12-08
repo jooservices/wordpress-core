@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JOOservices\Core\Module;
 
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Capability\Schema\SchemaValidator;
 use JOOservices\Core\Meta\MetaKeyDeclaration;
 use JOOservices\Core\Meta\MetaKeyRegistrar;
 use JOOservices\Core\Meta\MetaKeySchemas;
@@ -30,6 +31,7 @@ final class SafeModuleBoot
         private readonly string $coreVersion,
         private readonly ?MetaKeySchemas $metaKeys = null,
         private readonly ?MetaKeyRegistrar $metaRegistrar = null,
+        private readonly ?SchemaValidator $values = null,
     ) {
     }
 
@@ -47,7 +49,7 @@ final class SafeModuleBoot
 
     private function bootOne(ModuleRegistration $module, ClaimLedger $claims): ClaimLedger
     {
-        $validator = new ManifestValidator($this->capabilities, $this->coreVersion, $claims);
+        $validator = new ManifestValidator($this->capabilities, $this->coreVersion, $claims, $this->values);
 
         try {
             $version = $validator->version($module->manifestFile);

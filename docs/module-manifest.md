@@ -165,6 +165,7 @@ A table is owned when the ledger has it. That is every Core table, and every tab
 | `not json` | `joos.module.malformed` | `Manifest field "manifest" is not valid JSON.` |
 | `unreadable manifest` | `joos.module.malformed` | `Manifest field "manifest" could not be read from "%s".` |
 | `running core` | `joos.module.malformed` | `Running Core version "%s" is not a stable version.` |
+| `unusable schema` | `joos.module.malformed` | `Manifest field "%s" is not a schema the validator can use: %s` |
 
 ## Why the version range is parsed here rather than by a library
 

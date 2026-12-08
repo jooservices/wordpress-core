@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use JOOservices\Core\Capability\Contract\CapabilityKey;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Capability\Registry\UnknownCapabilityException;
+use JOOservices\Core\Capability\Schema\SchemaValidator;
 use JOOservices\Core\Meta\MetaCapabilities;
 use JOOservices\Core\Meta\MetaKeyDeclaration;
 use JOOservices\Core\Persistence\Migration\CoreMigrations;
@@ -30,6 +31,7 @@ final class ManifestValidator
         private CapabilityRegistry $registry,
         string $coreVersion,
         private ClaimLedger $claims,
+        private ?SchemaValidator $values = null,
     ) {
         try {
             $this->running = SemVer::parse($coreVersion);
@@ -337,6 +339,19 @@ final class ManifestValidator
         if (!$schema instanceof stdClass) {
             $this->refuse(
                 sprintf(ManifestException::FIELD_TYPE, 'owns.meta.schema'),
+                ManifestException::CODE_MALFORMED,
+            );
+        }
+
+        // An object is not yet a schema: a keyword the library refuses would compile
+        // here and throw at the first write, with the module long since accepted. The
+        // engine that will judge the values says now whether it can. A caller that
+        // holds no engine keeps the shape check alone, which is what it had before.
+        $refusal = $this->values?->refusalOf($schema, 'declared-meta/manifest');
+
+        if ($refusal !== null) {
+            $this->refuse(
+                sprintf(ManifestException::SCHEMA_UNUSABLE, 'owns.meta.schema', $refusal),
                 ManifestException::CODE_MALFORMED,
             );
         }

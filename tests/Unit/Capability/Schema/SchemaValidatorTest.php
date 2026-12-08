@@ -73,6 +73,32 @@ final class SchemaValidatorTest extends TestCase
         );
     }
 
+    public function testADocumentTheLibraryCanUseIsNotRefused(): void
+    {
+        self::assertNull($this->validator->refusalOf((object) ['type' => 'integer'], 'declared/probe'));
+    }
+
+    public function testADocumentWithAKeywordTheLibraryRefusesIsNamedAsUnusable(): void
+    {
+        // The library parses a keyword the first time the schema judges something, so
+        // this one compiles and would throw at the first write instead of here.
+        $refusal = $this->validator->refusalOf((object) ['type' => 7], 'declared/probe');
+
+        self::assertIsString($refusal);
+        self::assertStringContainsString('type', $refusal);
+    }
+
+    public function testTheDocumentThatWasJudgedIsLeftAsItWas(): void
+    {
+        // Compiling names a document that does not name itself, and the caller keeps
+        // this one to judge real values later: the probe must not leave its id behind.
+        $document = (object) ['type' => 'integer'];
+
+        $this->validator->refusalOf($document, 'declared/probe');
+
+        self::assertSame(['type' => 'integer'], (array) $document);
+    }
+
     /**
      * @param Violation[] $violations
      *

@@ -49,6 +49,8 @@ final class ManifestException extends RuntimeException
 
     public const RUNNING_CORE = 'Running Core version "%s" is not a stable version.';
 
+    public const SCHEMA_UNUSABLE = 'Manifest field "%s" is not a schema the validator can use: %s';
+
     /** @var array<string, array{string, string}> */
     public const REFUSALS = [
         'core range' => [self::CODE_CORE_RANGE, self::CORE_RANGE],
@@ -64,6 +66,7 @@ final class ManifestException extends RuntimeException
         'not json' => [self::CODE_MALFORMED, self::NOT_JSON],
         'unreadable manifest' => [self::CODE_MALFORMED, self::UNREADABLE],
         'running core' => [self::CODE_MALFORMED, self::RUNNING_CORE],
+        'unusable schema' => [self::CODE_MALFORMED, self::SCHEMA_UNUSABLE],
     ];
 
     public function __construct(string $message, private string $errorCode, ?Throwable $previous = null)

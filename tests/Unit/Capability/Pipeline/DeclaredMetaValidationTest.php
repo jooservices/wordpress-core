@@ -52,6 +52,27 @@ final class DeclaredMetaValidationTest extends TestCase
         self::assertNull($this->validate(['object_type' => 'post', 'key' => 'joos_priority', 'value' => 3]));
     }
 
+    public function testAKeyHoldingAUriCharacterIsJudgedLikeAnyOther(): void
+    {
+        // WordPress takes any string as a meta key. Compiling the declared schema under
+        // a name built from it would turn a "#" into a fragment, and a root schema id
+        // with a fragment is refused by the library: the write would answer with a
+        // fault instead of being judged. Both keys answer the same here.
+        $conforming = ['object_type' => 'post', 'key' => 'invoice#total', 'value' => 3];
+        $refused = ['object_type' => 'post', 'key' => 'invoice#total', 'value' => 9];
+
+        self::assertNull($this->validate($conforming, 'invoice#total'));
+
+        $response = $this->validate($refused, 'invoice#total');
+
+        self::assertInstanceOf(PipelineResponse::class, $response);
+        self::assertSame('joos.validation_failed', $response->problemCode);
+        self::assertSame(
+            ['/value'],
+            array_map(static fn (FieldError $error): string => $error->path(), $response->fieldErrors),
+        );
+    }
+
     public function testAFailureInsideTheValueKeepsThePointerBelowValue(): void
     {
         $response = $this->validate(
