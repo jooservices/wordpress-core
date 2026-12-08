@@ -74,4 +74,27 @@ final class IdempotencyRepositoryTest extends TestCase
         self::assertSame(5, $this->idempotency->purge());
         self::assertSame(['wp_joos_idempotency'], $this->database->statements[0][1]);
     }
+
+    public function testExpiredRecordsAreDeletedOnlyWhenNoJobInFlightRefersToThem(): void
+    {
+        $this->database->affected = 3;
+
+        self::assertSame(3, $this->idempotency->deleteExpiredUnreferenced(7, 500));
+
+        [$sql, $arguments] = $this->database->statements[0];
+        self::assertStringContainsString('expires_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)', $sql);
+        self::assertStringContainsString(
+            'AND NOT EXISTS (SELECT 1 FROM %i WHERE %i.idempotency_key = %i.idempotency_key',
+            $sql,
+        );
+        self::assertStringContainsString('NOT (%i.status IN (%s, %s)', $sql);
+        self::assertStringContainsString('LIMIT %d', $sql);
+        self::assertSame(
+            [
+                'wp_joos_idempotency', 7, 'wp_joos_jobs', 'wp_joos_jobs', 'wp_joos_idempotency',
+                'wp_joos_jobs', 'completed', 'failed', 'wp_joos_jobs', 'wp_joos_jobs', 500,
+            ],
+            $arguments,
+        );
+    }
 }

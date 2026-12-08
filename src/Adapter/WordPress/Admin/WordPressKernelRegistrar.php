@@ -6,6 +6,7 @@ namespace JOOservices\Core\Adapter\WordPress\Admin;
 
 use JOOservices\Core\Adapter\WordPress\Cli\WpCliRegistrar;
 use JOOservices\Core\Adapter\WordPress\Rest\CapabilityRestRegistrar;
+use JOOservices\Core\Adapter\WordPress\Retention\RetentionSchedule;
 use JOOservices\Core\Adapter\WordPress\Abilities\AbilityDefinition;
 use JOOservices\Core\Adapter\WordPress\Abilities\WordPressAbilities;
 use JOOservices\Core\Adapter\WordPress\Cli\Capability\CapabilityCliRegistrar;
@@ -56,6 +57,7 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
         FailedModuleSiteHealth::registerOnSite();
         ContainerNotCompiledNotice::registerOnSite($containerCompiled);
         WpCliRegistrar::register();
+        RetentionSchedule::register();
         CapabilityRestRegistrar::register($container);
         CapabilityCliRegistrar::register($this->registry->contracts(), $this->schemas, $this->dispatcher);
 

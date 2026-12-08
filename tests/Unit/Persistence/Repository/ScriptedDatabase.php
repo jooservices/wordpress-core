@@ -24,6 +24,15 @@ final class ScriptedDatabase implements Database
     public int $affected = 1;
 
     /**
+     * What the next execute() calls answer, one entry each, before falling back to
+     * $affected. A throwable is thrown instead of returned, so a test can fail one
+     * particular statement of a run that issues several.
+     *
+     * @var list<int|\Throwable>
+     */
+    public array $affectedSequence = [];
+
+    /**
      * False when the test is a site whose tables are not there yet.
      */
     public bool $tablesFound = true;
@@ -83,7 +92,13 @@ final class ScriptedDatabase implements Database
             throw new DatabaseException('The statement failed: down');
         }
 
-        return $this->affected;
+        $next = array_shift($this->affectedSequence);
+
+        if ($next instanceof \Throwable) {
+            throw $next;
+        }
+
+        return $next ?? $this->affected;
     }
 
     public function begin(): void

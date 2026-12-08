@@ -60,4 +60,16 @@ final class AuditRepositoryTest extends TestCase
         self::assertSame($this->database->queuedRows, $this->audit->byRequestId('req-1'));
         self::assertSame(['wp_joos_audit', 'req-1'], $this->database->statements[0][1]);
     }
+
+    public function testRowsPastTheWindowAreDeletedOldestFirstInABoundedBatch(): void
+    {
+        $this->database->affected = 4;
+
+        self::assertSame(4, $this->audit->deleteOlderThan(180, 500));
+
+        [$sql, $arguments] = $this->database->statements[0];
+        self::assertStringContainsString('created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)', $sql);
+        self::assertStringContainsString('ORDER BY id ASC LIMIT %d', $sql);
+        self::assertSame(['wp_joos_audit', 180, 500], $arguments);
+    }
 }

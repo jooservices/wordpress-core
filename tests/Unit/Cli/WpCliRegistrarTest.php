@@ -85,7 +85,10 @@ final class WpCliRegistrarTest extends TestCase
         WpCliRegistrar::register();
         $commands = $this->registeredCommands();
 
-        self::assertSame(['joos core migrate', 'joos core doctor'], array_keys($commands));
+        self::assertSame(
+            ['joos core migrate', 'joos core doctor', 'joos core retention:run'],
+            array_keys($commands),
+        );
 
         $this->command($commands, 'joos core doctor')();
 
@@ -120,6 +123,26 @@ final class WpCliRegistrarTest extends TestCase
             WpCliProbe::$output,
         );
         self::assertCount(7, DbDeltaRecorder::$calls);
+    }
+
+    public function testTheRetentionCommandRunsOnceAndPrintsTheCountOfEachTable(): void
+    {
+        require_once __DIR__ . '/../Fixtures/options.php';
+        $this->defineWpCli();
+        WpCliRegistrar::register();
+        $this->wpdb->queryResult = 2;
+
+        $removed = WpCliRegistrar::retention();
+
+        self::assertSame(['joos_jobs' => 2, 'joos_idempotency' => 2, 'joos_audit' => 2], $removed);
+        self::assertSame(
+            [
+                ['success', 'joos_jobs: removed 2.'],
+                ['success', 'joos_idempotency: removed 2.'],
+                ['success', 'joos_audit: removed 2.'],
+            ],
+            array_slice(WpCliProbe::$output, -3),
+        );
     }
 
     /**

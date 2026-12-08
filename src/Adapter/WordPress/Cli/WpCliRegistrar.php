@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Adapter\WordPress\Cli;
 
+use JOOservices\Core\Adapter\WordPress\Retention\SiteRetention;
 use JOOservices\Core\Cli\CommandLine;
 use JOOservices\Core\Cli\MigrationResult;
 use JOOservices\Core\Persistence\Migration\PendingMigrationReport;
 
 /**
- * Registers wp joos core migrate and wp joos core doctor when WP-CLI is present.
+ * Registers wp joos core migrate, doctor and retention:run when WP-CLI is present.
  *
  * WP-CLI is not a dependency of this package, so the call is made only when the
  * class can actually be called. A normal request never reaches it, and neither
@@ -21,6 +22,7 @@ final class WpCliRegistrar
     {
         self::call('add_command', 'joos core migrate', [self::class, 'migrate']);
         self::call('add_command', 'joos core doctor', [self::class, 'doctor']);
+        self::call('add_command', 'joos core retention:run', [self::class, 'retention']);
     }
 
     public static function migrate(): MigrationResult
@@ -37,6 +39,23 @@ final class WpCliRegistrar
         self::emit($result->lines());
 
         return $result->report();
+    }
+
+    /**
+     * Run retention once, now, and print how many rows each table lost. It is the same run
+     * the schedule makes, so an operator can clear a backlog without waiting for cron.
+     *
+     * @return array<string, int> rows removed, by logical table name
+     */
+    public static function retention(): array
+    {
+        $removed = SiteRetention::service()->run();
+
+        foreach ($removed as $table => $count) {
+            self::call('success', sprintf('%s: removed %d.', $table, $count));
+        }
+
+        return $removed;
     }
 
     /**
