@@ -50,7 +50,26 @@ final class WpdbDatabaseTest extends TestCase
         try {
             $this->wpdb->blogPrefix = 'wp_9_';
 
-            self::assertSame('wp_9_joos_jobs', WpdbDatabase::current()->table('joos_jobs'));
+            self::assertSame('wp_9_joos_jobs', (new WpdbDatabase())->table('joos_jobs'));
+        } finally {
+            $wpdb = $previous;
+        }
+    }
+
+    public function testAStatementWithoutAConnectionSaysSoInsteadOfFailingOnNull(): void
+    {
+        // The port is built with the container, before anything has run; a site with no
+        // database must still boot, and only a statement that actually runs can fail.
+        global $wpdb;
+        $previous = $wpdb ?? null;
+        $wpdb = null;
+
+        try {
+            $database = new WpdbDatabase();
+
+            $this->expectException(DatabaseException::class);
+            $this->expectExceptionMessage('WordPress has set up no database connection');
+            $database->table('joos_jobs');
         } finally {
             $wpdb = $previous;
         }

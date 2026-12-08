@@ -18,34 +18,47 @@ final class WpdbDatabase implements Database
         . ' WHERE TABLE_SCHEMA = DATABASE() AND FIND_IN_SET(TABLE_NAME, %s) > 0'
         . ' AND ENGINE IS NOT NULL AND ENGINE <> %s ORDER BY TABLE_NAME';
 
-    private wpdb $wpdb;
+    private ?wpdb $wpdb;
 
-    public function __construct(wpdb $wpdb)
+    /**
+     * Without an argument the port uses the connection the running WordPress holds, read
+     * when a statement is actually run.
+     *
+     * Nothing is read here on purpose. This port is a service like any other, so it is
+     * built while the container is built, and a port that demanded a connection at that
+     * moment would turn a site with no database into a site that cannot boot at all:
+     * the kernel would die before it could report anything. A connection that is missing
+     * when a statement runs is a failure of that statement, which callers already handle.
+     */
+    public function __construct(?wpdb $wpdb = null)
     {
         $this->wpdb = $wpdb;
     }
 
     /**
-     * The port over the connection of the running WordPress, for the service graph,
-     * which cannot name a global.
+     * The connection to use right now: the one given, or the one WordPress holds. On
+     * multisite the global is the object a switch has already pointed at the other site.
      */
-    public static function current(): self
+    private function wpdb(): wpdb
     {
-        /** @var wpdb $wpdb */
-        global $wpdb;
+        $wpdb = $this->wpdb ?? ($GLOBALS['wpdb'] ?? null);
 
-        return new self($wpdb);
+        if (!$wpdb instanceof wpdb) {
+            throw new DatabaseException('WordPress has set up no database connection for Core to use.');
+        }
+
+        return $wpdb;
     }
 
     public function table(string $name): string
     {
         // Read on every call: after a multisite switch the prefix is another site's.
-        return $this->wpdb->get_blog_prefix() . $name;
+        return $this->wpdb()->get_blog_prefix() . $name;
     }
 
     public function charsetCollate(): string
     {
-        return $this->wpdb->get_charset_collate();
+        return $this->wpdb()->get_charset_collate();
     }
 
     public function applySchema(string $createTable): void
@@ -57,14 +70,14 @@ final class WpdbDatabase implements Database
 
     public function tableExists(string $table): bool
     {
-        $found = $this->wpdb->get_var($this->prepared('SHOW TABLES LIKE %s', [$this->wpdb->esc_like($table)]));
+        $found = $this->wpdb()->get_var($this->prepared('SHOW TABLES LIKE %s', [$this->wpdb()->esc_like($table)]));
 
         return $found !== null;
     }
 
     public function column(string $sql, array $arguments = []): array
     {
-        $values = $this->wpdb->get_col($this->prepared($sql, $arguments));
+        $values = $this->wpdb()->get_col($this->prepared($sql, $arguments));
 
         return array_map(
             static fn (mixed $value): string => is_scalar($value) ? (string) $value : '',
@@ -84,10 +97,10 @@ final class WpdbDatabase implements Database
 
     public function execute(string $sql, array $arguments = []): int
     {
-        $affected = $this->wpdb->query($this->prepared($sql, $arguments));
+        $affected = $this->wpdb()->query($this->prepared($sql, $arguments));
 
         if ($affected === false) {
-            throw new DatabaseException('The statement failed: ' . $this->wpdb->last_error);
+            throw new DatabaseException('The statement failed: ' . $this->wpdb()->last_error);
         }
 
         return (int) $affected;
@@ -142,7 +155,7 @@ final class WpdbDatabase implements Database
     public function wordPressTables(): array
     {
         /** @var array<string, string> $tables */
-        $tables = $this->wpdb->tables('all');
+        $tables = $this->wpdb()->tables('all');
 
         return array_values($tables);
     }
@@ -153,7 +166,7 @@ final class WpdbDatabase implements Database
      */
     private function fetched(string $sql, array $arguments): array
     {
-        $results = $this->wpdb->get_results($this->prepared($sql, $arguments), ARRAY_A);
+        $results = $this->wpdb()->get_results($this->prepared($sql, $arguments), ARRAY_A);
 
         if (!is_array($results)) {
             return [];
@@ -192,7 +205,7 @@ final class WpdbDatabase implements Database
             return $sql;
         }
 
-        $prepared = $this->wpdb->prepare($sql, ...$arguments);
+        $prepared = $this->wpdb()->prepare($sql, ...$arguments);
 
         if (!is_string($prepared)) {
             throw new DatabaseException('The statement could not be prepared.');
