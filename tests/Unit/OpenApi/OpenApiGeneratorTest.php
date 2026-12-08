@@ -6,6 +6,7 @@ namespace JOOservices\Core\Tests\Unit\OpenApi;
 
 use JOOservices\Core\Capability\Contract\CapabilityKey;
 use JOOservices\Core\Capability\Contract\SideEffectClass;
+use JOOservices\Core\Capability\Pagination\Pagination;
 use JOOservices\Core\Http\CapabilityRoute;
 use JOOservices\Core\Capability\Schema\SchemaLoader;
 use JOOservices\Core\OpenApi\OpenApiGenerator;
@@ -68,6 +69,42 @@ final class OpenApiGeneratorTest extends TestCase
         $operation = $document['paths']['/joos/v1/capabilities/settings/ping/v1']['get'];
 
         self::assertSame([], $operation['parameters'] ?? null);
+    }
+
+    public function testAPaginatedCapabilityDescribesItsCursorAndPageSize(): void
+    {
+        // The client reads paging from the description, so a list operation that forgot
+        // to declare the parameters cannot exist: they are generated from the contract.
+        $contract = Fixtures::contract('jobs.list@v1', pagination: new Pagination(25, 100));
+
+        $operation = $this->generator->generate([$contract])['paths']['/joos/v1/capabilities/jobs/list/v1']['get'];
+        $parameters = $operation['parameters'] ?? null;
+        self::assertIsArray($parameters);
+        $byName = [];
+
+        foreach ($parameters as $parameter) {
+            $byName[$parameter['name']] = $parameter;
+        }
+
+        self::assertArrayHasKey('cursor', $byName);
+        self::assertArrayHasKey('pageSize', $byName);
+        self::assertFalse($byName['cursor']['required']);
+        self::assertSame('query', $byName['cursor']['in']);
+        $size = $byName['pageSize']['schema'];
+        self::assertInstanceOf(stdClass::class, $size);
+        self::assertSame(25, $size->default);
+        self::assertSame(100, $size->maximum);
+    }
+
+    public function testACapabilityThatAnswersWholeDescribesNoPaging(): void
+    {
+        $operation = $this->generator->generate([Fixtures::contract('settings.get@v1')])
+            ['paths']['/joos/v1/capabilities/settings/get/v1']['get'];
+
+        foreach ($operation['parameters'] ?? [] as $parameter) {
+            self::assertNotSame('cursor', $parameter['name']);
+            self::assertNotSame('pageSize', $parameter['name']);
+        }
     }
 
     public function testACapabilityThatWritesIsDescribedAsAPostWithARequestBody(): void

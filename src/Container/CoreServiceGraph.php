@@ -9,6 +9,8 @@ use JOOservices\Core\Capability\Pipeline\AuditStage;
 use JOOservices\Core\Capability\Pipeline\AuthenticationStage;
 use JOOservices\Core\Capability\Pipeline\CapabilityDispatcher;
 use JOOservices\Core\Capability\Pipeline\CapabilityExecution;
+use JOOservices\Core\Capability\Pagination\CursorSigner;
+use JOOservices\Core\Capability\Pagination\PagedExecution;
 use JOOservices\Core\Capability\Pipeline\ExecutionStage;
 use JOOservices\Core\Capability\Pipeline\FieldPolicyExecution;
 use JOOservices\Core\Capability\Pipeline\PolicyEnforcement;
@@ -120,12 +122,26 @@ final class CoreServiceGraph
                     ],
                 ),
                 new ServiceDefinition(
-                    ExecutionStage::class,
+                    CursorSigner::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Pagination\\WordPressCursorSigner',
+                ),
+                new ServiceDefinition(
+                    FieldPolicyExecution::class,
                     FieldPolicyExecution::class,
                     [
                         new ServiceReference(CapabilityExecution::class),
                         new ServiceReference(ResolvedActors::class),
                         new ServiceReference(PolicyAuthority::class),
+                    ],
+                ),
+                // Paging wraps the execution, so a list capability is given a position
+                // and answers rows, and nothing below it knows a cursor exists.
+                new ServiceDefinition(
+                    ExecutionStage::class,
+                    PagedExecution::class,
+                    [
+                        new ServiceReference(FieldPolicyExecution::class),
+                        new ServiceReference(CursorSigner::class),
                     ],
                 ),
                 new ServiceDefinition(Redactor::class, Redactor::class),

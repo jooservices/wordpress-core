@@ -124,5 +124,11 @@
         "title": "Setting not written",
         "status": 500,
         "detail": "The site refused to store that setting."
+    },
+    {
+        "code": "joos.cursor.invalid",
+        "title": "Cursor not usable",
+        "status": 400,
+        "detail": "That cursor does not belong to this request."
     }
 ]
