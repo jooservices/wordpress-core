@@ -28,6 +28,11 @@ use JOOservices\Core\Http\Problem\ProblemRenderer;
 use JOOservices\Core\Identity\ActorResolver;
 use JOOservices\Core\Identity\PolicyAuthority;
 use JOOservices\Core\Kernel\KernelBootRegistrar;
+use JOOservices\Core\Roles\RoleCreateHandler;
+use JOOservices\Core\Roles\RoleDeleteHandler;
+use JOOservices\Core\Roles\RoleGetHandler;
+use JOOservices\Core\Roles\RoleUpdateHandler;
+use JOOservices\Core\Roles\Roles;
 use JOOservices\Core\Settings\ExposedSettings;
 use JOOservices\Core\Settings\SettingsGetHandler;
 use JOOservices\Core\Settings\SettingsReader;
@@ -201,6 +206,30 @@ final class CoreServiceGraph
                         new ServiceReference(SettingsWriter::class),
                         new ServiceReference(Redactor::class),
                     ],
+                ),
+                new ServiceDefinition(
+                    Roles::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Roles\\WordPressRoles',
+                ),
+                new ServiceDefinition(
+                    RoleCreateHandler::class,
+                    RoleCreateHandler::class,
+                    [new ServiceReference(Roles::class)],
+                ),
+                new ServiceDefinition(
+                    RoleGetHandler::class,
+                    RoleGetHandler::class,
+                    [new ServiceReference(Roles::class)],
+                ),
+                new ServiceDefinition(
+                    RoleUpdateHandler::class,
+                    RoleUpdateHandler::class,
+                    [new ServiceReference(Roles::class)],
+                ),
+                new ServiceDefinition(
+                    RoleDeleteHandler::class,
+                    RoleDeleteHandler::class,
+                    [new ServiceReference(Roles::class)],
                 ),
                 new ServiceDefinition(
                     Database::class,

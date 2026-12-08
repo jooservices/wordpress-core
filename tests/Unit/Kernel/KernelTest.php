@@ -78,6 +78,10 @@ final class KernelTest extends TestCase
                 'joos core container:warm',
                 'joos core settings.get@v1',
                 'joos core settings.set@v1',
+                'joos core role.create@v1',
+                'joos core role.get@v1',
+                'joos core role.update@v1',
+                'joos core role.delete@v1',
             ],
             array_column(WpCliProbe::$commands, 0),
         );
@@ -103,6 +107,10 @@ final class KernelTest extends TestCase
                 'joos core container:warm',
                 'joos core settings.get@v1',
                 'joos core settings.set@v1',
+                'joos core role.create@v1',
+                'joos core role.get@v1',
+                'joos core role.update@v1',
+                'joos core role.delete@v1',
             ],
             array_column(WpCliProbe::$commands, 0),
         );
@@ -124,6 +132,10 @@ final class KernelTest extends TestCase
             [
                 'joos/v1/capabilities/settings/get/v1',
                 'joos/v1/capabilities/settings/set/v1',
+                'joos/v1/capabilities/role/create/v1',
+                'joos/v1/capabilities/role/get/v1',
+                'joos/v1/capabilities/role/update/v1',
+                'joos/v1/capabilities/role/delete/v1',
                 'joos/v1/capabilities/profile/get/v1',
             ],
             RestRouteRecorder::$routes,

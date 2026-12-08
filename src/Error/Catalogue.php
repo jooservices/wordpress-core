@@ -127,6 +127,11 @@ final class Catalogue
             'status' => 400,
             'detail' => 'That cursor does not belong to this request.',
         ],
+        'joos.role.protected' => [
+            'title' => 'Role cannot be deleted',
+            'status' => 409,
+            'detail' => 'That role is one WordPress itself depends on.',
+        ],
     ];
 
     public static function has(string $code): bool

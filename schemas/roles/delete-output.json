@@ -1,0 +1,14 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/roles/delete-output.json",
+    "title": "role.delete output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["slug", "deleted", "reassigned", "reassigned_to"],
+    "properties": {
+        "slug": {"type": "string", "description": "The role that was deleted."},
+        "deleted": {"type": "boolean", "description": "Always true: a role that could not be deleted is refused, not reported."},
+        "reassigned": {"type": "integer", "minimum": 0, "description": "How many users were moved to another role before the deletion."},
+        "reassigned_to": {"type": ["string", "null"], "description": "The role the users were moved to, or null when none was asked for."}
+    }
+}
