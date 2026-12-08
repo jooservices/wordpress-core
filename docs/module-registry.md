@@ -17,6 +17,8 @@ The manifest is not read at registration. Reading and judging it is the validato
 runs after collecting, so a plugin with a bad manifest cannot stop another plugin registering.
 
 The hook fires once per request. A second attempt to collect throws `joos.module.registry_closed`.
+The catalog remembers that registry before the kernel boots. The container hash covers each
+collected module's key and version, so a different active set does not reuse the compiled container.
 
 ## The pieces
 

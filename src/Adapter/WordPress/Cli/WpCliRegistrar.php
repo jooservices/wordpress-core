@@ -6,11 +6,13 @@ namespace JOOservices\Core\Adapter\WordPress\Cli;
 
 use JOOservices\Core\Adapter\WordPress\Retention\SiteRetention;
 use JOOservices\Core\Cli\CommandLine;
+use JOOservices\Core\Cli\ContainerWarmResult;
 use JOOservices\Core\Cli\MigrationResult;
 use JOOservices\Core\Persistence\Migration\PendingMigrationReport;
 
 /**
- * Registers wp joos core migrate, doctor and retention:run when WP-CLI is present.
+ * Registers wp joos core migrate, doctor, retention:run and container:warm when WP-CLI is
+ * present.
  *
  * WP-CLI is not a dependency of this package, so the call is made only when the
  * class can actually be called. A normal request never reaches it, and neither
@@ -23,6 +25,18 @@ final class WpCliRegistrar
         self::call('add_command', 'joos core migrate', [self::class, 'migrate']);
         self::call('add_command', 'joos core doctor', [self::class, 'doctor']);
         self::call('add_command', 'joos core retention:run', [self::class, 'retention']);
+        self::call('add_command', 'joos core container:warm', [self::class, 'warm']);
+    }
+
+    /**
+     * Compiles the container for the modules active right now and prints its hash.
+     */
+    public static function warm(): ContainerWarmResult
+    {
+        $result = SiteContainer::warm()->execute();
+        self::emit($result->lines());
+
+        return $result;
     }
 
     public static function migrate(): MigrationResult

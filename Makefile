@@ -77,9 +77,10 @@ vendor-prefix-check:
 spike-prefixed-tree:
 	tools/spikes/prefixed-tree/run.sh
 
-# Compiles the service graph to build/container-<hash>.php, where the hash covers
-# the active module set and their versions declared in joos-modules.json. The output
-# runs with psr/container alone; Symfony, the compiler, is a development dependency.
+# Compiles the service graph to build/container-<hash>.php. The hash is the manifest
+# in joos-modules.json. A site with active modules hashes those as well and writes
+# its own file with `wp joos core container:warm`. Symfony, the compiler, is a
+# development dependency; the warm command does not need it.
 container-compile:
 	php tools/container-compile
 

@@ -43,6 +43,8 @@ if (!is_file($autoload)) {
 require $autoload;
 
 $modules = readModules($manifest);
+// No site is active at build time, so this hash is the manifest alone. A running
+// site passes its active modules as the second argument and gets another file.
 $hash = ContainerHash::compute($modules);
 
 $builder = new ContainerBuilder();

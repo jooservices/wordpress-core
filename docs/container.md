@@ -26,10 +26,17 @@ The hash that names the build output covers the active module set and their vers
 }
 ```
 
-`JOOservices\Core\Container\ContainerHash::compute()` hashes that set. The hash is a function of
-the set only — declaration order does not change it — so adding, removing or re-versioning a module
-changes the hash and nothing else does. The kernel will compute the same hash at runtime to find
-the file, which is why the algorithm lives in `src/Container/`, not in the build tool.
+`JOOservices\Core\Container\ContainerHash::compute()` hashes that set, then the key and version of
+every module active on the site. The hash is a function of the set only — declaration order does
+not change it — so adding, removing or re-versioning a module changes the hash and nothing else
+does. With no active module the hash is the manifest alone, which is what `tools/container-compile`
+computes. A running site passes the modules plugins registered on `joos_core/register_modules`.
+The kernel computes the same hash to find the file, which is why the algorithm lives in
+`src/Container/`, not in the build tool.
+
+An active module may ship `joos-services.php` beside its manifest, returning a list of
+`ServiceDefinition`. Those services join the graph. A definition that reuses a Core service id,
+or repeats an id, is left out. Services are not a manifest field, so `joos-module.json` is unchanged.
 
 ## The build
 
@@ -70,18 +77,23 @@ implemented by JOOWP-87 and documented in [kernel.md](kernel.md).
 
 ## Runtime loading and fallback
 
-`ContainerLoader` computes the active module hash and loads only
+`ContainerLoader` computes the hash of the manifest plus the active modules and loads only
 `build/container-<current-hash>.php`. The file must declare the expected generated PSR-11 container
-from that artifact. A missing file, an artifact for an older hash, an unreadable manifest, or an
-unusable generated class selects `RuntimeContainer` instead.
+from that artifact, including the services those modules add. A missing file, an artifact for
+another hash, an unreadable manifest, or an unusable generated class selects `RuntimeContainer`
+instead.
 
-The fallback builds the Core graph in memory and does not create or write under `build/`. Core
-continues to boot and an administrator sees a warning that the container is not compiled. This is
-a degraded state, not a boot error.
+The fallback builds the same graph in memory, Core's services plus the active modules' services,
+and does not create or write under `build/`. Core continues to boot and an administrator sees a
+warning that the container is not compiled. This is a degraded state, not a boot error.
 
-An artifact named for a different module hash is ignored. `ContainerHash` covers module names and
-versions, so this detects changes to the active module set. The loader also compares compiled
-service-id and alias-id sets with `CoreServiceGraph`; a same-hash artifact with a different set
-falls back instead of failing during kernel boot. The hash cannot detect changed implementations or
-arguments when ids stay the same. The release build must regenerate the artifact for those changes;
-bump a module version when its hash must distinguish the new graph.
+Activating or deactivating a module changes the hash, so the artifact that was current is no longer
+loaded and the request falls back. `wp joos core container:warm` compiles the graph for the modules
+active on that request, writes `build/container-<hash>.php`, removes an artifact left by a previous
+module set, and prints the hash. The next request loads that file.
+
+An artifact named for a different module hash is ignored. `ContainerHash` covers the manifest and
+each active module's key and version. The loader also compares compiled service-id and alias-id sets
+with the graph it would build, so a same-hash artifact with a different set falls back. The hash
+cannot detect changed implementations or arguments when ids and versions stay the same. Regenerate
+the artifact for those changes; bump a module version when the hash must distinguish the new graph.

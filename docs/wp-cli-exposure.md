@@ -6,7 +6,7 @@ A capability whose contract sets `exposure.wpCli` becomes one command:
 wp joos core <name>@vN
 ```
 
-`settings.get@v2` is `wp joos core settings.get@v2`. The version stays in the command name, so two versions of one capability can both be exposed. `wp joos core migrate` and `wp joos core doctor` are not capabilities; `WpCliRegistrar` still owns them.
+`settings.get@v2` is `wp joos core settings.get@v2`. The version stays in the command name, so two versions of one capability can both be exposed. `wp joos core migrate`, `wp joos core doctor` and `wp joos core container:warm` are not capabilities; `WpCliRegistrar` still owns them. `container:warm` compiles the container for the modules active on that request and prints the hash.
 
 `CapabilityCliRegistrar::register` adds a command only by calling `WP_CLI::add_command` when that call is callable. Without WP-CLI the call is skipped, and a normal request is unchanged.
 

@@ -47,6 +47,7 @@ spl_autoload_register(static function (string $class) use ($root): void {
 });
 
 $modules = readModules($manifest);
+// The probed file is the build artifact, whose hash is the manifest alone.
 $hash = \JOOservices\Core\Container\ContainerHash::compute($modules);
 $file = $buildDir . '/container-' . $hash . '.php';
 

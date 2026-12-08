@@ -7,6 +7,7 @@ namespace JOOservices\Core\Tests\Unit\Adapter\WordPress\Module;
 use JOOservices\Core\Adapter\WordPress\Module\WordPressModuleBoot;
 use JOOservices\Core\Adapter\WordPress\Module\WordPressModuleHook;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Module\ActiveModuleSet;
 use JOOservices\Core\Module\ModuleBootOrder;
 use JOOservices\Core\Module\ModuleRegistrar;
 use JOOservices\Core\Module\ModuleRegistry;
@@ -36,6 +37,7 @@ final class WordPressModuleBootTest extends TestCase
     protected function setUp(): void
     {
         HookRecorder::reset();
+        ActiveModuleSet::forget();
         $this->directory = sys_get_temp_dir() . '/joos-wp-boot-' . bin2hex(random_bytes(4));
         mkdir($this->directory);
         $this->booted = [];
@@ -44,6 +46,7 @@ final class WordPressModuleBootTest extends TestCase
     protected function tearDown(): void
     {
         HookRecorder::reset();
+        ActiveModuleSet::forget();
 
         foreach (glob($this->directory . '/*') ?: [] as $file) {
             unlink($file);
@@ -125,6 +128,22 @@ final class WordPressModuleBootTest extends TestCase
             CapabilityRegistry::class => new stdClass(),
         ]));
 
+        self::assertArrayNotHasKey(WordPressModuleHook::HOOK, HookRecorder::$fired);
+    }
+
+    public function testARegistryCollectedBeforeBootIsWhatBoots(): void
+    {
+        $manifest = $this->manifest('remembered', 'joos_remembered_rows');
+        $booted = false;
+        $registrar = new ModuleRegistrar();
+        $registrar->register('remembered', $manifest, static function () use (&$booted): void {
+            $booted = true;
+        });
+        ActiveModuleSet::remember($registrar->close());
+
+        (new WordPressModuleBoot())->boot($this->container(new ScriptedDatabase()));
+
+        self::assertTrue($booted);
         self::assertArrayNotHasKey(WordPressModuleHook::HOOK, HookRecorder::$fired);
     }
 
