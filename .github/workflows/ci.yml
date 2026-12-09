@@ -305,6 +305,12 @@ jobs:
           sha256sum contracts/openapi.json > /tmp/openapi-regenerated.txt
           diff /tmp/openapi-committed.txt /tmp/openapi-regenerated.txt
 
+      # The committed TypeScript client must be exactly what the generator writes from
+      # the committed document, and two runs must agree. A client that drifted from the
+      # contract states types a caller's compiler accepts and Core refuses.
+      - name: Check the generated client against the contract
+        run: make client-check
+
   coverage:
     name: Coverage (per-file 100 percent line and branch)
     runs-on: ubuntu-latest

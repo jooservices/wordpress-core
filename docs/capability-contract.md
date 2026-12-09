@@ -50,3 +50,21 @@ $v2 = $registry->resolve(CapabilityKey::fromString('settings.get@v2'));
 ```
 
 Registering the same key and version twice throws `DuplicateCapabilityException`, whose `errorCode()` is `joos.capability.duplicate`. Resolving a well-formed but unregistered key throws `UnknownCapabilityException`, whose `errorCode()` is `joos.capability.unknown`. A malformed key is rejected by `CapabilityKey::fromString()` before registry lookup.
+
+## The TypeScript client
+
+`clients/typescript` holds `@jooservices/core-client`: one method per capability, with the types of its
+input and its answer, generated from `contracts/openapi.json` by `tools/generate-client`. A hand-written
+client drifts the first time a schema changes and the caller finds out at runtime, so nothing in it is
+hand-written except the transport — the part that carries what no schema describes: who is asking, the
+validator a conditional write is for, and the key that makes a retry recognisable.
+
+| | |
+|---|---|
+| Written by | `tools/generate-client`, from the document and nothing else |
+| Written to | `clients/typescript/src/generated.ts`, committed, so a reader sees what a consumer gets |
+| Checked by | `make client-check`: the committed file must be what the generator writes, and two runs must write the same bytes |
+| Published as | the built `dist` only; the generator is a tool of this repository and is in no published artifact |
+
+A schema that names no type is written as `unknown` rather than guessed at: a type that claimed more than
+the schema says would let a caller send what Core refuses and the compiler would not say a word.

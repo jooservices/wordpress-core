@@ -1,0 +1,66 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Generate the TypeScript client from contracts/openapi.json.
+ *
+ * Usage: php tools/generate-client [openapi.json] [output.ts]
+ *
+ * The document is the only input, and the same document produces byte-identical
+ * output, which is what lets the gate generate it twice and compare.
+ */
+
+declare(strict_types=1);
+
+use JOOservices\Core\Client\TypeScriptClientGenerator;
+
+$root = dirname(__DIR__);
+$autoload = $root . '/vendor/autoload.php';
+
+if (!is_file($autoload)) {
+    fwrite(STDERR, "generate-client: run composer install first.\n");
+    exit(1);
+}
+
+require $autoload;
+
+$documentPath = $argv[1] ?? $root . '/contracts/openapi.json';
+$output = $argv[2] ?? $root . '/clients/typescript/src/generated.ts';
+
+try {
+    $json = file_get_contents($documentPath);
+
+    if ($json === false) {
+        fwrite(STDERR, sprintf("generate-client: could not read %s.\n", $documentPath));
+        exit(1);
+    }
+
+    $document = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+
+    if (!is_array($document)) {
+        fwrite(STDERR, sprintf("generate-client: %s is not an OpenAPI document.\n", $documentPath));
+        exit(1);
+    }
+
+    /** @var array<string, mixed> $document */
+    $client = (new TypeScriptClientGenerator($document))->generate();
+    $directory = dirname($output);
+
+    if (!is_dir($directory) && !mkdir($directory, 0775, true) && !is_dir($directory)) {
+        fwrite(STDERR, sprintf("generate-client: could not create %s.\n", $directory));
+        exit(1);
+    }
+
+    if (file_put_contents($output, $client) === false) {
+        fwrite(STDERR, sprintf("generate-client: could not write %s.\n", $output));
+        exit(1);
+    }
+
+    $operations = substr_count($client, 'async ');
+
+    printf("generate-client: wrote %s (%d operation(s)).\n", $output, $operations);
+    exit(0);
+} catch (Throwable $failure) {
+    fwrite(STDERR, 'generate-client: ' . $failure->getMessage() . "\n");
+    exit(1);
+}
