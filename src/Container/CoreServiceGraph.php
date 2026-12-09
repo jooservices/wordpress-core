@@ -59,6 +59,8 @@ use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
 use JOOservices\Core\Persistence\Repository\TokenRepository;
 use JOOservices\Core\Roles\Capabilities;
 use JOOservices\Core\Roles\CapabilityChangeHandler;
+use JOOservices\Core\Roles\CapabilityEffectiveHandler;
+use JOOservices\Core\Roles\EffectiveCapabilitiesCache;
 use JOOservices\Core\Roles\RoleCreateHandler;
 use JOOservices\Core\Roles\RoleDeleteHandler;
 use JOOservices\Core\Roles\RoleGetHandler;
@@ -450,16 +452,31 @@ final class CoreServiceGraph
                 new ServiceDefinition(
                     RoleUpdateHandler::class,
                     RoleUpdateHandler::class,
-                    [new ServiceReference(Roles::class)],
+                    [new ServiceReference(Roles::class), new ServiceReference(EffectiveCapabilitiesCache::class)],
                 ),
                 new ServiceDefinition(
                     RoleDeleteHandler::class,
                     RoleDeleteHandler::class,
-                    [new ServiceReference(Roles::class)],
+                    [new ServiceReference(Roles::class), new ServiceReference(EffectiveCapabilitiesCache::class)],
                 ),
                 new ServiceDefinition(
                     Capabilities::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Roles\\WordPressCapabilities',
+                ),
+                new ServiceDefinition(
+                    EffectiveCapabilitiesCache::class,
+                    EffectiveCapabilitiesCache::class,
+                    [new ServiceReference(CachePort::class)],
+                ),
+                new ServiceDefinition(
+                    CapabilityEffectiveHandler::class,
+                    CapabilityEffectiveHandler::class,
+                    [
+                        new ServiceReference(Capabilities::class),
+                        new ServiceReference(EffectiveCapabilitiesCache::class),
+                        new ServiceReference(CallerUnderWay::class),
+                        new ServiceReference(PolicyAuthority::class),
+                    ],
                 ),
                 self::capabilityChange(CapabilityChangeHandler::GRANT),
                 self::capabilityChange(CapabilityChangeHandler::REVOKE),
@@ -612,6 +629,7 @@ final class CoreServiceGraph
                         new ServiceReference(PolicyAuthority::class),
                         new ServiceReference(MetaKeySchemas::class),
                         new ServiceReference(MetaKeyRegistrar::class),
+                        new ServiceReference(EffectiveCapabilitiesCache::class),
                     ],
                 ),
             ],
@@ -634,6 +652,7 @@ final class CoreServiceGraph
                 new ServiceReference(CallerUnderWay::class),
                 new ServiceReference(PolicyAuthority::class),
                 $change,
+                new ServiceReference(EffectiveCapabilitiesCache::class),
             ],
         );
     }

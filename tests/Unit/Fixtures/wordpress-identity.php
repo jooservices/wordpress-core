@@ -28,6 +28,21 @@ if (!class_exists('WP_User')) {
         }
 
         /**
+         * The role slugs the user holds, as WordPress stores them.
+         *
+         * @var list<string>
+         */
+        public array $roles = [];
+
+        /**
+         * Every capability the user holds in effect, which is what WordPress hands the
+         * user_has_cap filter.
+         *
+         * @var array<string, bool>
+         */
+        public array $allcaps = [];
+
+        /**
          * The capabilities the user holds in their own right. This fixture is the
          * declaration PHPStan resolves for WP_User, so the members the capabilities
          * adapter touches are declared here even though the tests that drive that

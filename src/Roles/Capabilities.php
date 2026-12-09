@@ -33,4 +33,16 @@ interface Capabilities
     public function grantToUser(int $userId, string $capability): void;
 
     public function revokeFromUser(int $userId, string $capability): void;
+
+    /**
+     * The capabilities one user holds in effect, each with the source that grants it.
+     *
+     * A capability reaches a user through a role, through a grant on the user itself,
+     * or through a filter WordPress applies after both, and a caller cannot tell the
+     * three apart from outside. The answer keeps them apart; null means the site has
+     * no such user.
+     *
+     * @return array<string, 'role'|'user'|'filter'>|null
+     */
+    public function effectiveFor(int $userId): ?array;
 }

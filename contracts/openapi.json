@@ -760,6 +760,71 @@
                 }
             }
         },
+        "/joos/v1/capabilities/capability/effective/v1": {
+            "get": {
+                "operationId": "capability_effective_v1",
+                "summary": "Invoke capability.effective@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/capability_effective_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "user",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "description": "The user to read. A REST query sends the id as digits; a JSON body may send it as a number. Omit it to read the caller itself.",
+                            "anyOf": [
+                                {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                {
+                                    "type": "string",
+                                    "pattern": "^[1-9][0-9]*$",
+                                    "maxLength": 18
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        },
         "/joos/v1/capabilities/meta/get/v1": {
             "get": {
                 "operationId": "meta_get_v1",
@@ -2509,6 +2574,42 @@
                                 "changed": {
                                     "type": "boolean",
                                     "description": "False when it was already held, or already absent, which is not a failure."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "capability_effective_v1": {
+                "description": "Successful invocation of capability.effective@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/capability/effective-output.json",
+                            "title": "capability.effective output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "user",
+                                "capabilities"
+                            ],
+                            "properties": {
+                                "user": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "The user whose effective capabilities are answered."
+                                },
+                                "capabilities": {
+                                    "type": "object",
+                                    "additionalProperties": {
+                                        "enum": [
+                                            "role",
+                                            "user",
+                                            "filter"
+                                        ]
+                                    },
+                                    "description": "Capability name to where it comes from: a role, a grant on the user itself, or a filter."
                                 }
                             }
                         }

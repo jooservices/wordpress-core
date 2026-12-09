@@ -1,0 +1,25 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/capability/effective-input.json",
+    "title": "capability.effective input",
+    "description": "The user whose effective capabilities to read. Omit it to read the caller's own.",
+    "type": ["object", "array"],
+    "maxItems": 0,
+    "additionalProperties": false,
+    "properties": {
+        "user": {
+            "description": "The user to read. A REST query sends the id as digits; a JSON body may send it as a number. Omit it to read the caller itself.",
+            "anyOf": [
+                {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]*$",
+                    "maxLength": 18
+                }
+            ]
+        }
+    }
+}

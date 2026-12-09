@@ -15,8 +15,10 @@ use JOOservices\Core\Error\ProblemException;
  */
 final readonly class RoleUpdateHandler implements CapabilityHandler
 {
-    public function __construct(private Roles $roles)
-    {
+    public function __construct(
+        private Roles $roles,
+        private EffectiveCapabilitiesCache $cache,
+    ) {
     }
 
     public function handle(mixed $input): mixed
@@ -31,6 +33,10 @@ final readonly class RoleUpdateHandler implements CapabilityHandler
         if ($role === null) {
             throw new ProblemException('joos.not_found');
         }
+
+        // A role whose capabilities changed changes every user who holds it, so the
+        // cached effective answer is stale however many holders there are.
+        $this->cache->invalidate();
 
         return $role->toArray();
     }
