@@ -460,12 +460,69 @@ jobs:
         if: ${{ always() }}
         run: tools/test-wordpress down
 
+  # The client is built and type-checked at the version its package declares, and its
+  # suite calls every generated method against a real site. A job of its own, because it
+  # needs Node as well as PHP and the disposable WordPress.
+  client:
+    name: TypeScript client (build, type-check and suite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.3"
+          tools: composer:v2
+          coverage: none
+
+      # The same runtime the rest of this repository builds with, whose test runner and
+      # type stripping the suite uses.
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: clients/typescript/package-lock.json
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress
+
+      - name: Install the pinned client dependencies
+        run: npm ci
+        working-directory: clients/typescript
+
+      # Starts a disposable site, prepares it, builds the client, type-checks it with
+      # its suite and runs the suite; the site is removed whatever the result.
+      - name: Build, type-check and run the client suite
+        run: make client-suite
+
   # The one check a branch protection requires. It fails unless every job it depends on succeeded.
   # `if: always()` makes a failed, cancelled or skipped dependency produce a red gate, not a skipped one.
   quality-gate:
     name: Quality gate
     if: ${{ always() }}
-    needs: [validate, lint, security, test, assets, vendor-prefix, container-compile, openapi, coverage, sonarqube, wordpress-matrix]
+    needs:
+      [
+        validate,
+        lint,
+        security,
+        test,
+        assets,
+        vendor-prefix,
+        container-compile,
+        openapi,
+        client,
+        coverage,
+        sonarqube,
+        wordpress-matrix,
+      ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

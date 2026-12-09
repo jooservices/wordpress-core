@@ -3,8 +3,8 @@
  * registers, generated from the OpenAPI document that Core itself generates.
  */
 
-export { CoreClient } from './generated';
-export * from './generated';
+export { CoreClient } from './generated.js';
+export * from './generated.js';
 export {
     CoreTransport,
     CoreError,
@@ -12,5 +12,6 @@ export {
     type CoreCredentials,
     type CoreProblem,
     type CoreRequest,
+    type CoreResponseMeta,
     type CoreTransportOptions,
-} from './transport';
+} from './transport.js';

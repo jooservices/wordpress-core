@@ -35,9 +35,11 @@ final class PublishedClientPackageTest extends TestCase
         // carry the tool that wrote it.
         self::assertSame([], is_array($dependencies) ? $dependencies : ['not a map']);
 
+        // The compiler and the type declarations of the runtime the suite runs on: both
+        // are tools of this repository, and neither is installed by a consumer.
         $development = $manifest['devDependencies'] ?? [];
         self::assertIsArray($development);
-        self::assertSame(['typescript'], array_keys($development));
+        self::assertSame(['@types/node', 'typescript'], array_keys($development));
     }
 
     public function testAC4TheGeneratorIsInThisRepositoryAndNotInThePackage(): void
@@ -60,6 +62,21 @@ final class PublishedClientPackageTest extends TestCase
             self::assertStringNotContainsString('readFile', $source, basename($file) . ' reads a file.');
             self::assertStringNotContainsString("from 'node:", $source, basename($file) . ' needs Node.');
         }
+    }
+
+    public function testWhatIsPublishedIsTheBuiltClientAndItsReadmeAlone(): void
+    {
+        // The suite, its fixtures and the compiler configuration live here because they
+        // are how this repository proves the client; a consumer installs none of them.
+        $manifest = $this->manifest();
+
+        self::assertSame(['dist', 'README.md'], $manifest['files'] ?? null);
+        self::assertSame('dist/index.js', $manifest['main'] ?? null);
+        self::assertSame('dist/index.d.ts', $manifest['types'] ?? null);
+
+        $scripts = JsonValue::map($manifest['scripts'] ?? null);
+
+        self::assertSame(['build', 'typecheck', 'pretest', 'test'], array_keys($scripts));
     }
 
     public function testEveryVersionThePackageDependsOnIsExact(): void

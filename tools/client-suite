@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# client-suite - run the TypeScript client suite against the disposable WordPress.
+#
+# Usage:
+#   tools/client-suite
+#
+# It expects a disposable site to be running (tools/with-disposable-site starts one),
+# prepares that site with tools/client-fixture, and runs the suite with what the fixture
+# printed. Changes only the disposable site and the client's build output.
+set -Eeuo pipefail
+
+usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
+[[ "${1:-}" == -h || "${1:-}" == --help ]] && { usage; exit 0; }
+
+project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "$project_root"
+
+JOOS_CLIENT_FIXTURE="$(php tools/client-fixture)"
+export JOOS_CLIENT_FIXTURE
+
+cd clients/typescript
+
+# The build comes first: the suite and its type-check read the built package, because
+# the deliverable is what a consumer installs rather than the sources beside it.
+npm run build
+npm run typecheck
+npm test

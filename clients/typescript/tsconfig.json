@@ -1,9 +1,12 @@
 {
     "compilerOptions": {
         "target": "ES2022",
-        "module": "ES2022",
-        "moduleResolution": "bundler",
-        "lib": ["ES2022", "DOM"],
+        "module": "NodeNext",
+        "moduleResolution": "nodenext",
+        "lib": [
+            "ES2022",
+            "DOM"
+        ],
         "strict": true,
         "exactOptionalPropertyTypes": true,
         "noUncheckedIndexedAccess": true,
@@ -17,5 +20,7 @@
         "outDir": "dist",
         "rootDir": "src"
     },
-    "include": ["src"]
+    "include": [
+        "src"
+    ]
 }

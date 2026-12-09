@@ -17,6 +17,10 @@ use InvalidArgumentException;
  * lists them, nothing is stamped with a time or a version of this tool, and the same
  * document therefore produces a byte-identical file. That is what lets the gate generate
  * it twice and compare.
+ *
+ * The import of the transport carries the .js extension the emitted module will have,
+ * because Node resolves a relative specifier literally: an extensionless one compiles
+ * and then fails to load, which is a package no consumer can import.
  */
 final readonly class TypeScriptClientGenerator
 {
@@ -94,7 +98,7 @@ final readonly class TypeScriptClientGenerator
              * change the capability or its schema and generate it again.
              */
 
-            import { CoreTransport, CoreRequest } from './transport';
+            import { CoreTransport, type CoreRequest } from './transport.js';
 
             TS;
     }
