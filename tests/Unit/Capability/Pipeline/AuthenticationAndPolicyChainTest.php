@@ -18,6 +18,7 @@ use JOOservices\Core\Capability\Pipeline\ResolvedActors;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Identity\Actor;
 use JOOservices\Core\Identity\Mechanism;
+use JOOservices\Core\Identity\TokenScope;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -102,6 +103,41 @@ final class AuthenticationAndPolicyChainTest extends TestCase
         self::assertStringNotContainsString('Ada', (string) json_encode($outcome['response']));
         self::assertSame('joos.forbidden', $outcome['audit']->rows[0]['code']);
         self::assertSame(2, $outcome['audit']->rows[0]['actor']);
+    }
+
+    public function testAC2ATokenReachesWhatItNamesAndNothingElse(): void
+    {
+        // The account holds both capabilities. The token names one of them, so the other
+        // is refused: a token narrows what an account may do and can never widen it.
+        $scoped = Actor::byToken(1, new TokenScope(['profile.get@v1']));
+
+        $named = $this->dispatch($scoped, 'profile.get@v1');
+        $other = $this->dispatch($scoped, 'profile.admin@v1');
+
+        self::assertNull($named['response']->problemCode, (string) json_encode($named['response']));
+        self::assertSame('joos.token.out_of_scope', $other['response']->problemCode);
+        self::assertNull($other['response']->body);
+        self::assertSame(0, $other['execution']->runs);
+    }
+
+    public function testAC2ATokenCannotReachWhatItsAccountMayNotDo(): void
+    {
+        // The token names the capability, but the account behind it does not hold the
+        // policy: both answers have to be yes, and the account's is no.
+        $scoped = Actor::byToken(2, new TokenScope(['profile.get@v1', 'profile.admin@v1']));
+
+        $outcome = $this->dispatch($scoped, 'profile.admin@v1');
+
+        self::assertSame('joos.forbidden', $outcome['response']->problemCode);
+        self::assertSame(0, $outcome['execution']->runs);
+    }
+
+    public function testAC4AnAuditRecordNamesTheTokenMechanismAndTheAccount(): void
+    {
+        $outcome = $this->dispatch(Actor::byToken(1, new TokenScope(['profile.get@v1'])), 'profile.get@v1');
+
+        self::assertSame(1, $outcome['audit']->rows[0]['actor']);
+        self::assertSame(Mechanism::TOKEN->value, $outcome['audit']->rows[0]['mechanism'] ?? null);
     }
 
     /**

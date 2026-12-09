@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace JOOservices\Core\Tests\Unit\Adapter\WordPress\Identity;
 
 use JOOservices\Core\Adapter\WordPress\Identity\WordPressActorResolver;
+use JOOservices\Core\Identity\Actor;
+use JOOservices\Core\Identity\RequestEnvironment;
+use JOOservices\Core\Identity\TokenIdentity;
+use JOOservices\Core\Identity\TokenScope;
 use JOOservices\Core\Error\ProblemException;
 use JOOservices\Core\Identity\ActorResolver;
 use JOOservices\Core\Identity\Mechanism;
@@ -59,6 +63,52 @@ final class WordPressActorResolverTest extends TestCase
             self::assertSame('joos.unauthenticated', $refusal->problemCode());
             throw $refusal;
         }
+    }
+
+    public function testAC2ABearerTokenResolvesToItsAccountWithItsScopeAndIsTriedFirst(): void
+    {
+        // A caller that presented a token has said which credential it is using, so an
+        // application password in the same request is not looked at: falling through
+        // would act as somebody with wider rights than the token was issued for.
+        WordPressIdentity::$applicationPasswordUser = 99;
+
+        $actor = $this->resolver(
+            ['HTTP_AUTHORIZATION' => 'Bearer the-token', 'PHP_AUTH_USER' => 'ada', 'PHP_AUTH_PW' => 'abcd'],
+            tokens: self::tokenFor('the-token'),
+        )->resolve();
+
+        self::assertSame(12, $actor->id);
+        self::assertSame(Mechanism::TOKEN, $actor->mechanism);
+        self::assertSame(['settings.get@v1'], $actor->scope?->capabilities);
+        self::assertContains('wp_set_current_user:12', WordPressIdentity::$calls);
+    }
+
+    public function testAHeaderApacheRewroteIsReadToo(): void
+    {
+        // Apache leaves the header here when it rewrites the request, which is how a
+        // token reaches PHP on a good many sites.
+        $actor = $this->resolver(
+            ['REDIRECT_HTTP_AUTHORIZATION' => 'Bearer the-token'],
+            tokens: self::tokenFor('the-token'),
+        )->resolve();
+
+        self::assertSame(Mechanism::TOKEN, $actor->mechanism);
+    }
+
+    public function testAC3ATokenTheSiteDoesNotKnowIsUnauthenticated(): void
+    {
+        $this->expectException(ProblemException::class);
+
+        $this->resolver(['HTTP_AUTHORIZATION' => 'Bearer a-guess'])->resolve();
+    }
+
+    public function testAnAuthorizationHeaderOfAnotherSchemeIsNotAToken(): void
+    {
+        // Basic authentication is WordPress's own application password, which PHP has
+        // already split into the two variables the next branch reads.
+        $actor = $this->resolver(['HTTP_AUTHORIZATION' => 'Basic YWRhOnNlY3JldA=='])->resolve();
+
+        self::assertTrue($actor->isAnonymous());
     }
 
     public function testAValidApplicationPasswordResolvesToItsUser(): void
@@ -163,16 +213,33 @@ final class WordPressActorResolverTest extends TestCase
      * @param array<string, mixed> $server
      */
     /**
+     * An identity that answers for one token, acting as account 12 with one capability.
+     */
+    private static function tokenFor(string $plaintext): StubbedTokenIdentity
+    {
+        return new StubbedTokenIdentity(
+            $plaintext,
+            Actor::byToken(12, new TokenScope(['settings.get@v1'])),
+        );
+    }
+
+    /**
      * @param array<string, mixed> $server
      */
-    private function resolver(array $server, bool $wpCli = false): WordPressActorResolver
-    {
+    private function resolver(
+        array $server,
+        bool $wpCli = false,
+        ?TokenIdentity $tokens = null,
+    ): WordPressActorResolver {
         if ($wpCli) {
             // WP-CLI defines this constant before WordPress loads; a constant cannot be
             // undefined, which is why the tests that set it run in their own process.
             define('WP_CLI', true);
         }
 
-        return new WordPressActorResolver($server);
+        return new WordPressActorResolver(
+            new RequestEnvironment($server),
+            $tokens ?? new StubbedTokenIdentity(),
+        );
     }
 }

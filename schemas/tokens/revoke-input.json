@@ -1,0 +1,15 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/tokens/revoke-input.json",
+    "title": "token.revoke input",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id"],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The token to revoke, as token.issue answered it. The token itself is never sent back."
+        }
+    }
+}

@@ -1,0 +1,15 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/tokens/revoke-output.json",
+    "title": "token.revoke output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "revoked"],
+    "properties": {
+        "id": { "type": "integer", "minimum": 1 },
+        "revoked": {
+            "type": "boolean",
+            "description": "True when this call revoked it; false when it was already revoked."
+        }
+    }
+}

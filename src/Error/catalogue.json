@@ -12,6 +12,12 @@
         "detail": "The request needs valid credentials."
     },
     {
+        "code": "joos.token.out_of_scope",
+        "title": "Outside the token's scope",
+        "status": 403,
+        "detail": "The token this request presented was not issued for this capability."
+    },
+    {
         "code": "joos.forbidden",
         "title": "Permission denied",
         "status": 403,
