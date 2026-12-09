@@ -326,6 +326,94 @@ final class SafeModuleBootTest extends TestCase
         self::assertNull($this->metaSchemas->schemaFor('post', 'invoice_total'));
     }
 
+    public function testAStateThatCouldNotBeWrittenLeavesNoMetaRegistered(): void
+    {
+        // The write of the active row is the moment the module counts, so a failure
+        // there must leave the registries as they were: otherwise a later module
+        // declaring the same key would replace this schema instead of colliding with a
+        // claim nobody holds.
+        $this->database->executeFailures = 1;
+        $module = $this->module('billing', '1.0.0', 'joos_billing_rows');
+        $this->rewrite($this->manifestOf($module), [
+            'owns' => [
+                'tables' => ['joos_billing_rows'],
+                'meta' => [[
+                    'key' => 'invoice_total',
+                    'object_type' => 'post',
+                    'single' => true,
+                    'schema' => ['type' => 'integer'],
+                ]],
+            ],
+        ]);
+
+        $this->boot->boot([$module]);
+
+        self::assertSame([], $this->metaRegistrar->keys());
+        self::assertNull($this->metaSchemas->schemaFor('post', 'invoice_total'));
+    }
+
+    public function testAKeyThePlatformRefusesIsNotPublishedForValidation(): void
+    {
+        // The platform is asked first: a key Core would judge but nothing registered is
+        // the half-registered state the two registrations exist to prevent.
+        $boot = new SafeModuleBoot(
+            new ModuleStateRepository($this->database, new ArrayCache()),
+            new CapabilityRegistry(),
+            '0.1.0',
+            $this->metaSchemas,
+            new RefusingMetaKeyRegistrar(),
+        );
+        $module = $this->module('billing', '1.0.0', 'joos_billing_rows');
+        $this->rewrite($this->manifestOf($module), [
+            'owns' => [
+                'tables' => ['joos_billing_rows'],
+                'meta' => [[
+                    'key' => 'invoice_total',
+                    'object_type' => 'post',
+                    'single' => true,
+                    'schema' => ['type' => 'integer'],
+                ]],
+            ],
+        ]);
+
+        $boot->boot([$module]);
+
+        self::assertNull($this->metaSchemas->schemaFor('post', 'invoice_total'));
+        self::assertSame(SafeModuleBoot::FAILED, $this->saves()[1][2] ?? null);
+    }
+
+    public function testAHostWithTheSchemasButNoRegistrarPublishesNoMeta(): void
+    {
+        // One registry without the other is not half the feature: a key judged by Core
+        // but registered nowhere is exactly what must not happen, so neither happens.
+        $boot = new SafeModuleBoot(
+            new ModuleStateRepository($this->database, new ArrayCache()),
+            new CapabilityRegistry(),
+            '0.1.0',
+            $this->metaSchemas,
+        );
+        $module = $this->module('billing', '1.0.0', 'joos_billing_rows');
+        $this->rewrite($this->manifestOf($module), [
+            'owns' => [
+                'tables' => ['joos_billing_rows'],
+                'meta' => [[
+                    'key' => 'invoice_total',
+                    'object_type' => 'post',
+                    'single' => true,
+                    'schema' => ['type' => 'integer'],
+                ]],
+            ],
+        ]);
+
+        $boot->boot([$module]);
+
+        self::assertNull($this->metaSchemas->schemaFor('post', 'invoice_total'));
+        self::assertSame(
+            [['wp_joos_module_state', 'billing', 'active', '1.0.0', '']],
+            $this->saves(),
+        );
+    }
+
     public function testAHostWithNoMetaRegistriesStillBootsItsModules(): void
     {
         // A registry a host does not hold means it declares no meta of its own; it must

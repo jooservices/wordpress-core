@@ -153,6 +153,22 @@ stage, so a write that does not match is refused with the field path. The same k
 object type cannot be declared by two owners: the second is refused with both owners named, the
 same way a table or capability collision is.
 
+**A key is registered only after the module has been accepted and recorded active**, together with
+its cron intervals and for the same reason: a module that is refused, or whose state could not be
+written, leaves nothing behind for a later module to collide with. A module therefore reads and
+writes its own meta after boot, on a later hook, not inside its boot callback. The platform
+registration goes first and the value schema is published second, so a key the platform refuses is
+never one Core judges; a refusal there records the module as failed over its own active row, and the
+keys registered before it in the same manifest stay registered, because WordPress has already taken
+them.
+
+**The schema is judged by the library, not by Core.** The manifest only requires `owns.meta.schema`
+to be an object: whether the library can use the document is answered where it is used, because it
+parses a keyword the first time that part of the schema judges a value. A document it cannot use —
+`{"type": 7}`, the same inside a subschema, or a `$ref` that resolves to nothing — makes every write
+of that key answer `joos.meta.schema_unusable` (500). That is not a refusal of the caller's value,
+which was never judged: it says the declaration on the site has to be corrected.
+
 ## Core range
 
 The range is compared with the running Core version.
@@ -194,7 +210,6 @@ A table is owned when the ledger has it. That is every Core table, and every tab
 | `not json` | `joos.module.malformed` | `Manifest field "manifest" is not valid JSON.` |
 | `unreadable manifest` | `joos.module.malformed` | `Manifest field "manifest" could not be read from "%s".` |
 | `running core` | `joos.module.malformed` | `Running Core version "%s" is not a stable version.` |
-| `unusable schema` | `joos.module.malformed` | `Manifest field "%s" is not a schema the validator can use: %s` |
 
 ## Why the version range is parsed here rather than by a library
 

@@ -91,6 +91,72 @@ final class DeclaredMetaValidationTest extends TestCase
         );
     }
 
+    public function testASchemaThatNamesASubschemaOfItsOwnStillJudgesTheValue(): void
+    {
+        // A declared document may name its parts with an absolute id of its own. Nothing
+        // compiles such a document before the write, so the id is registered once and
+        // the conforming value passes; compiling it twice would be a duplicate id and a
+        // fault for a value that is perfectly good.
+        $schema = (object) [
+            'type' => 'object',
+            'properties' => (object) [
+                'x' => (object) ['$id' => 'https://example.test/field', 'type' => 'integer'],
+            ],
+        ];
+
+        self::assertNull($this->validate(
+            ['object_type' => 'post', 'key' => 'joos_priority', 'value' => ['x' => 1]],
+            'joos_priority',
+            $schema,
+        ));
+    }
+
+    public function testASchemaTheLibraryCannotUseAnswersThatItCannot(): void
+    {
+        // "type": 7 is an object, so it is a declaration the manifest accepts, and the
+        // library refuses the keyword only when it first judges a value. The caller's
+        // value was never judged, so this is not a field refusal: the site has a
+        // declaration to correct, and the answer names that.
+        $response = $this->validate(
+            ['object_type' => 'post', 'key' => 'joos_priority', 'value' => 3],
+            'joos_priority',
+            (object) ['type' => 7],
+        );
+
+        self::assertInstanceOf(PipelineResponse::class, $response);
+        self::assertSame('joos.meta.schema_unusable', $response->problemCode);
+        self::assertSame([], $response->fieldErrors);
+    }
+
+    public function testAKeywordTheLibraryRefusesInsideASubschemaAnswersTheSameWay(): void
+    {
+        // The library parses a subschema only when the value reaches it, so a document
+        // whose top level is fine still cannot judge this value.
+        $response = $this->validate(
+            ['object_type' => 'post', 'key' => 'joos_priority', 'value' => ['x' => 1]],
+            'joos_priority',
+            (object) ['type' => 'object', 'properties' => (object) ['x' => (object) ['type' => 7]]],
+        );
+
+        self::assertInstanceOf(PipelineResponse::class, $response);
+        self::assertSame('joos.meta.schema_unusable', $response->problemCode);
+    }
+
+    public function testADeclarationWhoseReferenceCannotBeResolvedAnswersTheSameWay(): void
+    {
+        // A reference the loader cannot resolve is the same kind of fault: the document
+        // is there but cannot judge, and the caller is told so rather than given a 500
+        // with nothing in it.
+        $response = $this->validate(
+            ['object_type' => 'post', 'key' => 'joos_priority', 'value' => 3],
+            'joos_priority',
+            (object) ['$ref' => 'nothing/here.json'],
+        );
+
+        self::assertInstanceOf(PipelineResponse::class, $response);
+        self::assertSame('joos.meta.schema_unusable', $response->problemCode);
+    }
+
     public function testAKeyNobodyDeclaredIsWrittenWithoutAValueSchema(): void
     {
         // Core does not invent a shape for a key whose owner declared none: meta.set is

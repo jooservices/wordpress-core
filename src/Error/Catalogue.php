@@ -172,6 +172,11 @@ final class Catalogue
             'status' => 500,
             'detail' => 'The site refused to remove the meta the object held.',
         ],
+        'joos.meta.schema_unusable' => [
+            'title' => 'Declared meta schema cannot be used',
+            'status' => 500,
+            'detail' => 'The schema declared for this meta key cannot judge a value; the write was not attempted.',
+        ],
         'joos.cache.not_exposed' => [
             'title' => 'Cache group not exposed',
             'status' => 403,

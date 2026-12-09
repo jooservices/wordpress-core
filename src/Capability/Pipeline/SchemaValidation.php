@@ -10,6 +10,7 @@ use JOOservices\Core\Capability\Schema\Violation;
 use JOOservices\Core\Error\FieldError;
 use JOOservices\Core\Meta\MetaKeySchemas;
 use stdClass;
+use Throwable;
 
 final class SchemaValidation implements ValidationStage
 {
@@ -29,7 +30,15 @@ final class SchemaValidation implements ValidationStage
         // satisfied the capability's own schema, so the caller fixes the envelope first
         // and is never shown a value refusal that depends on a key the schema refused.
         if ($violations === []) {
-            $violations = $this->declaredValueViolations($context);
+            try {
+                $violations = $this->declaredValueViolations($context);
+            } catch (Throwable) {
+                // The schema library cannot use the document the key's owner declared,
+                // at the top level or in a subschema it only parses now. The caller's
+                // value was never judged, so it is not refused as a field: the site has
+                // a declaration to correct, and the answer says exactly that.
+                return PipelineResponse::refusal('joos.meta.schema_unusable');
+            }
         }
 
         if ($violations === []) {

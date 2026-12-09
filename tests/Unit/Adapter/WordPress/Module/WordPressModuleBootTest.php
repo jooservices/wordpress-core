@@ -7,8 +7,6 @@ namespace JOOservices\Core\Tests\Unit\Adapter\WordPress\Module;
 use JOOservices\Core\Adapter\WordPress\Module\WordPressModuleBoot;
 use JOOservices\Core\Adapter\WordPress\Module\WordPressModuleHook;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
-use JOOservices\Core\Capability\Schema\SchemaLoader;
-use JOOservices\Core\Capability\Schema\SchemaValidator;
 use JOOservices\Core\Module\ActiveModuleSet;
 use JOOservices\Core\Module\ModuleBootOrder;
 use JOOservices\Core\Module\ModuleRegistrar;
@@ -220,30 +218,6 @@ final class WordPressModuleBootTest extends TestCase
         self::assertSame('integer', $schemas->schemaFor('post', 'invoice_total')->type ?? null);
     }
 
-    public function testTheValidatorOfTheContainerJudgesADeclaredSchemaBeforeTheModuleIsActive(): void
-    {
-        // The engine the container holds is the one that will judge the values, so a
-        // declaration it cannot use refuses the manifest instead of leaving a module
-        // active whose every write would answer with a fault.
-        $schemas = new MetaKeySchemas();
-        $registrar = new RecordingMetaKeyRegistrar();
-        $manifest = $this->manifest('billing', 'joos_billing_rows');
-        $this->declareMetaSchema($manifest, ['type' => 7]);
-        $modules = new ModuleRegistrar();
-        $modules->register('billing', $manifest);
-        ActiveModuleSet::remember($modules->close());
-        (new WordPressModuleBoot())->boot($this->container(new ScriptedDatabase(), [
-            MetaKeySchemas::class => $schemas,
-            MetaKeyRegistrar::class => $registrar,
-            SchemaValidator::class => new SchemaValidator(
-                new SchemaLoader('https://joos.test/schemas/', dirname(__DIR__, 4) . '/schemas'),
-            ),
-        ]));
-
-        self::assertSame([], $registrar->keys());
-        self::assertNull($schemas->schemaFor('post', 'invoice_total'));
-    }
-
     public function testAContainerWithoutTheMetaRegistriesStillBootsItsModules(): void
     {
         // They are Core's own services, but a host that does not hold them declares no
@@ -349,24 +323,6 @@ final class WordPressModuleBootTest extends TestCase
     /**
      * Rewrites a written manifest so it declares one meta key.
      */
-    /**
-     * Rewrites a written manifest so it declares one meta key with the given schema.
-     */
-    private function declareMetaSchema(string $manifest, mixed $schema): void
-    {
-        $decoded = json_decode((string) file_get_contents($manifest), true);
-        $decoded = is_array($decoded) ? $decoded : [];
-        $owns = is_array($decoded['owns'] ?? null) ? $decoded['owns'] : [];
-        $owns['meta'] = [[
-            'key' => 'invoice_total',
-            'object_type' => 'post',
-            'single' => true,
-            'schema' => $schema,
-        ]];
-        $decoded['owns'] = $owns;
-        file_put_contents($manifest, (string) json_encode($decoded, JSON_THROW_ON_ERROR));
-    }
-
     private function declareMeta(string $manifest): void
     {
         $decoded = json_decode((string) file_get_contents($manifest), true);

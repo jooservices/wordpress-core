@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace JOOservices\Core\Module;
 
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
-use JOOservices\Core\Capability\Schema\SchemaValidator;
 use JOOservices\Core\Meta\MetaKeyDeclaration;
 use JOOservices\Core\Meta\MetaKeyRegistrar;
 use JOOservices\Core\Meta\MetaKeySchemas;
@@ -32,7 +31,6 @@ final class SafeModuleBoot
         private readonly string $coreVersion,
         private readonly ?MetaKeySchemas $metaKeys = null,
         private readonly ?MetaKeyRegistrar $metaRegistrar = null,
-        private readonly ?SchemaValidator $values = null,
         private readonly ?DeclaredIntervals $intervals = null,
     ) {
     }
@@ -51,7 +49,7 @@ final class SafeModuleBoot
 
     private function bootOne(ModuleRegistration $module, ClaimLedger $claims): ClaimLedger
     {
-        $validator = new ManifestValidator($this->capabilities, $this->coreVersion, $claims, $this->values);
+        $validator = new ManifestValidator($this->capabilities, $this->coreVersion, $claims);
 
         try {
             $version = $validator->version($module->manifestFile);
@@ -82,7 +80,6 @@ final class SafeModuleBoot
             }
 
             $this->start($module);
-            $this->registerMeta($manifest);
             $this->states->save($module->key, self::ACTIVE, $manifest->version, '');
         } catch (Throwable $failure) {
             $this->recordFailure($module->key, $version, $failure);
@@ -90,8 +87,21 @@ final class SafeModuleBoot
             return $claims;
         }
 
-        // A module's cron intervals are kept only once its manifest has been accepted,
-        // so a refused module cannot leave a schedule behind on the site.
+        // What a module declared is kept only once it is accepted and recorded, so a
+        // module that is refused, or whose state could not be written, leaves neither a
+        // schedule nor a meta key behind on the site. A module therefore reads and
+        // writes its own meta after boot, not inside its boot callback.
+        try {
+            $this->registerMeta($manifest);
+        } catch (Throwable $failure) {
+            // A key the platform refused leaves the module recorded as failed over its
+            // own active row, and its claims unrecorded: it is not a module the site
+            // can rely on, and the next boot of this version skips it.
+            $this->recordFailure($module->key, $version, $failure);
+
+            return $claims;
+        }
+
         foreach ($manifest->schedules as $schedule) {
             $this->intervals?->add($schedule);
         }
@@ -100,11 +110,15 @@ final class SafeModuleBoot
     }
 
     /**
-     * Registers the module's declared meta keys for validation and with the platform.
+     * Registers the accepted module's declared meta keys with the platform and for
+     * validation, in that order.
      *
-     * The two registrations happen together so a key is never validated but unregistered,
-     * or the reverse. A throw here is caught as the module failing, because a key it
-     * declared but could not register is a fault of that module, not of a later caller.
+     * The platform goes first because a registration it refuses must leave no schema
+     * published: a key validated but unregistered would be reported as registered by
+     * nothing and judged by Core all the same. The two together are why a key is never
+     * one without the other. A platform that refuses one key stops the rest of that
+     * module's keys, and the module stays active with what was registered before it:
+     * the alternative is to unpick a registration WordPress has already made.
      */
     private function registerMeta(ModuleManifest $manifest): void
     {
@@ -116,8 +130,8 @@ final class SafeModuleBoot
         }
 
         foreach ($manifest->meta as $declaration) {
-            $this->metaKeys->register($declaration);
             $this->metaRegistrar->register($declaration);
+            $this->metaKeys->register($declaration);
         }
     }
 
