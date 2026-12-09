@@ -26,12 +26,38 @@ final class IdempotencyRepositoryTest extends TestCase
     public function testClaimReportsWhetherThisCallWonTheKey(): void
     {
         self::assertTrue($this->idempotency->claim('rest', 'k1', 'hash', 3600));
-        self::assertSame(['wp_joos_idempotency', 'rest', 'k1', 'hash', 3600], $this->database->statements[0][1]);
+        self::assertSame(['wp_joos_idempotency', 'rest', 'k1', 'hash', 3600], $this->database->statements[1][1]);
         self::assertSame(['delete joos_idempotency|rest|k1'], $this->cache->log);
 
         $this->database->affected = 0;
 
         self::assertFalse($this->idempotency->claim('rest', 'k1', 'hash', 3600));
+    }
+
+    public function testClaimFreesTheKeyOfARecordWhoseWindowHasPassed(): void
+    {
+        // An expired record answers no retry, but its row still holds the unique key.
+        // Removing that one row is what lets the same key be used again.
+        $this->idempotency->claim('rest', 'k1', 'hash', 3600);
+
+        [$sql, $arguments] = $this->database->statements[0];
+
+        self::assertStringStartsWith('DELETE FROM %i', $sql);
+        self::assertStringContainsString('expires_at <= UTC_TIMESTAMP()', $sql);
+        self::assertSame(['wp_joos_idempotency', 'rest', 'k1'], $arguments);
+    }
+
+    public function testReleaseGivesTheKeyUpAndForgetsWhatWasCached(): void
+    {
+        // An attempt that could not answer must not leave a claim nothing completes:
+        // every retry of that key would be refused until it expired.
+        $this->idempotency->release('rest', 'k1');
+
+        [$sql, $arguments] = $this->database->statements[0];
+
+        self::assertStringStartsWith('DELETE FROM %i WHERE scope = %s AND idempotency_key = %s', $sql);
+        self::assertSame(['wp_joos_idempotency', 'rest', 'k1'], $arguments);
+        self::assertSame(['delete joos_idempotency|rest|k1'], $this->cache->log);
     }
 
     public function testFindReadsTheDatabaseOnceThenTheCacheForABoundedTime(): void

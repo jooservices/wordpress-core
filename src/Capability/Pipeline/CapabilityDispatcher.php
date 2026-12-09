@@ -50,14 +50,20 @@ final class CapabilityDispatcher
         return bin2hex(random_bytes(16));
     }
 
-    public function dispatch(CapabilityKey $key, mixed $input, ?string $ifMatch = null): PipelineResponse
-    {
+    public function dispatch(
+        CapabilityKey $key,
+        mixed $input,
+        ?string $ifMatch = null,
+        ?string $idempotencyKey = null,
+    ): PipelineResponse {
         try {
             $contract = $this->registry->resolve($key);
         } catch (UnknownCapabilityException $failure) {
             return PipelineResponse::refusal($failure->errorCode());
         }
 
-        return $this->pipeline->dispatch(new PipelineContext($contract, $input, self::requestId(), $ifMatch));
+        return $this->pipeline->dispatch(
+            new PipelineContext($contract, $input, self::requestId(), $ifMatch, $idempotencyKey),
+        );
     }
 }

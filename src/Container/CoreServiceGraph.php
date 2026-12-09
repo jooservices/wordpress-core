@@ -15,6 +15,8 @@ use JOOservices\Core\Cache\CacheSetHandler;
 use JOOservices\Core\Cache\ExposedCacheGroups;
 use JOOservices\Core\Capability\Pagination\CursorSigner;
 use JOOservices\Core\Capability\Etag\ConditionalExecution;
+use JOOservices\Core\Capability\Idempotency\IdempotencyWindow;
+use JOOservices\Core\Capability\Idempotency\IdempotentExecution;
 use JOOservices\Core\Capability\Etag\ConditionalStateReader;
 use JOOservices\Core\Capability\Etag\ConditionalStateReaders;
 use JOOservices\Core\Capability\Pagination\PagedExecution;
@@ -166,6 +168,10 @@ final class CoreServiceGraph
                     [new ServiceReference(SchemaLoader::class)],
                 ),
                 new ServiceDefinition(
+                    IdempotencyWindow::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Idempotency\\SiteIdempotencyWindow',
+                ),
+                new ServiceDefinition(
                     ActorResolver::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Identity\\WordPressActorResolver',
                     [],
@@ -213,11 +219,25 @@ final class CoreServiceGraph
                     CursorSigner::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Pagination\\WordPressCursorSigner',
                 ),
+                // Idempotency sits between the field policy and the handler: what it
+                // records is the handler's own answer, so a replay is filtered by the
+                // rights of the caller being served now. A record of the filtered answer
+                // would hand back a field the caller may since have lost.
+                new ServiceDefinition(
+                    IdempotentExecution::class,
+                    IdempotentExecution::class,
+                    [
+                        new ServiceReference(CapabilityExecution::class),
+                        new ServiceReference(IdempotencyRepository::class),
+                        new ServiceReference(CallerUnderWay::class),
+                        new ServiceReference(IdempotencyWindow::class),
+                    ],
+                ),
                 new ServiceDefinition(
                     FieldPolicyExecution::class,
                     FieldPolicyExecution::class,
                     [
-                        new ServiceReference(CapabilityExecution::class),
+                        new ServiceReference(IdempotentExecution::class),
                         new ServiceReference(ResolvedActors::class),
                         new ServiceReference(PolicyAuthority::class),
                     ],

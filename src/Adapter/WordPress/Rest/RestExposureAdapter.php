@@ -91,6 +91,7 @@ final class RestExposureAdapter
                 $contract->key,
                 $this->input($method, $request),
                 $this->header($request, 'If-Match'),
+                $this->header($request, 'Idempotency-Key'),
             );
             $requestId = $response->requestId;
 
