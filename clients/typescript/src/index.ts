@@ -3,6 +3,7 @@
  * registers, generated from the OpenAPI document that Core itself generates.
  */
 
+export { CORE_VERSION } from './version.js';
 export { CoreClient } from './generated.js';
 export * from './generated.js';
 export {

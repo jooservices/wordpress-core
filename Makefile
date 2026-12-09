@@ -1,4 +1,4 @@
-.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 vendor-prefix vendor-prefix-check spike-prefixed-tree container-compile container-compile-check openapi openapi-validate openapi-drift openapi-parity openapi-check client client-check client-suite
+.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 vendor-prefix vendor-prefix-check spike-prefixed-tree container-compile container-compile-check openapi openapi-validate openapi-drift openapi-parity openapi-check client client-check client-version client-suite client-consumer-smoke
 
 precheck: validate error-catalogue-check lint test openapi-check
 
@@ -133,6 +133,7 @@ client:
 # document, and writing it twice must produce the same bytes: a client that drifted
 # from the contract is a client that tells a caller the wrong types.
 client-check:
+	php tools/client-version
 	@committed=$$(sha256sum clients/typescript/src/generated.ts); \
 	$(MAKE) --no-print-directory client >/dev/null; \
 	once=$$(sha256sum clients/typescript/src/generated.ts); \
@@ -147,6 +148,17 @@ client-check:
 		exit 1; \
 	fi
 	@echo "client-check: PASS"
+
+# Writes the Core version into the client, so one number says which Core a consumer is
+# talking to. `make client-check` refuses a client whose version does not match.
+client-version:
+	php tools/client-version --write
+
+# Packs the client exactly as a publish would and installs that tarball in a clean
+# project outside this checkout, which then calls a capability against the disposable
+# WordPress. It starts a site when none is up and removes it afterwards.
+client-consumer-smoke:
+	tools/with-disposable-site tools/client-consumer-smoke
 
 # Builds the client, type-checks it with its suite, and runs that suite against the
 # disposable WordPress. It starts a site when none is up and removes it afterwards.

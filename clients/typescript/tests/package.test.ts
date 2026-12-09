@@ -36,6 +36,44 @@ test('every relative import of the published module carries its extension', () =
     }
 });
 
+test('what a publish would ship is the built client, its types and its readme', () => {
+    // npm decides what is published from "files" and a handful of rules of its own, so
+    // the list is read from npm rather than from the manifest.
+    const packed = spawnSync('npm', ['pack', '--dry-run', '--json'], { cwd: root, encoding: 'utf8' });
+
+    assert.equal(packed.status, 0, packed.stderr);
+
+    const report = JSON.parse(packed.stdout) as { files: { path: string }[] }[];
+    const files = (report[0]?.files ?? []).map((file) => file.path).sort();
+
+    assert.deepEqual(files, [
+        'README.md',
+        'dist/generated.d.ts',
+        'dist/generated.js',
+        'dist/index.d.ts',
+        'dist/index.js',
+        'dist/transport.d.ts',
+        'dist/transport.js',
+        'dist/version.d.ts',
+        'dist/version.js',
+        'package.json',
+    ]);
+
+    // Types are what a consumer installs the client for; a source map of Core's own
+    // modules is a map of this repository's internals and has no business in a package.
+    assert.ok(files.some((file) => file.endsWith('.d.ts')));
+    assert.ok(!files.some((file) => file.endsWith('.map')));
+    assert.ok(!files.some((file) => file.startsWith('tests/') || file.startsWith('src/')));
+});
+
+test('the package states the Core version it was generated from', async () => {
+    const loaded = (await import('../dist/index.js')) as Record<string, unknown>;
+    const manifest = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')) as { version: string };
+
+    assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
+    assert.equal(loaded['CORE_VERSION'], manifest.version);
+});
+
 test('a call the contract does not allow does not compile', () => {
     const compiler = spawnSync(
         process.execPath,

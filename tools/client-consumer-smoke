@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# client-consumer-smoke - install the packed client the way a consumer does and call a capability.
+#
+# Usage:
+#   tools/client-consumer-smoke
+#
+# It packs the client, installs that tarball in an empty project outside this checkout,
+# and runs a script that imports @jooservices/core-client by name and reads one setting
+# from the disposable WordPress. Nothing of this repository is on the consumer's path:
+# if the published files are not enough, the install or the call fails here.
+#
+# It expects a disposable site to be running (tools/with-disposable-site starts one) and
+# prepares it with tools/client-fixture unless JOOS_CLIENT_FIXTURE is already set.
+#
+# Changes only the disposable site, the client's build output and its own scratch project.
+set -Eeuo pipefail
+
+usage() { sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
+[[ "${1:-}" == -h || "${1:-}" == --help ]] && { usage; exit 0; }
+
+project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "$project_root"
+
+workspace="$(mktemp -d)"
+trap 'rm -rf "$workspace"' EXIT
+
+tarball="$(tools/client-pack "$workspace/pack")"
+fixture="${JOOS_CLIENT_FIXTURE:-$(php tools/client-fixture)}"
+
+mkdir -p "$workspace/consumer"
+cd "$workspace/consumer"
+
+cat > package.json <<'JSON'
+{
+    "name": "core-client-clean-consumer",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "description": "Scratch consumer that proves the published client installs and works from outside its repository."
+}
+JSON
+
+# Not quiet: when an install fails, its reason is the whole value of this check.
+npm install --no-audit --no-fund "$tarball"
+
+maps="$(find node_modules/@jooservices/core-client -name '*.map' -print)"
+
+if [[ -n "$maps" ]]; then
+    echo "client-consumer-smoke: the installed package ships source maps: $maps"
+    exit 1
+fi
+
+cat > read-a-setting.mjs <<'JS'
+import { CoreClient, CoreTransport, CORE_VERSION } from '@jooservices/core-client';
+
+const site = JSON.parse(process.env.JOOS_CLIENT_FIXTURE ?? '');
+const core = new CoreClient(
+    new CoreTransport({
+        baseUrl: site.baseUrl,
+        credentials: { kind: 'applicationPassword', user: site.login, password: site.password },
+    }),
+);
+const answer = await core.settingsGetV1({ key: 'blogname' });
+
+console.log(JSON.stringify({ coreVersion: CORE_VERSION, key: answer.key, value: answer.value }));
+JS
+
+answer="$(JOOS_CLIENT_FIXTURE="$fixture" node read-a-setting.mjs)"
+echo "$answer"
+
+node -e '
+const answer = JSON.parse(process.argv[1]);
+if (answer.key !== "blogname" || typeof answer.value !== "string" || answer.value === "") {
+    console.error("client-consumer-smoke: the capability answered " + process.argv[1]);
+    process.exit(1);
+}
+if (!/^[0-9]+\.[0-9]+\.[0-9]+$/.test(answer.coreVersion)) {
+    console.error("client-consumer-smoke: the package states no Core version");
+    process.exit(1);
+}
+' "$answer"
+
+echo "client-consumer-smoke: PASS ($(basename "$tarball"))"

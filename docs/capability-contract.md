@@ -88,6 +88,20 @@ The validator of a read reaches a caller through `CoreResponseMeta`: a caller ha
 `request.meta` and reads its `etag` afterwards. A result says nothing about the headers it arrived with, and
 without that there is no way to make a conditional write through this client at all.
 
+### How it is released
+
+| | |
+|---|---|
+| Version | the Core version it was generated from: `@jooservices/core-client@X.Y.Z` speaks to Core X.Y.Z, written by `tools/client-version --write` from the plugin header and checked by `make client-check` |
+| Read at runtime | `CORE_VERSION`, exported by the package, so a consumer can say which Core it is talking to |
+| Packed by | `tools/client-pack`, which is what a publish ships: the built client, its types, the readme and the manifest, and nothing of this repository |
+| Proved by | `tools/client-consumer-smoke`: the tarball installed in an empty project outside this checkout, importing the package by name and reading one setting from a disposable site |
+| Published by | `.github/workflows/release-client.yml`, on `workflow_dispatch` only and with its `publish` input off by default, so publishing is an act and never a side effect of merging |
+| Notes | `tools/client-release-notes`, which names the operations added, removed and changed by reading the two generated modules |
+
+The contents of the package are asserted in `tests/package.test.ts`, so a file added to it fails the client
+job; what the release measured is in [`evidence/client-package.md`](evidence/client-package.md).
+
 Two behaviours of a site with no persistent object cache are worth knowing, because the suite asserts them
 rather than working around them: a cache entry lives only for the request that wrote it, so a later read
 answers a value of `null`; and `cache.flush@v1` is off on a shipped site, so it answers

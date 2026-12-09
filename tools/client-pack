@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# client-pack - build the client and pack it exactly as a publish would.
+#
+# Usage:
+#   tools/client-pack <directory>
+#
+# It writes the tarball and pack.json (what npm reported about it: the name, the files
+# and their sizes) into the directory, and prints the tarball's path. The caller owns
+# the directory, because the tarball is what it asked for.
+#
+# Changes only the client's build output and the directory it is given.
+set -Eeuo pipefail
+
+usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
+[[ "${1:-}" == -h || "${1:-}" == --help ]] && { usage; exit 0; }
+[[ $# -eq 1 ]] || { usage; exit 2; }
+
+project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+mkdir -p "$1"
+destination="$(cd -- "$1" && pwd -P)"
+
+cd "$project_root/clients/typescript"
+npm run build >/dev/null
+npm pack --pack-destination "$destination" --json > "$destination/pack.json"
+name="$(node -p "JSON.parse(require('node:fs').readFileSync('$destination/pack.json', 'utf8'))[0].filename")"
+
+echo "$destination/$name"

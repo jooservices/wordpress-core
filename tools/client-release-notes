@@ -1,0 +1,50 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * The release notes of a client publish: which operations were added, removed or changed.
+ *
+ * Usage: php tools/client-release-notes [ref] [client.ts]
+ *
+ * The ref is a git revision to compare against, and defaults to origin/main, which is
+ * the last state a consumer could have installed. The second argument is the client to
+ * read as the new one, and defaults to the committed module.
+ *
+ * It reads; it writes nothing.
+ */
+
+declare(strict_types=1);
+
+use JOOservices\Core\Client\ClientReleaseNotes;
+
+$root = dirname(__DIR__);
+$autoload = $root . '/vendor/autoload.php';
+
+if (!is_file($autoload)) {
+    fwrite(STDERR, "client-release-notes: run composer install first.\n");
+
+    exit(1);
+}
+
+require $autoload;
+
+$ref = $argv[1] ?? 'origin/main';
+$path = 'clients/typescript/src/generated.ts';
+$after = @file_get_contents($argv[2] ?? $root . '/' . $path);
+
+if ($after === false) {
+    fwrite(STDERR, "client-release-notes: the generated client is not there; run make client.\n");
+
+    exit(1);
+}
+
+$command = sprintf('git -C %s show %s:%s 2>/dev/null', escapeshellarg($root), escapeshellarg($ref), escapeshellarg($path));
+$before = (string) shell_exec($command);
+
+if ($before === '') {
+    fwrite(STDERR, sprintf("client-release-notes: %s holds no generated client; every operation is new.\n", $ref));
+}
+
+echo (new ClientReleaseNotes($before, $after))->markdown();
+
+exit(0);
