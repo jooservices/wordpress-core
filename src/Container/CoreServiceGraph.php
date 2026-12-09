@@ -15,6 +15,8 @@ use JOOservices\Core\Cache\CacheSetHandler;
 use JOOservices\Core\Cache\ExposedCacheGroups;
 use JOOservices\Core\Capability\Pagination\CursorSigner;
 use JOOservices\Core\Capability\Etag\ConditionalExecution;
+use JOOservices\Core\Capability\Idempotency\IdempotencyWindow;
+use JOOservices\Core\Capability\Idempotency\IdempotentExecution;
 use JOOservices\Core\Capability\Etag\ConditionalStateReader;
 use JOOservices\Core\Capability\Etag\ConditionalStateReaders;
 use JOOservices\Core\Capability\Pagination\PagedExecution;
@@ -166,6 +168,10 @@ final class CoreServiceGraph
                     [new ServiceReference(SchemaLoader::class)],
                 ),
                 new ServiceDefinition(
+                    IdempotencyWindow::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Idempotency\\SiteIdempotencyWindow',
+                ),
+                new ServiceDefinition(
                     ActorResolver::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Identity\\WordPressActorResolver',
                     [],
@@ -261,11 +267,24 @@ final class CoreServiceGraph
                 // Conditions wrap the paging, so a read's ETag is derived from the final
                 // body and a guarded write is judged before it reaches the handler.
                 new ServiceDefinition(
-                    ExecutionStage::class,
+                    ConditionalExecution::class,
                     ConditionalExecution::class,
                     [
                         new ServiceReference(PagedExecution::class),
                         new ServiceReference(ConditionalStateReaders::class),
+                    ],
+                ),
+                // Idempotency is the outermost of the four, because what a retry is
+                // answered with has to be the answer the caller got the first time:
+                // paged, filtered and judged against its precondition.
+                new ServiceDefinition(
+                    ExecutionStage::class,
+                    IdempotentExecution::class,
+                    [
+                        new ServiceReference(ConditionalExecution::class),
+                        new ServiceReference(IdempotencyRepository::class),
+                        new ServiceReference(CallerUnderWay::class),
+                        new ServiceReference(IdempotencyWindow::class),
                     ],
                 ),
                 new ServiceDefinition(Redactor::class, Redactor::class),

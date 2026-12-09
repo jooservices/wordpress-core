@@ -17,6 +17,9 @@ namespace JOOservices\Core\Tests\Unit\Fixtures {
     /** @var list<?string> the If-Match values the dispatcher was given, newest last */
     public static array $ifMatches = [];
 
+    /** @var list<?string> the Idempotency-Key values the dispatcher was given, newest last */
+    public static array $idempotencyKeys = [];
+
     public static string $currentAction = '';
 
     public static string $requestId = 'd34fda7e-f098-4ce0-b71e-50335c9a6a2a';
@@ -34,6 +37,7 @@ namespace JOOservices\Core\Tests\Unit\Fixtures {
         self::$routes = [];
         self::$inputs = [];
         self::$ifMatches = [];
+        self::$idempotencyKeys = [];
         self::$currentAction = '';
         self::$requestId = 'd34fda7e-f098-4ce0-b71e-50335c9a6a2a';
         self::$auditedRequestIds = [];

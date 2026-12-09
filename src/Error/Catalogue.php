@@ -37,6 +37,21 @@ final class Catalogue
             'status' => 404,
             'detail' => 'The requested resource does not exist.',
         ],
+        'joos.idempotency.key_required' => [
+            'title' => 'Idempotency-Key required',
+            'status' => 400,
+            'detail' => 'This write only runs with an Idempotency-Key, so a retry cannot repeat it.',
+        ],
+        'joos.idempotency.key_invalid' => [
+            'title' => 'Idempotency-Key not usable',
+            'status' => 400,
+            'detail' => 'An Idempotency-Key is at most 128 characters.',
+        ],
+        'joos.idempotency.in_progress' => [
+            'title' => 'Idempotency-Key in progress',
+            'status' => 409,
+            'detail' => 'Another attempt with this Idempotency-Key has not answered yet. Retry to read its result.',
+        ],
         'joos.conflict' => [
             'title' => 'Conflict',
             'status' => 409,

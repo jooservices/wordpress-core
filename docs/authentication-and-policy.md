@@ -100,6 +100,36 @@ and accepts a stale one. `settings.set@v1` and `settings.delete@v1` are the firs
 is the shape `settings.get@v1` answers, so the validator a read reported and the validator a write compares are
 the same value. An `If-Match` on a read needs no reader: it is compared with the ETag of the answer itself.
 
+## Retried writes
+
+A caller that retries a write cannot tell whether the first attempt reached the site. With an `Idempotency-Key`
+header the first attempt claims the key, the effect runs once, and every later attempt of that key is answered
+from what the first one recorded. Reads are neither claimed nor recorded: running one again answers the same
+thing.
+
+| The attempt | What happens |
+|---|---|
+| carries no key | runs as it always did, unless the contract declares `KEY_REQUIRED`: then `joos.idempotency.key_required` (400) |
+| carries a key nobody has used | claims it, runs, and records what it answered |
+| carries a key whose record holds the same request | answers the record, and the effect does not run again |
+| carries a key whose record holds another request | `joos.conflict` (409): the caller reused a key it had already spent |
+| carries a key whose first attempt has not answered | `joos.idempotency.in_progress` (409), which the caller retries to read the result |
+| carries a key longer than 128 characters | `joos.idempotency.key_invalid` (400), because a key that cannot be stored cannot be honoured |
+
+Two rules decide what a record holds. A refusal the caller caused is recorded like any other answer, because
+retrying an invalid request does not make it valid. A failure of ours — anything the catalogue puts at 500 or
+above, and any throw — gives the key up again, because the caller has to be able to retry what never finished.
+
+The claim is a row behind the unique key of `joos_idempotency`, so two simultaneous attempts cannot both win it:
+one inserts, the other is told the key is in progress rather than being let through to run the effect twice. The
+record answers retries for as long as the site's retention keeps the row, which is `RetentionPolicy` and the
+`joos_core_retention_days` option, so the record and the row expire together. The key is scoped to the caller: a
+key is the caller's own handle on its attempt, and two callers that choose the same one are answering for two
+different requests.
+
+A key is carried by REST. WP-CLI does not offer one, as it offers no `If-Match` either: a command is one process
+that either ran or did not, and there is no second attempt to recognise.
+
 ## Audit
 
 The audit stage receives the same context, so it can read the actor from `ResolvedActors` and the code from the
