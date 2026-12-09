@@ -25,6 +25,9 @@ final class TokenRepository
 
     private const REVOKE = 'UPDATE %i SET revoked_at = UTC_TIMESTAMP() WHERE token_hash = %s AND revoked_at IS NULL';
 
+    private const BY_ID = 'SELECT id, token_hash, label, account_id, scopes, expires_at, last_used_at, revoked_at,'
+        . ' created_at FROM %i WHERE id = %d LIMIT 1';
+
     private const MARK_USED = 'UPDATE %i SET last_used_at = UTC_TIMESTAMP() WHERE token_hash = %s';
 
     public function __construct(private readonly Database $database, private readonly CachePort $cache)
@@ -79,6 +82,18 @@ final class TokenRepository
         }
 
         return $row;
+    }
+
+    /**
+     * The row with this identifier, or null when the site has no such token. The read is
+     * not cached: it answers an operator naming a token, not the authentication of every
+     * request, and a stale answer there would revoke the wrong row.
+     *
+     * @return array<string, string|null>|null
+     */
+    public function findById(int $id): ?array
+    {
+        return $this->database->row(self::BY_ID, [$this->database->table(CoreTables::TOKENS), $id]);
     }
 
     /**

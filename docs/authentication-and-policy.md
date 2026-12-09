@@ -77,6 +77,32 @@ capability the caller does not hold is refused with `joos.capability.not_held` (
 Core cannot be used to raise an account past its own rights. `capability.revoke@v1` is not bounded that way, because
 taking a capability away cannot raise anyone. A dispatch with no resolved caller is refused by the same rule.
 
+## Scoped tokens
+
+A caller that is not a person — a service, a deploy script, another site — has no identity WordPress can
+give it beyond an application password tied to somebody's account. A scoped token is Core's answer: it acts as
+an account, and may run only the capabilities it was issued for.
+
+| | |
+|---|---|
+| Issued by | `token.issue@v1`, which requires `manage_options` and issues for the caller's own account |
+| Answered | once: the plaintext is in the issue response and nowhere else, and only `hash('sha256', …)` of it is stored |
+| Presented as | `Authorization: Bearer <token>`, read before an application password or a cookie |
+| Scope | a list of capability keys, kept in `joos_tokens.scopes`; a capability outside it is `joos.token.out_of_scope` (403) |
+| Policy | the account's own, asked of WordPress as for any other caller: a token narrows access and can never widen it |
+| Revoked by | `token.revoke@v1`, naming the identifier the issue answered; a revoked or expired token is `joos.unauthenticated` (401) |
+| Recorded as | `token:<account>` in the audit trail, for issuing, for revoking and for every use |
+
+Three decisions are worth the words. A token is identified by the row's identifier and never by the token
+itself, because a caller sending the plaintext back would put it in the audit record of the revocation, which
+is the one place it must never be. The scope is a list rather than a pattern, so whoever reads the row sees
+exactly what was handed out and a capability added to Core later does not quietly fall inside it. And the
+token is tried before the other credentials: a caller that presented one has said which credential it is
+using, and falling through to another would act with wider rights than the token was issued for.
+
+A token nobody issued, one that was revoked and one whose expiry has passed are all answered the same way,
+because telling them apart would answer a question the caller has no right to ask.
+
 ## Conditional writes
 
 A read answers an `ETag` derived from the state it produced, and a write is judged against the state it is about

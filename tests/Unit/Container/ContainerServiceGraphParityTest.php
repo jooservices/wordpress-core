@@ -8,7 +8,6 @@ use JOOservices\Core\Container\CoreServiceGraph;
 use JOOservices\Core\Capability\Schema\SchemaLoader;
 use Opis\JsonSchema\Schema;
 use PHPUnit\Framework\TestCase;
-use ReflectionObject;
 use RuntimeException;
 
 final class ContainerServiceGraphParityTest extends TestCase
@@ -17,21 +16,15 @@ final class ContainerServiceGraphParityTest extends TestCase
 
     private string $root;
 
-    public function testCurrentRequestActorResolverKeepsOnlyStringServerKeys(): void
+    public function testTheRequestEnvironmentKeepsOnlyStringServerKeys(): void
     {
         $original = $_SERVER;
 
         try {
             $_SERVER = [];
-            self::assertSame(
-                [],
-                $this->serverBag(CoreServiceGraph::currentActorResolver()),
-            );
+            self::assertSame([], CoreServiceGraph::requestEnvironment()->server);
             $_SERVER = ['SERVER_NAME' => 'site.test', 0 => 'numeric key'];
-            self::assertSame(
-                ['SERVER_NAME' => 'site.test'],
-                $this->serverBag(CoreServiceGraph::currentActorResolver()),
-            );
+            self::assertSame(['SERVER_NAME' => 'site.test'], CoreServiceGraph::requestEnvironment()->server);
         } finally {
             $_SERVER = $original;
         }
@@ -268,12 +261,5 @@ final class ContainerServiceGraphParityTest extends TestCase
         }
 
         rmdir($path);
-    }
-
-    private function serverBag(object $resolver): mixed
-    {
-        $property = (new ReflectionObject($resolver))->getProperty('server');
-
-        return $property->getValue($resolver);
     }
 }

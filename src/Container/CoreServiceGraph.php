@@ -54,7 +54,12 @@ use JOOservices\Core\Persistence\Repository\AuditRepository;
 use JOOservices\Core\Persistence\Repository\IdempotencyRepository;
 use JOOservices\Core\Persistence\Repository\JobRepository;
 use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
+use JOOservices\Core\Identity\RequestEnvironment;
+use JOOservices\Core\Identity\TokenAuthenticator;
+use JOOservices\Core\Identity\TokenIdentity;
 use JOOservices\Core\Persistence\Repository\TokenRepository;
+use JOOservices\Core\Tokens\TokenIssueHandler;
+use JOOservices\Core\Tokens\TokenRevokeHandler;
 use JOOservices\Core\Roles\Capabilities;
 use JOOservices\Core\Roles\CapabilityChangeHandler;
 use JOOservices\Core\Roles\RoleCreateHandler;
@@ -166,10 +171,18 @@ final class CoreServiceGraph
                     [new ServiceReference(SchemaLoader::class)],
                 ),
                 new ServiceDefinition(
+                    RequestEnvironment::class,
+                    RequestEnvironment::class,
+                    [],
+                    [self::class, 'requestEnvironment'],
+                ),
+                new ServiceDefinition(
                     ActorResolver::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Identity\\WordPressActorResolver',
-                    [],
-                    [self::class, 'currentActorResolver'],
+                    [
+                        new ServiceReference(RequestEnvironment::class),
+                        new ServiceReference(TokenIdentity::class),
+                    ],
                 ),
                 new ServiceDefinition(
                     PolicyAuthority::class,
@@ -558,6 +571,28 @@ final class CoreServiceGraph
                     [new ServiceReference(Database::class)],
                 ),
                 new ServiceDefinition(
+                    TokenIssueHandler::class,
+                    TokenIssueHandler::class,
+                    [
+                        new ServiceReference(TokenRepository::class),
+                        new ServiceReference(CapabilityRegistry::class),
+                        new ServiceReference(CallerUnderWay::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    TokenRevokeHandler::class,
+                    TokenRevokeHandler::class,
+                    [
+                        new ServiceReference(TokenRepository::class),
+                        new ServiceReference(CallerUnderWay::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    TokenIdentity::class,
+                    TokenAuthenticator::class,
+                    [new ServiceReference(TokenRepository::class)],
+                ),
+                new ServiceDefinition(
                     TokenRepository::class,
                     TokenRepository::class,
                     [new ServiceReference(Database::class), new ServiceReference(CachePort::class)],
@@ -623,7 +658,11 @@ final class CoreServiceGraph
         return new SchemaLoader(self::SCHEMA_BASE_URI, dirname(__DIR__, 2));
     }
 
-    public static function currentActorResolver(): object
+    /**
+     * The server variables of the request being served. This is the one place that reads
+     * the superglobal, so everything which resolves an identity is given what it needs.
+     */
+    public static function requestEnvironment(): RequestEnvironment
     {
         $server = [];
 
@@ -633,7 +672,6 @@ final class CoreServiceGraph
             }
         }
 
-        $resolverClass = 'JOOservices\\Core\\Adapter\\WordPress\\Identity\\WordPressActorResolver';
-        return new $resolverClass($server);
+        return new RequestEnvironment($server);
     }
 }

@@ -23,6 +23,25 @@ final class TokenRepositoryTest extends TestCase
         $this->tokens = new TokenRepository($this->database, $this->cache);
     }
 
+    public function testFindByIdReadsTheDatabaseEveryTimeItIsAsked(): void
+    {
+        // It answers an operator naming a token, not the authentication of every request,
+        // and a stale answer there would revoke the wrong row.
+        $this->database->queuedRows = [['id' => '3', 'token_hash' => 'the hash']];
+
+        self::assertSame(['id' => '3', 'token_hash' => 'the hash'], $this->tokens->findById(3));
+        $this->tokens->findById(3);
+
+        // Two reads, two statements, and the cache was never asked or written.
+        self::assertCount(2, $this->database->statements);
+        self::assertSame([], $this->cache->log);
+    }
+
+    public function testFindByIdAnswersNothingForATokenTheSiteDoesNotHave(): void
+    {
+        self::assertNull($this->tokens->findById(404));
+    }
+
     public function testCreateStoresTheHashAndDropsAnyCachedEntry(): void
     {
         self::assertTrue($this->tokens->create('h1', 'CI', 4, '["read"]', '2027-01-01 00:00:00'));
