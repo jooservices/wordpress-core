@@ -52,22 +52,18 @@ final readonly class ModuleListHandler implements CapabilityHandler
         $rows = $this->modules->all();
         usort(
             $rows,
-            static fn (array $first, array $second): int => strcmp(
-                self::text($first[self::MODULE] ?? null),
-                self::text($second[self::MODULE] ?? null),
-            ),
+            static fn (array $first, array $second): int => strcmp(self::module($first), self::module($second)),
         );
         $remaining = array_values(array_filter(
             $rows,
-            static fn (array $row): bool => $after === null
-                || strcmp(self::text($row[self::MODULE] ?? null), $after) > 0,
+            static fn (array $row): bool => $after === null || strcmp(self::module($row), $after) > 0,
         ));
         $page = array_slice($remaining, 0, $limit);
         $items = [];
 
         foreach ($page as $row) {
             $items[] = [
-                self::MODULE => self::text($row[self::MODULE] ?? null),
+                self::MODULE => self::module($row),
                 self::STATE => self::text($row[self::STATE] ?? null),
                 self::VERSION => self::text($row[self::VERSION] ?? null),
                 self::MESSAGE => self::textOrNothing($row[self::MESSAGE] ?? null),
@@ -130,6 +126,18 @@ final readonly class ModuleListHandler implements CapabilityHandler
         }
 
         return $limit;
+    }
+
+    /**
+     * The name of the module a row is about, read the one way: the order, the cursor and
+     * the answer all take it from here, so a row the site wrote without a name cannot be
+     * ordered as one thing and filtered as another.
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function module(array $row): string
+    {
+        return self::text($row[self::MODULE] ?? null);
     }
 
     /**

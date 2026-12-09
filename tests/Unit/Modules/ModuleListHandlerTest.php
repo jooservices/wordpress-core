@@ -143,6 +143,34 @@ final class ModuleListHandlerTest extends TestCase
         self::assertSame([PagedExecution::ITEMS => [], PagedExecution::NEXT => null], $answer);
     }
 
+    public function testARowWithNoNameIsOrderedBesideTheNamedOnesRatherThanDroppedFromTheOrder(): void
+    {
+        // The comparator reads a missing name as the empty string, which is what the
+        // cursor filter reads it as too: the row takes its place in the order instead of
+        // landing wherever the sort happened to leave it.
+        $rows = [
+            ['module' => 'beta', 'state' => 'active', 'version' => '1.0.0', 'message' => null, 'updated_at' => null],
+            ['state' => 'failed', 'version' => '1.0.0', 'message' => 'No manifest.', 'updated_at' => null],
+            ['module' => 'alpha', 'state' => 'active', 'version' => '1.0.0', 'message' => null, 'updated_at' => null],
+        ];
+
+        $answer = $this->handler($rows)->handle([PagedExecution::AFTER => null, PagedExecution::LIMIT => 10]);
+
+        self::assertIsArray($answer);
+        $items = $answer[PagedExecution::ITEMS] ?? null;
+        self::assertIsArray($items);
+        self::assertSame(['', 'alpha', 'beta'], array_map(
+            static function (mixed $item): string {
+                self::assertIsArray($item);
+                $module = $item['module'] ?? null;
+                self::assertIsString($module);
+
+                return $module;
+            },
+            $items,
+        ));
+    }
+
     public function testAPageIsWalkedByTheSameComparisonItIsOrderedBy(): void
     {
         // A database sorts by its collation: utf8mb4_unicode_ci puts a_b before a-b,

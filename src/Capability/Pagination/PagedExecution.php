@@ -158,6 +158,11 @@ final readonly class PagedExecution implements ExecutionStage
      * Replaces the key the handler stopped at with the cursor the caller is given. The
      * member keeps its name and its type, so the output schema describes one shape and
      * the caller never sees a raw key.
+     *
+     * Every position the handler reports is carried, the empty string included: a row
+     * whose key is empty is still a row, and reading its position as "there is no next
+     * page" would end the walk there and hide every row after it. Only null says a page
+     * was the last one, which is the one thing a handler cannot express as a position.
      */
     private function withCursor(mixed $body, string $binding): mixed
     {
@@ -166,7 +171,7 @@ final readonly class PagedExecution implements ExecutionStage
         }
 
         $next = $body[self::NEXT];
-        $body[self::NEXT] = is_string($next) && $next !== ''
+        $body[self::NEXT] = is_string($next)
             ? (new Cursor($next))->encode($this->signer, $binding)
             : null;
 
