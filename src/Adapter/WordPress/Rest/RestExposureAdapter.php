@@ -97,7 +97,12 @@ final class RestExposureAdapter
 
             if ($response->problemCode !== null) {
                 return $this->problem(
-                    new ProblemException($response->problemCode, $response->fieldErrors),
+                    new ProblemException(
+                        $response->problemCode,
+                        $response->fieldErrors,
+                        null,
+                        $response->retryAfter,
+                    ),
                     $request,
                     $requestId,
                 );

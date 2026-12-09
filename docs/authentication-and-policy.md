@@ -100,6 +100,40 @@ and accepts a stale one. `settings.set@v1` and `settings.delete@v1` are the firs
 is the shape `settings.get@v1` answers, so the validator a read reported and the validator a write compares are
 the same value. An `If-Match` on a read needs no reader: it is compared with the ETag of the answer itself.
 
+## Rate limits
+
+WordPress offers nothing that stops an integration in a loop, and one caller looping through Core is
+everyone else's outage. A capability may therefore declare how often one caller may run it, and the pipeline
+turns that declaration into a refusal before the operation runs.
+
+| | |
+|---|---|
+| Where the limit is declared | `CapabilityContract::$rateLimit`, a number of calls and a window in seconds |
+| What is counted | one caller and one capability together, so one caller's loop cannot refuse another and a limit on an expensive operation does not slow a cheap one |
+| Where the count lives | a transient, which every worker of the site shares: a counter in memory would be no limit at all, since each worker would start again from zero |
+| What a caller over the limit gets | `joos.rate_limited` (429) with `retry_after` in the problem document, and no part of a result |
+| Which capability declares one today | `cache.flush@v1`, at `CacheCapabilities::FLUSHES_A_WINDOW` calls in `FLUSH_WINDOW_SECONDS` seconds |
+
+`cache.flush@v1` is the one that declares a limit because flushing empties a cache the whole site then
+rebuilds, so a caller repeating it is the outage the limit exists to prevent. The number is above what an
+operator working through a site's groups by hand needs — Core's own flush suite spends sixteen in a minute as
+one caller — and far below what a loop does. The reads and writes beside it
+cost a request each and are left unlimited: a limit on them would be a product decision about every
+integration rather than a guard on one expensive operation. A module declares its own by passing a
+`RateLimit` on its contract.
+
+The hint travels in the problem document rather than on a `Retry-After` header, so WP-CLI reports it the same
+way REST does — a transport with no headers would otherwise have no way to pass it on.
+
+The window is fixed rather than sliding: the first call of a window starts it, and the window ends when the
+transient does. The count is read and written without a lock, so calls that read the same count before any of
+them has written it are all judged against that count: requests running in parallel can exceed the limit by
+up to the number of them running at once, anywhere in the window and not only at its edge. An exact bound
+needs an atomic counter, which a site with no persistent object cache does not have. That is the trade for
+one read and one write, and a caller whose calls are recorded before the next one starts is refused for the
+rest of the window. A call whose count the site refuses to store is refused rather than admitted, because a
+call counted nowhere would otherwise lift the limit for as long as the store keeps failing.
+
 ## Retried writes
 
 A caller that retries a write cannot tell whether the first attempt reached the site. With an `Idempotency-Key`

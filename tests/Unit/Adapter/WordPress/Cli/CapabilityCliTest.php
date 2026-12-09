@@ -27,6 +27,8 @@ use JOOservices\Core\Capability\Pipeline\PolicyEnforcement;
 use JOOservices\Core\Capability\Pipeline\RecordingAuditStage;
 use JOOservices\Core\Capability\Pipeline\ResolvedActors;
 use JOOservices\Core\Capability\Pipeline\SchemaValidation;
+use JOOservices\Core\Capability\RateLimit\RateLimit;
+use JOOservices\Core\Capability\RateLimit\RateLimitedExecution;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Capability\Schema\Exception\SchemaNotFoundException;
 use JOOservices\Core\Capability\Schema\SchemaLoader;
@@ -39,6 +41,7 @@ use JOOservices\Core\Http\Problem\ProblemRenderer;
 use JOOservices\Core\Identity\Actor;
 use JOOservices\Core\Tests\Unit\Capability\Pipeline\FakeActorResolver;
 use JOOservices\Core\Tests\Unit\Capability\Pipeline\FakeAuthority;
+use JOOservices\Core\Tests\Unit\Capability\RateLimit\CountingRateLimitCounter;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
@@ -650,6 +653,61 @@ final class CapabilityCliTest extends TestCase
         ];
     }
 
+    public function testAC2ARefusalCarriesTheRetryHintTheResponseHolds(): void
+    {
+        // The hint travels in the problem document, because WP-CLI has no headers to put
+        // it in. A command that dropped it would leave an operator guessing how long the
+        // window still has to run.
+        $handlers = $this->handlers();
+        $registry = new CapabilityRegistry();
+        $registry->register(
+            $this->contract(
+                'profile.limited@v1',
+                'true.json',
+                'true.json',
+                'echo',
+                true,
+                rateLimit: new RateLimit(1, 60),
+            ),
+            $handlers,
+        );
+        $actors = new ResolvedActors();
+        $authority = new FakeAuthority([]);
+        $validator = new SchemaValidator($this->loader);
+        $caller = new CallerUnderWay();
+        $command = new CapabilityCommand(
+            CapabilityKey::fromString('profile.limited@v1'),
+            new CapabilityDispatcher(
+                $registry,
+                new ActorAuthentication(new FakeActorResolver(Actor::anonymous()), $actors, $caller),
+                new SchemaValidation($this->loader, $validator),
+                new PolicyEnforcement($actors, $authority),
+                new RateLimitedExecution(
+                    new FieldPolicyExecution(
+                        new CapabilityExecution($registry, $this->loader, $validator),
+                        $actors,
+                        $authority,
+                    ),
+                    new CountingRateLimitCounter(37),
+                    $caller,
+                ),
+                new RecordingAuditStage($actors),
+            ),
+            InputFlagMap::fromSchema($this->loader->load('true.json')),
+        );
+
+        $command([], ['format' => 'json']);
+        $refused = $command([], ['format' => 'json']);
+
+        self::assertSame('joos.rate_limited', $refused->problemCode);
+        self::assertSame(429, $refused->exitCode);
+
+        $document = json_decode($refused->output, true);
+
+        self::assertIsArray($document);
+        self::assertSame(37, $document['retry_after'] ?? null);
+    }
+
     private function contract(
         string $key,
         string $input,
@@ -657,6 +715,7 @@ final class CapabilityCliTest extends TestCase
         string $handler,
         bool $wpCli,
         string $policy = 'public',
+        ?RateLimit $rateLimit = null,
     ): CapabilityContract {
         return new CapabilityContract(
             CapabilityKey::fromString($key),
@@ -668,6 +727,7 @@ final class CapabilityCliTest extends TestCase
             TransactionMode::NONE,
             IdempotencyRule::IDEMPOTENT,
             new ExposureFlags(false, new AbilityExposure(false, false), $wpCli),
+            rateLimit: $rateLimit,
         );
     }
 

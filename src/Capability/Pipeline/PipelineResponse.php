@@ -26,6 +26,12 @@ final readonly class PipelineResponse
          * so every transport reports the same value.
          */
         public ?string $etag = null,
+        /**
+         * How many seconds the caller should wait before trying again, or null when the
+         * answer says nothing about waiting. A refusal with no hint leaves a client
+         * guessing, and a client that guesses either waits too long or keeps hammering.
+         */
+        public ?int $retryAfter = null,
     ) {
     }
 
@@ -36,7 +42,30 @@ final readonly class PipelineResponse
      */
     public function identifiedBy(string $requestId): self
     {
-        return new self($this->body, $this->problemCode, $this->fieldErrors, $requestId, $this->etag);
+        return new self(
+            $this->body,
+            $this->problemCode,
+            $this->fieldErrors,
+            $requestId,
+            $this->etag,
+            $this->retryAfter,
+        );
+    }
+
+    /**
+     * The same answer, carrying how long the caller should wait before trying again, so
+     * a transport can offer it the way its protocol does.
+     */
+    public function retryAfter(int $seconds): self
+    {
+        return new self(
+            $this->body,
+            $this->problemCode,
+            $this->fieldErrors,
+            $this->requestId,
+            $this->etag,
+            max(1, $seconds),
+        );
     }
 
     /**
@@ -45,7 +74,14 @@ final readonly class PipelineResponse
      */
     public function withEtag(string $etag): self
     {
-        return new self($this->body, $this->problemCode, $this->fieldErrors, $this->requestId, $etag);
+        return new self(
+            $this->body,
+            $this->problemCode,
+            $this->fieldErrors,
+            $this->requestId,
+            $etag,
+            $this->retryAfter,
+        );
     }
 
     public static function success(mixed $body): self

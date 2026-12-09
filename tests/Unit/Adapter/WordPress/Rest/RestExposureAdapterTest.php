@@ -239,6 +239,47 @@ final class RestExposureAdapterTest extends TestCase
         self::assertSame(['"etag-value"'], RestProbe::$ifMatches);
     }
 
+    public function testARefusalThatKnowsWhenToRetrySaysSoInTheDocument(): void
+    {
+        // A refusal with no hint leaves a client guessing, and a client that guesses
+        // either waits too long or keeps hammering the site it was refused by.
+        $contract = $this->contract('reports.summary@v1');
+        $refusal = PipelineResponse::refusal('joos.rate_limited')->retryAfter(37);
+        $adapter = $this->adapter([$contract], null, validationResponse: $refusal);
+        $request = new \WP_REST_Request(
+            'GET',
+            RestExposureAdapter::NAMESPACE . CapabilityRoute::path($contract->key),
+            [],
+        );
+
+        $response = $this->restCallback($adapter, $contract)($request);
+        $document = $response->get_data();
+
+        self::assertSame(429, $response->get_status());
+        self::assertIsArray($document);
+        self::assertSame(37, $document['retry_after'] ?? null);
+    }
+
+    public function testARefusalThatSaysNothingAboutWaitingCarriesNoSuchMember(): void
+    {
+        $contract = $this->contract('reports.summary@v1');
+        $adapter = $this->adapter(
+            [$contract],
+            null,
+            validationResponse: PipelineResponse::refusal('joos.validation_failed'),
+        );
+        $request = new \WP_REST_Request(
+            'GET',
+            RestExposureAdapter::NAMESPACE . CapabilityRoute::path($contract->key),
+            [],
+        );
+
+        $document = $this->restCallback($adapter, $contract)($request)->get_data();
+
+        self::assertIsArray($document);
+        self::assertArrayNotHasKey('retry_after', $document);
+    }
+
     public function testTheIdempotencyKeyHeaderIsHandedToTheDispatcher(): void
     {
         // The header is what makes a retry recognisable, so a transport that read it and

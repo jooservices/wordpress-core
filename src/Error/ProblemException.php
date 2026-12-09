@@ -19,15 +19,25 @@ final class ProblemException extends RuntimeException
     /** @var list<FieldError> */
     private array $fieldErrors;
 
+    private ?int $retryAfter;
+
     /**
      * @param list<FieldError> $fieldErrors
+     * @param int|null $retryAfter how many seconds the caller should wait before trying
+     *                             again, when the refusal knows; a refusal with no hint
+     *                             leaves a client guessing
      */
-    public function __construct(string $problemCode, array $fieldErrors = [], ?Throwable $previous = null)
-    {
+    public function __construct(
+        string $problemCode,
+        array $fieldErrors = [],
+        ?Throwable $previous = null,
+        ?int $retryAfter = null,
+    ) {
         parent::__construct(Catalogue::entry($problemCode)['detail'], 0, $previous);
 
         $this->problemCode = $problemCode;
         $this->fieldErrors = $fieldErrors;
+        $this->retryAfter = $retryAfter;
     }
 
     /**
@@ -46,6 +56,15 @@ final class ProblemException extends RuntimeException
     public function problemCode(): string
     {
         return $this->problemCode;
+    }
+
+    /**
+     * How long the caller should wait before trying again, or null when this refusal
+     * says nothing about waiting.
+     */
+    public function retryAfter(): ?int
+    {
+        return $this->retryAfter;
     }
 
     public function status(): int

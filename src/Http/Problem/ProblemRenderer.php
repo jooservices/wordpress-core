@@ -43,6 +43,7 @@ final readonly class ProblemRenderer
             $entry['detail'],
             $this->redactor->redactUrl($instance),
             $known ? $this->redactErrors($failure->fieldErrors()) : [],
+            $known ? $failure->retryAfter() : null,
         );
     }
 

@@ -8,6 +8,7 @@ use JOOservices\Core\Capability\Contract\AbilityExposure;
 use JOOservices\Core\Capability\Contract\CapabilityContract;
 use JOOservices\Core\Capability\Contract\CapabilityHandlerReference;
 use JOOservices\Core\Capability\Contract\CapabilityKey;
+use JOOservices\Core\Capability\RateLimit\RateLimit;
 use JOOservices\Core\Capability\Contract\ExposureFlags;
 use JOOservices\Core\Capability\Contract\IdempotencyRule;
 use JOOservices\Core\Capability\Contract\PolicyRequirement;
@@ -40,6 +41,17 @@ final class CacheCapabilities implements CapabilityProvider
     /**
      * @return list<CapabilityContract>
      */
+    /**
+     * How many flushes one caller may ask for in a window, and how long that window is.
+     *
+     * The number is above what an operator working through the groups of a site by hand
+     * needs, and far below what a loop does: Core's own flush suite spends sixteen in a
+     * minute as one caller, and a runaway integration spends thousands.
+     */
+    public const FLUSHES_A_WINDOW = 30;
+
+    public const FLUSH_WINDOW_SECONDS = 60;
+
     public static function contracts(): array
     {
         $read = new PolicyRequirement(self::READ_POLICY);
@@ -92,6 +104,10 @@ final class CacheCapabilities implements CapabilityProvider
                 // the same request answered twice.
                 IdempotencyRule::NONE,
                 $exposed,
+                // Flushing empties a cache the whole site then rebuilds, so a caller
+                // repeating it is the outage this limit exists to prevent. The window is
+                // wide enough for an operator working through groups by hand.
+                rateLimit: new RateLimit(self::FLUSHES_A_WINDOW, self::FLUSH_WINDOW_SECONDS),
             ),
         ];
     }

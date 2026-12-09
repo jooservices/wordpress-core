@@ -32,7 +32,13 @@ final class Problem
         int $status,
         string $detail,
         string $instance,
-        array $fieldErrors = []
+        array $fieldErrors = [],
+        /**
+         * Seconds the caller should wait before trying again, or null when the refusal
+         * says nothing about waiting. It travels in the document rather than only on a
+         * header, so every transport reports it the same way.
+         */
+        private readonly ?int $retryAfter = null,
     ) {
         $this->code = $code;
         $this->title = $title;
@@ -60,6 +66,10 @@ final class Problem
             'instance' => $this->instance,
             'code' => $this->code,
         ];
+
+        if ($this->retryAfter !== null) {
+            $document['retry_after'] = $this->retryAfter;
+        }
 
         if ($this->fieldErrors !== []) {
             $document['errors'] = array_map(

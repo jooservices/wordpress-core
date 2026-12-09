@@ -6,6 +6,7 @@ namespace JOOservices\Core\Capability\Contract;
 
 use JOOservices\Core\Capability\Etag\ConditionalWrite;
 use JOOservices\Core\Capability\Pagination\Pagination;
+use JOOservices\Core\Capability\RateLimit\RateLimit;
 
 final readonly class CapabilityContract
 {
@@ -32,6 +33,13 @@ final readonly class CapabilityContract
          * description read the guard from the contract and no list operation names it.
          */
         public ?ConditionalWrite $conditionalWrite = null,
+        /**
+         * How often one caller may run this capability, or null when Core does not
+         * limit it. The declaration belongs here so the pipeline and the generated
+         * description read the limit from the contract and no handler counts its own
+         * calls.
+         */
+        public ?RateLimit $rateLimit = null,
     ) {
     }
 }
