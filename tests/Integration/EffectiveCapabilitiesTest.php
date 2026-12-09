@@ -161,6 +161,40 @@ final class EffectiveCapabilitiesTest extends TestCase
         self::assertSame('role', $capabilities['read'] ?? null);
     }
 
+    public function testAC1ACapabilityGrantedOnlyWhenItIsAskedAboutIsStillReported(): void
+    {
+        // A plugin that answers user_has_cap for one capability at a time grants nothing
+        // in a map asked with no capability in question. WordPress still honours such a
+        // grant, so the answer has to come from user_can and not from that map. The role
+        // holds the name as false, which is how the capability is a candidate at all: a
+        // name in no map anywhere cannot be enumerated by anyone, Core included.
+        $held = Site::evaluate(
+            '$id = ' . var_export(self::$subscriber['id'], true) . ";\n"
+            . <<<'PHP'
+            require_once WP_PLUGIN_DIR . '/jooservices-core/vendor/autoload.php';
+            get_role('subscriber')->add_cap('joos132_conditional', false);
+            add_filter('user_has_cap', static function (array $allcaps, array $caps): array {
+                if (($caps[0] ?? null) === 'joos132_conditional') {
+                    $allcaps['joos132_conditional'] = true;
+                }
+
+                return $allcaps;
+            }, 10, 2);
+            $capabilities = new \JOOservices\Core\Adapter\WordPress\Roles\WordPressCapabilities();
+            $held = $capabilities->effectiveFor($id);
+            $wordPressAgrees = user_can(get_userdata($id), 'joos132_conditional');
+            get_role('subscriber')->remove_cap('joos132_conditional');
+            joos_result(['held' => $held, 'wordPressAgrees' => $wordPressAgrees]);
+            PHP,
+        );
+
+        $capabilities = $held['held'] ?? null;
+
+        self::assertTrue($held['wordPressAgrees'] ?? null, 'WordPress itself must grant it for this to mean anything.');
+        self::assertIsArray($capabilities);
+        self::assertSame('filter', $capabilities['joos132_conditional'] ?? null);
+    }
+
     public function testAC3ASubscriberReadsItselfAndIsRefusedAnotherUser(): void
     {
         $own = $this->get(self::ROUTE, self::$subscriber);
@@ -196,10 +230,27 @@ final class EffectiveCapabilitiesTest extends TestCase
     {
         $result = Site::evaluate(self::cacheRun(self::$administrator['id'], self::$subscriber['id']));
 
-        // The site changed underneath without Core being told, which is the only way to
-        // tell a cached answer from a recomputed one.
+        // The map was rewritten with SQL, so no hook fired anywhere: that is the only
+        // way left to tell a cached answer from a recomputed one.
         self::assertFalse($result['sawTheChangeWhileCached'] ?? null);
         self::assertTrue($result['sawTheChangeAfterInvalidation'] ?? null);
+    }
+
+    public function testACapabilityWrittenStraightOntoTheUserOrTheRoleIsNotServedStale(): void
+    {
+        // add_cap and remove_cap fire no user event at all: they write the user's own map
+        // as meta, or the site's roles as an option. A cached answer that outlived them
+        // would report a capability the user no longer holds, or hide one it now does.
+        $result = Site::evaluate(self::cacheRun(self::$administrator['id'], self::$subscriber['id']));
+
+        self::assertFalse($result['cachedAfterUserCapWrite'] ?? null, 'add_cap must drop the cached answer.');
+        self::assertTrue($result['heldAfterUserCapWrite'] ?? null);
+        self::assertTrue($result['cachedBeforeRoleCapWrite'] ?? null);
+        self::assertFalse(
+            $result['cachedAfterRoleCapWrite'] ?? null,
+            'A capability added to the role must drop the cached answer.',
+        );
+        self::assertTrue($result['heldAfterRoleCapWrite'] ?? null);
     }
 
     /**
@@ -235,9 +286,20 @@ final class EffectiveCapabilitiesTest extends TestCase
         $read($subscriberId);
         $out['cachedAfterRead'] = $cached($subscriberId);
 
-        // A change WordPress makes and Core never hears about: the cached answer must
-        // not hide it once something drops the cache.
-        (new WP_User($subscriberId))->add_cap('joos132_outside_change');
+        // A change nothing can hear about: the row is written with SQL, so no option,
+        // meta or user hook fires at all. WordPress's own meta cache is dropped so that
+        // user_can sees the new map; only Core's answer is left standing on the old one.
+        global $wpdb;
+        $metaKey = $wpdb->get_blog_prefix() . 'capabilities';
+        $stored = get_user_meta($subscriberId, $metaKey, true);
+        $widened = is_array($stored) ? $stored : [];
+        $widened['joos132_outside_change'] = true;
+        $wpdb->update(
+            $wpdb->usermeta,
+            ['meta_value' => serialize($widened)],
+            ['user_id' => $subscriberId, 'meta_key' => $metaKey],
+        );
+        wp_cache_delete($subscriberId, 'user_meta');
         $out['sawTheChangeWhileCached'] = array_key_exists(
             'joos132_outside_change',
             $read($subscriberId)['capabilities'] ?? [],
@@ -247,7 +309,37 @@ final class EffectiveCapabilitiesTest extends TestCase
             'joos132_outside_change',
             $read($subscriberId)['capabilities'] ?? [],
         );
-        (new WP_User($subscriberId))->remove_cap('joos132_outside_change');
+        unset($widened['joos132_outside_change']);
+        $wpdb->update(
+            $wpdb->usermeta,
+            ['meta_value' => serialize($widened)],
+            ['user_id' => $subscriberId, 'meta_key' => $metaKey],
+        );
+        wp_cache_delete($subscriberId, 'user_meta');
+        $cache->invalidate('joos_effective_capabilities');
+
+        // add_cap and remove_cap write that same map through WordPress, which fires the
+        // meta hooks: those the listener does hear, so the answer is dropped at once.
+        $read($subscriberId);
+        (new WP_User($subscriberId))->add_cap('joos132_user_cap');
+        $out['cachedAfterUserCapWrite'] = $cached($subscriberId);
+        $out['heldAfterUserCapWrite'] = array_key_exists(
+            'joos132_user_cap',
+            $read($subscriberId)['capabilities'] ?? [],
+        );
+        (new WP_User($subscriberId))->remove_cap('joos132_user_cap');
+
+        // A role's own add_cap writes the roles option, which fires no user event: the
+        // option hook is what keeps the answer from standing on the old role.
+        $read($subscriberId);
+        $out['cachedBeforeRoleCapWrite'] = $cached($subscriberId);
+        get_role('subscriber')->add_cap('joos132_role_cap');
+        $out['cachedAfterRoleCapWrite'] = $cached($subscriberId);
+        $out['heldAfterRoleCapWrite'] = array_key_exists(
+            'joos132_role_cap',
+            $read($subscriberId)['capabilities'] ?? [],
+        );
+        get_role('subscriber')->remove_cap('joos132_role_cap');
         $cache->invalidate('joos_effective_capabilities');
 
         $read($subscriberId);

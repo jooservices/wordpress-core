@@ -92,6 +92,14 @@ final class KernelTest extends TestCase
                 'profile_update',
                 'user_register',
                 'deleted_user',
+                // add_cap and remove_cap write the user's own map or the roles option
+                // and fire no user event, so both stores are watched as well.
+                'added_user_meta',
+                'updated_user_meta',
+                'deleted_user_meta',
+                'added_option',
+                'updated_option',
+                'deleted_option',
                 'rest_api_init',
             ],
             array_column($actions, 0),
@@ -117,6 +125,14 @@ final class KernelTest extends TestCase
                 'profile_update',
                 'user_register',
                 'deleted_user',
+                // add_cap and remove_cap write the user's own map or the roles option
+                // and fire no user event, so both stores are watched as well.
+                'added_user_meta',
+                'updated_user_meta',
+                'deleted_user_meta',
+                'added_option',
+                'updated_option',
+                'deleted_option',
                 'rest_api_init',
             ],
             array_column((array) $GLOBALS['joos_actions'], 0),

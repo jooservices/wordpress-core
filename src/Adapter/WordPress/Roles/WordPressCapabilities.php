@@ -102,16 +102,21 @@ final readonly class WordPressCapabilities implements Capabilities
         $roleCaps = self::fromRoles($roles);
         $ownCaps = self::ownOf($caps, $roles);
 
-        // The set WordPress itself would answer: the allcaps a role and a user produce,
-        // widened or narrowed by whatever hooks user_has_cap, with no one capability in
-        // question because the read answers the whole set.
-        $candidates = \apply_filters('user_has_cap', $allcaps, [], [], \get_userdata($userId));
+        // Every name that could be a capability of this user: what a role and the user
+        // produce together, plus whatever hooks user_has_cap adds to that map. The map a
+        // filter answers with no capability in question is not the answer, only a list of
+        // names to ask about: a filter may grant a capability only when it is the one
+        // being checked, and such a grant is held even though this map says false.
+        $filtered = \apply_filters('user_has_cap', $allcaps, [], [], \get_userdata($userId));
+        $names = array_keys($allcaps) + array_keys(is_array($filtered) ? $filtered : []);
         $sources = [];
 
-        foreach (is_array($candidates) ? $candidates : [] as $capability => $granted) {
+        foreach (array_unique($names) as $capability) {
             $name = (string) $capability;
 
-            if ($granted !== true || in_array($name, $roles, true) || !\user_can($userId, $name)) {
+            // user_can is the decision, every time: it runs the same filters and
+            // map_meta_cap WordPress runs when it asks whether this user may do this.
+            if (in_array($name, $roles, true) || !\user_can($userId, $name)) {
                 continue;
             }
 

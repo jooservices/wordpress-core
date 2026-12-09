@@ -112,6 +112,19 @@ final class CapabilityEffectiveHandlerTest extends TestCase
         self::assertSame(['read' => 'role'], self::capabilitiesOf($answer));
     }
 
+    public function testACachedEntryWhoseCapabilityIsNotANameIsReadAsAMiss(): void
+    {
+        // A list rather than a map of names is not an answer about a user either: the
+        // entry decides nothing and the read recomputes.
+        $port = new RecordingCachePort();
+        $port->set('joos_effective_capabilities', '7', [0 => 'role']);
+        $capabilities = new InMemoryCapabilities([], [], [7 => ['read' => 'role']]);
+
+        $answer = $this->handler($capabilities, null, new EffectiveCapabilitiesCache($port))->handle([]);
+
+        self::assertSame(['read' => 'role'], self::capabilitiesOf($answer));
+    }
+
     public function testAUserTheSiteDoesNotHaveIsNotFound(): void
     {
         $handler = $this->handler(new InMemoryCapabilities(), new FakeAuthority([7 => ['list_users']]));

@@ -177,8 +177,16 @@ function user_can(int $user, string $capability): bool
     }
 
     // WordPress's own has_cap applies user_has_cap before it answers, so a capability a
-    // plugin added through the filter is one WordPress grants.
-    $all = apply_filters('user_has_cap', RolesState::effectiveFor($id), [], [], new WP_User($id));
+    // plugin added through the filter is one WordPress grants. The capability in question
+    // travels in the arguments, as WordPress passes it, because a filter may grant one
+    // only when it is the capability being asked about.
+    $all = apply_filters(
+        'user_has_cap',
+        RolesState::effectiveFor($id),
+        [$capability],
+        [$capability],
+        new WP_User($id),
+    );
 
     return (is_array($all) ? ($all[$capability] ?? false) : false) === true;
 }

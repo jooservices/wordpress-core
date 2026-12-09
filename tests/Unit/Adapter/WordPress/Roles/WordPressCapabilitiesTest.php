@@ -128,6 +128,25 @@ final class WordPressCapabilitiesTest extends TestCase
         self::assertSame('role', $effective['edit_posts'] ?? null);
     }
 
+    public function testAC1ACapabilityGrantedOnlyWhenItIsAskedAboutIsStillHeld(): void
+    {
+        // A plugin that answers user_has_cap for one capability at a time grants nothing
+        // in a map asked with no capability in question. Such a grant is still held, so
+        // the answer is what user_can says and not what that map happened to show.
+        RolesState::$capabilityFilter = static function (array $allcaps, array $caps): array {
+            if (($caps[0] ?? null) === 'publish_posts') {
+                $allcaps['publish_posts'] = true;
+            }
+
+            return $allcaps;
+        };
+
+        $effective = (new WordPressCapabilities())->effectiveFor(3);
+
+        self::assertSame('filter', $effective['publish_posts'] ?? null);
+        self::assertSame('role', $effective['edit_posts'] ?? null);
+    }
+
     public function testACapabilityAFilterTookAwayIsNotAnswered(): void
     {
         RolesState::$capabilityFilter = static function (array $allcaps): array {
