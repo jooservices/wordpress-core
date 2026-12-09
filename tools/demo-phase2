@@ -1,0 +1,320 @@
+#!/usr/bin/env bash
+# demo-phase2 - run every capability of the first API set on a disposable WordPress, over
+# REST and over WP-CLI, run the TypeScript client against the same site, and report the
+# contract gates.
+#
+# Usage:
+#   tools/demo-phase2
+#
+# It starts a loopback-only disposable WordPress with a Compose project of its own, and
+# removes its containers, volumes, network and environment file on success or on failure,
+# then verifies the teardown. Nothing outside this checkout and that project is changed.
+set -Eeuo pipefail
+
+usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
+die() { echo "demo-phase2: $*" >&2; exit "${2:-1}"; }
+
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+    usage
+    exit 0
+fi
+[[ "$#" -eq 0 ]] || { usage; die 'This command does not accept arguments.' 2; }
+
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "$repo_root"
+
+for command in composer docker make node npm php python3; do
+    command -v "$command" >/dev/null 2>&1 || die "Required command not found: $command."
+done
+docker compose version >/dev/null || die 'Docker Compose is not available.'
+
+composer install --no-interaction --prefer-dist --no-progress >/dev/null
+
+mkdir -p "$repo_root/.tmp"
+run_dir="$(mktemp -d "$repo_root/.tmp/phase2-demo.XXXXXX")"
+env_file="$run_dir/env.test"
+project_name="joos-phase2-${BASHPID}-${RANDOM}"
+site_port=''
+cleanup_armed=0
+rest_calls=0
+cli_calls=0
+client_result='not run'
+
+verify_teardown() {
+    local containers volumes networks failure=0
+
+    containers="$(docker ps -aq --filter "label=com.docker.compose.project=$project_name")" || return 1
+    volumes="$(docker volume ls -q --filter "label=com.docker.compose.project=$project_name")" || return 1
+    networks="$(docker network ls -q --filter "label=com.docker.compose.project=$project_name")" || return 1
+
+    if [[ -n "$containers" || -n "$volumes" || -n "$networks" || -e "$env_file" ]]; then
+        printf 'Teardown verification: FAIL (containers=%s; volumes=%s; networks=%s; env_file=%s).\n' \
+            "${containers:-none}" "${volumes:-none}" "${networks:-none}" \
+            "$([[ -e "$env_file" ]] && echo present || echo removed)" >&2
+        failure=1
+    fi
+
+    if [[ -n "$site_port" ]]; then
+        if ! python3 - "$site_port" <<'PY'
+import socket
+import sys
+
+sock = socket.socket()
+try:
+    sock.bind(("127.0.0.1", int(sys.argv[1])))
+except OSError:
+    raise SystemExit(1)
+finally:
+    sock.close()
+PY
+        then
+            printf 'Teardown verification: FAIL (loopback port %s is still taken).\n' "$site_port" >&2
+            failure=1
+        fi
+    fi
+
+    ((failure == 0)) || return 1
+
+    printf 'Teardown verification: PASS (project=%s; containers=none; volumes=none; networks=none; env_file=removed; port %s free).\n' \
+        "$project_name" "$site_port"
+}
+
+finish() {
+    local status=$?
+    trap - EXIT
+    set +e
+
+    if ((cleanup_armed == 1)); then
+        printf '\nTearing down the disposable project %s.\n' "$project_name"
+        if WP_TEST_ENV_FILE="$env_file" WP_TEST_PROJECT="$project_name" tools/test-wordpress down >/dev/null; then
+            verify_teardown || status=1
+        else
+            printf 'Teardown command failed for project %s.\n' "$project_name" >&2
+            status=1
+        fi
+    fi
+
+    [[ -d "$run_dir" ]] && rmdir "$run_dir" 2>/dev/null
+    printf '\nTypeScript client suite: %s\n' "$client_result"
+    printf 'Live calls: %d over REST, %d over WP-CLI.\n' "$rest_calls" "$cli_calls"
+    exit "$status"
+}
+trap finish EXIT
+
+export WP_TEST_ENV_FILE="$env_file"
+export WP_TEST_PROJECT="$project_name"
+export WP_TEST_PORT=auto
+
+printf '== Phase 2 demo: the first API set, the client and the contract ==\n\n'
+printf -- '-- A disposable WordPress of this run --\n'
+cleanup_armed=1
+tools/test-wordpress up
+
+site_port="$(awk -F= '$1 == "WP_TEST_PORT" { print $2; exit }' "$env_file")"
+[[ "$site_port" =~ ^[0-9]+$ ]] || die 'The disposable site did not report a numeric loopback port.'
+# The site is up and the environment file holds the port it took. The request for a port
+# has to go now: a docker compose command that still saw WP_TEST_PORT=auto would
+# interpolate it into the port mapping and fail to read the running project.
+unset WP_TEST_PORT
+base="http://127.0.0.1:$site_port"
+compose=(docker compose --project-name "$project_name" --env-file "$env_file" -f "$repo_root/compose.test.yaml")
+
+printf 'Site URL: %s/\n' "$base"
+printf 'Admin URL: %s/wp-admin/\n' "$base"
+
+# The same preparation the client suite uses: Core installed and activated, an
+# administrator with an application password, and a post for the meta capabilities.
+fixture="$(php tools/client-fixture)"
+read -r login password user_id post_id <<<"$(
+    printf '%s' "$fixture" | python3 -c 'import json,sys; f=json.load(sys.stdin); print(f["login"], f["password"], f["userId"], f["postId"])'
+)"
+printf 'Caller: %s (an administrator with an application password), user %s, post %s.\n\n' \
+    "$login" "$user_id" "$post_id"
+
+soon=$(( $(date +%s) + 3600 ))
+later=$(( soon + 3600 ))
+
+# Every operation of the contract, in an order each family can run in: the capability,
+# how it is reached, and what to send over each transport. One table, both passes.
+operations() {
+    printf '%s\n' \
+        "settings.get@v1|GET|/settings/get/v1|key=blogname|--key=blogname" \
+        "settings.set@v1|POST|/settings/set/v1|{\"key\":\"blogdescription\",\"value\":\"Phase 2 demo over REST\"}|--key=blogdescription --value='\"Phase 2 demo over WP-CLI\"'" \
+        "settings.list@v1|GET|/settings/list/v1|pageSize=3|" \
+        "settings.delete@v1|POST|/settings/delete/v1|{\"key\":\"blogdescription\"}|--key=blogdescription" \
+        "role.create@v1|POST|/role/create/v1|{\"slug\":\"joos-demo-rest\",\"name\":\"JOOS demo (REST)\",\"capabilities\":{\"read\":true}}|--slug=joos-demo-cli --name='JOOS demo (WP-CLI)' --capabilities='{\"read\":true}'" \
+        "role.get@v1|GET|/role/get/v1|slug=joos-demo-rest|--slug=joos-demo-cli" \
+        "role.update@v1|POST|/role/update/v1|{\"slug\":\"joos-demo-rest\",\"name\":\"JOOS demo, renamed\"}|--slug=joos-demo-cli --name='JOOS demo, renamed'" \
+        "role.delete@v1|POST|/role/delete/v1|{\"slug\":\"joos-demo-rest\"}|--slug=joos-demo-cli" \
+        "capability.grant@v1|POST|/capability/grant/v1|{\"capability\":\"edit_posts\",\"role\":\"subscriber\"}|--capability=edit_posts --role=subscriber" \
+        "capability.revoke@v1|POST|/capability/revoke/v1|{\"capability\":\"edit_posts\",\"role\":\"subscriber\"}|--capability=edit_posts --role=subscriber" \
+        "capability.effective@v1|GET|/capability/effective/v1|user=$user_id|" \
+        "meta.set@v1|POST|/meta/set/v1|{\"object_type\":\"post\",\"object_id\":$post_id,\"key\":\"joos_demo\",\"value\":\"Phase 2 demo\"}|--object_type=post --object_id=$post_id --key=joos_demo --value='\"Phase 2 demo\"'" \
+        "meta.get@v1|GET|/meta/get/v1|object_type=post&object_id=$post_id&key=joos_demo|--object_type=post --object_id=$post_id --key=joos_demo" \
+        "meta.list@v1|GET|/meta/list/v1|object_type=post&object_id=$post_id&pageSize=10|--object_type=post --object_id=$post_id" \
+        "meta.delete@v1|POST|/meta/delete/v1|{\"object_type\":\"post\",\"object_id\":$post_id,\"key\":\"joos_demo\"}|--object_type=post --object_id=$post_id --key=joos_demo" \
+        "schedule.create@v1|POST|/schedule/create/v1|{\"hook\":\"joos_demo_rest\",\"nextRun\":$soon,\"recurrence\":null}|--hook=joos_demo_cli --nextRun=$soon --recurrence=null" \
+        "schedule.get@v1|GET|/schedule/get/v1|hook=joos_demo_rest|--hook=joos_demo_cli" \
+        "schedule.update@v1|POST|/schedule/update/v1|{\"hook\":\"joos_demo_rest\",\"nextRun\":$later,\"recurrence\":\"hourly\"}|--hook=joos_demo_cli --nextRun=$later --recurrence='\"hourly\"'" \
+        "schedule.list@v1|GET|/schedule/list/v1|pageSize=20|" \
+        "schedule.delete@v1|POST|/schedule/delete/v1|{\"hook\":\"joos_demo_rest\"}|--hook=joos_demo_cli" \
+        "transient.set@v1|POST|/transient/set/v1|{\"key\":\"update_core\",\"value\":{\"demo\":\"REST\"},\"expiration\":60}|--key=update_core --value='{\"demo\":\"WP-CLI\"}' --expiration=60" \
+        "transient.get@v1|GET|/transient/get/v1|key=update_core|--key=update_core" \
+        "transient.delete@v1|POST|/transient/delete/v1|{\"key\":\"update_core\"}|--key=update_core" \
+        "cache.set@v1|POST|/cache/set/v1|{\"group\":\"joos_module_state\",\"key\":\"joos-demo\",\"value\":{\"demo\":\"REST\"}}|--group=joos_module_state --key=joos-demo --value='{\"demo\":\"WP-CLI\"}'" \
+        "cache.get@v1|GET|/cache/get/v1|group=joos_module_state&key=joos-demo|--group=joos_module_state --key=joos-demo" \
+        "cache.delete@v1|POST|/cache/delete/v1|{\"group\":\"joos_module_state\",\"key\":\"joos-demo\"}|--group=joos_module_state --key=joos-demo" \
+        "cache.flush@v1|POST|/cache/flush/v1|{\"group\":\"joos_module_state\",\"dry_run\":true}|--group=joos_module_state --dry_run=true"
+}
+
+# The contract and the table have to name the same operations, or this demo is showing
+# something other than the first API set.
+printf '\n-- The contract --\n'
+python3 - "$repo_root/contracts/openapi.json" <<'PY'
+import json
+import sys
+
+document = json.load(open(sys.argv[1]))
+print(f"{document['info']['title']} {document['info']['version']}, OpenAPI {document['openapi']}")
+print()
+print('| Operation | Method | Path |')
+print('| --- | --- | --- |')
+for path, item in document['paths'].items():
+    for method, operation in item.items():
+        print(f"| `{operation['operationId']}` | {method.upper()} | `{path}` |")
+PY
+printf '\nThe whole document is contracts/openapi.json (%s bytes, sha256 %s).\n' \
+    "$(wc -c < contracts/openapi.json)" "$(sha256sum contracts/openapi.json | cut -d' ' -f1)"
+
+printf '\n$ make openapi-check\n'
+make openapi-check
+
+printf '\n$ make client-check\n'
+make client-check
+
+printf '\n-- Every capability over REST --\n'
+auth=(-u "$login:$password")
+
+while IFS='|' read -r capability method path payload _cli; do
+    [[ -n "$capability" ]] || continue
+    printf '\n# %s\n' "$capability"
+
+    if [[ "$method" == GET ]]; then
+        printf '$ curl -s -u %s:*** "%s/wp-json/joos/v1/capabilities%s?%s"\n' "$login" "$base" "$path" "$payload"
+        answer="$(curl -s "${auth[@]}" "$base/wp-json/joos/v1/capabilities$path?$payload")"
+    else
+        printf "\$ curl -s -u %s:*** -H 'Content-Type: application/json' -d '%s' %s/wp-json/joos/v1/capabilities%s\n" \
+            "$login" "$payload" "$base" "$path"
+        answer="$(curl -s "${auth[@]}" -H 'Content-Type: application/json' -d "$payload" \
+            "$base/wp-json/joos/v1/capabilities$path")"
+    fi
+
+    printf '%s\n' "$answer" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), separators=(",", ":"))[:600])'
+    rest_calls=$((rest_calls + 1))
+done < <(operations)
+
+# A token is issued, used and revoked here rather than in the table, because the token it
+# answers is the input of the next two calls.
+printf '\n# token.issue@v1\n'
+printf "\$ curl -s -u %s:*** -H 'Content-Type: application/json' -d '{\"label\":\"Phase 2 demo\",\"capabilities\":[\"settings.get@v1\"]}' %s/wp-json/joos/v1/capabilities/token/issue/v1\n" \
+    "$login" "$base"
+issued="$(curl -s "${auth[@]}" -H 'Content-Type: application/json' \
+    -d '{"label":"Phase 2 demo","capabilities":["settings.get@v1"]}' \
+    "$base/wp-json/joos/v1/capabilities/token/issue/v1")"
+read -r token_id token <<<"$(
+    printf '%s' "$issued" | python3 -c 'import json,sys; d=json.load(sys.stdin)["data"]; print(d["id"], d["token"])'
+)"
+printf '%s\n' "$issued" | python3 -c 'import json,sys; d=json.load(sys.stdin); d["data"]["token"]="***"; print(json.dumps(d, separators=(",", ":")))'
+rest_calls=$((rest_calls + 1))
+
+printf '\n# the token reads inside its scope, and is refused outside it\n'
+printf '$ curl -s -H "Authorization: Bearer ***" "%s/wp-json/joos/v1/capabilities/settings/get/v1?key=blogname"\n' "$base"
+curl -s -H "Authorization: Bearer $token" "$base/wp-json/joos/v1/capabilities/settings/get/v1?key=blogname" \
+    | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), separators=(",", ":")))'
+printf '$ curl -s -H "Authorization: Bearer ***" "%s/wp-json/joos/v1/capabilities/settings/list/v1?pageSize=2"\n' "$base"
+curl -s -H "Authorization: Bearer $token" "$base/wp-json/joos/v1/capabilities/settings/list/v1?pageSize=2" \
+    | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), separators=(",", ":"))[:300])'
+rest_calls=$((rest_calls + 2))
+
+printf '\n# token.revoke@v1\n'
+printf "\$ curl -s -u %s:*** -H 'Content-Type: application/json' -d '{\"id\":%s}' %s/wp-json/joos/v1/capabilities/token/revoke/v1\n" \
+    "$login" "$token_id" "$base"
+curl -s "${auth[@]}" -H 'Content-Type: application/json' -d "{\"id\":$token_id}" \
+    "$base/wp-json/joos/v1/capabilities/token/revoke/v1" \
+    | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), separators=(",", ":")))'
+rest_calls=$((rest_calls + 1))
+
+printf '\n-- Every capability over WP-CLI --\n'
+
+# WP-CLI is not an HTTP request, so there is no application password to read: the acting
+# user is WP-CLI's own --user, and a command without one is refused as unauthenticated.
+printf 'Every command runs as --user=%s, the administrator of this run.\n' "$login"
+
+while IFS='|' read -r capability _method _path _payload cli; do
+    [[ -n "$capability" ]] || continue
+    printf '\n# %s\n' "$capability"
+    printf '$ wp joos core %s %s --format=json --user=%s\n' "$capability" "$cli" "$login"
+    set +e
+    # -T and the redirection keep docker compose off this loop's stdin, which is the
+    # table being read: without them the first command drains it and the pass stops
+    # after one capability.
+    answer="$(eval "\"\${compose[@]}\" run --rm -T --user www-data wpcli wp joos core $capability $cli --format=json --user=$login" 2>/dev/null </dev/null)"
+    set -e
+    printf '%s' "$answer" | python3 -c '
+import json
+import sys
+
+raw = sys.stdin.read()
+
+try:
+    print(json.dumps(json.loads(raw), separators=(",", ":"))[:600])
+except ValueError:
+    print(raw.strip()[:600])
+'
+    cli_calls=$((cli_calls + 1))
+done < <(operations)
+
+printf '\nNote: a paginated capability takes no cursor or pageSize over WP-CLI, because the\n'
+printf 'paging layer owns those and they are not in the input schema the flags are built\n'
+printf 'from, so settings.list, meta.list and schedule.list answer their first page and\n'
+printf 'nothing can ask for the next. Raised as JOOWP-195.\n'
+printf '\nNote: capability.effective@v1 is called over WP-CLI without its own user input,\n'
+printf 'because WP-CLI reads --user as its own global flag. Measured: the capability then\n'
+printf 'answers for the acting user whatever a second --user says. Raised as JOOWP-194,\n'
+printf 'a gap of the CLI exposure, rather than fixed here.\n'
+
+printf '\n# token.issue@v1 and token.revoke@v1\n'
+printf '$ wp joos core token.issue@v1 --label="Phase 2 demo (WP-CLI)" --capabilities=\x27["settings.get@v1"]\x27 --format=json --user=%s\n' "$login"
+cli_token="$("${compose[@]}" run --rm -T --user www-data wpcli wp joos core token.issue@v1 \
+    --label='Phase 2 demo (WP-CLI)' --capabilities='["settings.get@v1"]' --format=json --user="$login" 2>/dev/null)"
+cli_token_id="$(printf '%s' "$cli_token" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')"
+printf '%s\n' "$cli_token" | python3 -c 'import json,sys; d=json.load(sys.stdin); d["token"]="***"; print(json.dumps(d, separators=(",", ":")))'
+printf '$ wp joos core token.revoke@v1 --id=%s --format=json --user=%s\n' "$cli_token_id" "$login"
+"${compose[@]}" run --rm -T --user www-data wpcli wp joos core token.revoke@v1 --id="$cli_token_id" \
+    --format=json --user="$login" 2>/dev/null \
+    | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin), separators=(",", ":")))'
+cli_calls=$((cli_calls + 2))
+
+printf '\n-- The TypeScript client against the same site --\n'
+printf '$ tools/client-suite\n'
+
+if JOOS_CLIENT_FIXTURE="$fixture" tools/client-suite; then
+    client_result='PASS'
+else
+    client_result='FAIL'
+    die 'The client suite failed against this site.'
+fi
+
+printf '\n$ node --input-type=module (the published client, by name, against this site)\n'
+JOOS_CLIENT_FIXTURE="$fixture" tools/client-consumer-smoke
+
+printf '\n-- The OpenAPI document itself --\n'
+printf 'The whole contract follows, %s bytes of it, because a reviewer checking what this\n' \
+    "$(wc -c < contracts/openapi.json)"
+printf 'demo claims should not have to take the table above on trust.\n\n'
+cat contracts/openapi.json
+
+printf '\n-- What this run measured --\n'
+printf 'Operations in the contract: %s\n' \
+    "$(python3 -c 'import json;d=json.load(open("contracts/openapi.json"));print(sum(len(v) for v in d["paths"].values()))')"
+printf 'Methods in the generated client: %s\n' "$(grep -c 'async ' clients/typescript/src/generated.ts)"
