@@ -1,0 +1,99 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Prepare the disposable WordPress for the TypeScript client suite and print what the
+ * suite needs to reach it.
+ *
+ * Usage: php tools/client-fixture
+ *
+ * It installs and activates Core on the site tools/test-wordpress started, creates an
+ * administrator with an application password, and creates one post and one comment so
+ * the meta capabilities have an object to work on. The JSON it prints on stdout is the
+ * whole contract with the suite: where the site answers, who to be, and which objects
+ * to use.
+ *
+ * It changes only the disposable site, never a developer's own.
+ */
+
+declare(strict_types=1);
+
+use JOOservices\Core\Tests\Integration\Site;
+
+require __DIR__ . '/../vendor/autoload.php';
+
+Site::requireRunning();
+Site::install();
+
+$run = bin2hex(random_bytes(4));
+$prepared = Site::evaluate(
+    '$run = ' . var_export($run, true) . ";\n" . <<<'SITE'
+    add_filter('wp_is_application_passwords_available', '__return_true');
+    $active = get_option('active_plugins');
+    $active = is_array($active) ? $active : [];
+
+    if (!in_array(JOOS_PLUGIN, $active, true)) {
+        $active[] = JOOS_PLUGIN;
+        update_option('active_plugins', $active);
+    }
+
+    require_once '/var/www/html/wp-content/plugins/jooservices-core/vendor/autoload.php';
+    \JOOservices\Core\Adapter\WordPress\Activation::activate();
+
+    $login = 'joos145-' . $run;
+    $userId = wp_insert_user([
+        'user_login' => $login,
+        'user_pass' => wp_generate_password(24),
+        'user_email' => $login . '@example.test',
+        'role' => 'administrator',
+    ]);
+
+    if (is_wp_error($userId)) {
+        throw new RuntimeException($userId->get_error_message());
+    }
+
+    $password = WP_Application_Passwords::create_new_application_password($userId, ['name' => 'joos145-' . $run]);
+    $postId = wp_insert_post([
+        'post_title' => 'The client suite',
+        'post_content' => 'A post the meta capabilities have something to write on.',
+        'post_status' => 'publish',
+        'post_author' => $userId,
+    ], true);
+
+    if (is_wp_error($postId)) {
+        throw new RuntimeException($postId->get_error_message());
+    }
+
+    joos_result([
+        'login' => $login,
+        'password' => $password[0],
+        'userId' => $userId,
+        'postId' => $postId,
+    ]);
+    SITE,
+);
+
+$envFile = getenv('WP_TEST_ENV_FILE');
+$envFile = is_string($envFile) && $envFile !== '' ? $envFile : __DIR__ . '/../.env.test';
+$lines = file($envFile, FILE_IGNORE_NEW_LINES);
+$port = '';
+
+foreach ($lines === false ? [] : $lines as $line) {
+    if (str_starts_with($line, 'WP_TEST_PORT=')) {
+        $port = trim(substr($line, strlen('WP_TEST_PORT=')), "\"'");
+    }
+}
+
+if (preg_match('/^[0-9]+$/', $port) !== 1) {
+    fwrite(STDERR, "client-fixture: the test environment file holds no port.\n");
+
+    exit(1);
+}
+
+echo json_encode([
+    'baseUrl' => 'http://127.0.0.1:' . $port,
+    'login' => $prepared['login'],
+    'password' => $prepared['password'],
+    'userId' => $prepared['userId'],
+    'postId' => $prepared['postId'],
+], JSON_THROW_ON_ERROR), "\n";

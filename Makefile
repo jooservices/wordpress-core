@@ -1,4 +1,4 @@
-.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 vendor-prefix vendor-prefix-check spike-prefixed-tree container-compile container-compile-check openapi openapi-validate openapi-drift openapi-parity openapi-check
+.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 vendor-prefix vendor-prefix-check spike-prefixed-tree container-compile container-compile-check openapi openapi-validate openapi-drift openapi-parity openapi-check client client-check client-suite
 
 precheck: validate error-catalogue-check lint test openapi-check
 
@@ -147,6 +147,11 @@ client-check:
 		exit 1; \
 	fi
 	@echo "client-check: PASS"
+
+# Builds the client, type-checks it with its suite, and runs that suite against the
+# disposable WordPress. It starts a site when none is up and removes it afterwards.
+client-suite:
+	tools/with-disposable-site tools/client-suite
 
 # The checks of the contract, run in CI and by `make precheck`.
 openapi-check: openapi-drift openapi-parity openapi-validate openapi-regenerate-check

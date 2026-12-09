@@ -65,6 +65,29 @@ validator a conditional write is for, and the key that makes a retry recognisabl
 | Written to | `clients/typescript/src/generated.ts`, committed, so a reader sees what a consumer gets |
 | Checked by | `make client-check`: the committed file must be what the generator writes, and two runs must write the same bytes |
 | Published as | the built `dist` only; the generator is a tool of this repository and is in no published artifact |
+| Proved by | `make client-suite`: it builds the client, type-checks it with its suite and calls every generated method against a disposable site |
 
 A schema that names no type is written as `unknown` rather than guessed at: a type that claimed more than
 the schema says would let a caller send what Core refuses and the compiler would not say a word.
+
+Every relative import carries its `.js` extension, because Node resolves a specifier literally: an
+extensionless one compiles, passes every check and then fails to load, which is a package no consumer can
+import. The suite holds that rule by loading `dist` rather than the sources.
+
+### What the suite proves
+
+| | |
+|---|---|
+| Every method runs | `clients/typescript/tests/capabilities.test.ts` calls all 27 and reads each answer as the type the client declares; a last test fails when a method of `CoreClient` was never called |
+| The quality layer works through the client | `tests/quality.test.ts` walks every page with the cursor the page before answered, writes against the validator a read reported and is refused with a stale one, and retries a write under one `Idempotency-Key` |
+| A wrong call does not compile | `tests/package.test.ts` compiles a deliberate type error on its own and requires the compiler to refuse it |
+| A broken client cannot merge | the CI job `TypeScript client (build, type-check and suite)` is in the quality gate |
+
+The validator of a read reaches a caller through `CoreResponseMeta`: a caller hands an empty object in as
+`request.meta` and reads its `etag` afterwards. A result says nothing about the headers it arrived with, and
+without that there is no way to make a conditional write through this client at all.
+
+Two behaviours of a site with no persistent object cache are worth knowing, because the suite asserts them
+rather than working around them: a cache entry lives only for the request that wrote it, so a later read
+answers a value of `null`; and `cache.flush@v1` is off on a shipped site, so it answers
+`joos.cache.flush_disabled` — which the client reports as a `CoreError` carrying the problem document.

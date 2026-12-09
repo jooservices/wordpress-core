@@ -7,6 +7,21 @@
  * recognisable.
  */
 
+/**
+ * What the site said about one answer, beyond the result itself.
+ *
+ * A caller hands an empty object in and reads it after the call. It is the only way a
+ * conditional write can be made through this client: the validator a write needs is a
+ * header of the read, and the result of a capability says nothing about the headers it
+ * arrived with.
+ */
+export interface CoreResponseMeta {
+    /** The validator of the state this answer reports, when the capability has one. */
+    etag?: string;
+    status?: number;
+    requestId?: string;
+}
+
 /** What a caller may say about one request, beyond the input the capability takes. */
 export interface CoreRequest {
     /** The validator a conditional write is for, as a read reported it. */
@@ -15,6 +30,8 @@ export interface CoreRequest {
     idempotencyKey?: string;
     /** An AbortSignal, so a caller can give up on a slow site. */
     signal?: AbortSignal;
+    /** Filled in with what the answer carried, for a caller that needs it. */
+    meta?: CoreResponseMeta;
 }
 
 /** One dispatch, as the generated client describes it. */
@@ -123,6 +140,9 @@ export class CoreTransport {
 
         const response = await this.send(url.toString(), options);
         const document = (await response.json()) as Record<string, unknown>;
+        // Before the refusal below, because a caller that was refused still wants the
+        // request id of the answer and the validator the state now has.
+        CoreTransport.record(call.request.meta, response);
 
         if (!response.ok) {
             throw new CoreError(
@@ -133,6 +153,26 @@ export class CoreTransport {
         }
 
         return document.data as TOutput;
+    }
+
+    /** What the answer carried, written into the object the caller handed in. */
+    private static record(meta: CoreResponseMeta | undefined, response: Response): void {
+        if (meta === undefined) {
+            return;
+        }
+
+        meta.status = response.status;
+        const etag = response.headers.get('ETag');
+
+        if (etag !== null) {
+            meta.etag = etag;
+        }
+
+        const requestId = response.headers.get('X-Request-ID');
+
+        if (requestId !== null) {
+            meta.requestId = requestId;
+        }
     }
 
     private authorization(): Record<string, string> {

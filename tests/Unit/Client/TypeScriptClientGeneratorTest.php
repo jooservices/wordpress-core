@@ -126,6 +126,17 @@ final class TypeScriptClientGeneratorTest extends TestCase
         self::assertStringNotContainsString('settingsDeleteV1', $client);
     }
 
+    public function testTheTransportIsImportedByThePathTheEmittedModuleWillHave(): void
+    {
+        // Node resolves a relative specifier literally, so an extensionless import
+        // compiles and then fails to load: a package that passes every check and that
+        // no consumer can import.
+        $client = (new TypeScriptClientGenerator($this->document()))->generate();
+
+        self::assertStringContainsString("from './transport.js';", $client);
+        self::assertStringNotContainsString("from './transport';", $client);
+    }
+
     public function testTheGeneratedFileSaysItIsGeneratedAndWhatFromIt(): void
     {
         $client = (new TypeScriptClientGenerator($this->document()))->generate();

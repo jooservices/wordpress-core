@@ -5,7 +5,7 @@
  * change the capability or its schema and generate it again.
  */
 
-import { CoreTransport, CoreRequest } from './transport';
+import { CoreTransport, type CoreRequest } from './transport.js';
 
 /** The input of settings.get@v1. */
 export type SettingsGetV1Input = {
