@@ -124,5 +124,29 @@ openapi-regenerate-check:
 	fi
 	@echo "openapi-regenerate-check: PASS"
 
+# Generates the TypeScript client from contracts/openapi.json. The document is the
+# only input, so the same document produces the same bytes.
+client:
+	php tools/generate-client
+
+# The committed client must be exactly what the generator writes from the committed
+# document, and writing it twice must produce the same bytes: a client that drifted
+# from the contract is a client that tells a caller the wrong types.
+client-check:
+	@committed=$$(sha256sum clients/typescript/src/generated.ts); \
+	$(MAKE) --no-print-directory client >/dev/null; \
+	once=$$(sha256sum clients/typescript/src/generated.ts); \
+	$(MAKE) --no-print-directory client >/dev/null; \
+	twice=$$(sha256sum clients/typescript/src/generated.ts); \
+	if [ "$$committed" != "$$once" ]; then \
+		echo "client: clients/typescript/src/generated.ts is not what the generator produces; run make client and commit it."; \
+		exit 1; \
+	fi; \
+	if [ "$$once" != "$$twice" ]; then \
+		echo "client: the generator is not reproducible: two runs of the same document differ."; \
+		exit 1; \
+	fi
+	@echo "client-check: PASS"
+
 # The checks of the contract, run in CI and by `make precheck`.
 openapi-check: openapi-drift openapi-parity openapi-validate openapi-regenerate-check
