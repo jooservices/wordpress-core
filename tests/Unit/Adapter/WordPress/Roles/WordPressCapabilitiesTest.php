@@ -159,10 +159,35 @@ final class WordPressCapabilitiesTest extends TestCase
 
     public function testARoleTheSiteNoLongerDefinesContributesNothing(): void
     {
-        // User 3 holds bbp_keymaster, which no longer exists as a role.
+        // A plugin that is gone leaves its role name on the users who held it. The site
+        // no longer defines it, so it grants nothing and the rest of the answer stands.
+        RolesState::$members[3] = ['editor', 'bbp_keymaster'];
+
         $effective = (new WordPressCapabilities())->effectiveFor(3);
 
         self::assertSame(['edit_posts' => 'role', 'manage_options' => 'user'], $effective);
+    }
+
+    public function testAUserWithNoRoleAtAllStillAnswersWhatIsTheirOwn(): void
+    {
+        // A user can hold capabilities with no role behind them, and WordPress keeps
+        // answering for them: the read has nothing to collect from roles and the whole
+        // answer comes from the user's own map.
+        RolesState::$members[5] = [];
+        RolesState::$ownCapabilities[5] = ['manage_options' => true];
+
+        self::assertSame(['manage_options' => 'user'], (new WordPressCapabilities())->effectiveFor(5));
+    }
+
+    public function testARoleThatGrantsNothingContributesNothing(): void
+    {
+        // A role whose map is empty is a role the site defines and that holds nothing;
+        // it is not the same as a role the site no longer defines.
+        RolesState::$roles['greeter'] = ['name' => 'Greeter', 'capabilities' => []];
+        RolesState::$members[6] = ['greeter'];
+        RolesState::$ownCapabilities[6] = ['manage_options' => true];
+
+        self::assertSame(['manage_options' => 'user'], (new WordPressCapabilities())->effectiveFor(6));
     }
 
     public function testAC2ACapabilityWordPressItselfRefusesIsNotAnswered(): void
