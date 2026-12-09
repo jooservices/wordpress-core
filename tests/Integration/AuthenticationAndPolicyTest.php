@@ -154,7 +154,18 @@ final class AuthenticationAndPolicyTest extends TestCase
 
             $dispatcher = new CapabilityDispatcher(
                 $registry,
-                new ActorAuthentication(new WordPressActorResolver($server), $actors, new CallerUnderWay()),
+                new ActorAuthentication(
+                    new WordPressActorResolver(
+                        new \JOOservices\Core\Identity\RequestEnvironment($server),
+                        new \JOOservices\Core\Identity\TokenAuthenticator(
+                            new \JOOservices\Core\Persistence\Repository\TokenRepository(
+                                new \JOOservices\Core\Adapter\WordPress\Persistence\WpdbDatabase($GLOBALS['wpdb']),
+                            ),
+                        ),
+                    ),
+                    $actors,
+                    new CallerUnderWay(),
+                ),
                 $validation,
                 new PolicyEnforcement($actors, $authority),
                 new FieldPolicyExecution($execution, $actors, $authority),

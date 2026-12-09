@@ -27,6 +27,11 @@ final class Catalogue
             'status' => 401,
             'detail' => 'The request needs valid credentials.',
         ],
+        'joos.token.out_of_scope' => [
+            'title' => 'Outside the token\'s scope',
+            'status' => 403,
+            'detail' => 'The token this request presented was not issued for this capability.',
+        ],
         'joos.forbidden' => [
             'title' => 'Permission denied',
             'status' => 403,

@@ -2139,6 +2139,161 @@
                     }
                 }
             }
+        },
+        "/joos/v1/capabilities/token/issue/v1": {
+            "post": {
+                "operationId": "token_issue_v1",
+                "summary": "Invoke token.issue@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/token_issue_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/tokens/issue-input.json",
+                                "title": "token.issue input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "label",
+                                    "capabilities"
+                                ],
+                                "properties": {
+                                    "label": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 191,
+                                        "description": "What the token is for, so an operator reading the list knows what to revoke."
+                                    },
+                                    "capabilities": {
+                                        "type": "array",
+                                        "minItems": 1,
+                                        "maxItems": 100,
+                                        "uniqueItems": true,
+                                        "items": {
+                                            "type": "string",
+                                            "pattern": "^[a-z][a-z0-9]*([._-][a-z0-9]+)*@v[1-9][0-9]*$"
+                                        },
+                                        "description": "The capability keys this token may run, and nothing else."
+                                    },
+                                    "expires_in_days": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 3650,
+                                        "description": "How long the token may be used. Leave it out for a token that does not expire."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/joos/v1/capabilities/token/revoke/v1": {
+            "post": {
+                "operationId": "token_revoke_v1",
+                "summary": "Invoke token.revoke@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/token_revoke_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                "$id": "https://schemas.jooservices.com/core/schemas/tokens/revoke-input.json",
+                                "title": "token.revoke input",
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                    "id"
+                                ],
+                                "properties": {
+                                    "id": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "description": "The token to revoke, as token.issue answered it. The token itself is never sent back."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -3366,6 +3521,84 @@
                     }
                 }
             },
+            "token_issue_v1": {
+                "description": "Successful invocation of token.issue@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/tokens/issue-output.json",
+                            "title": "token.issue output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "id",
+                                "token",
+                                "label",
+                                "capabilities",
+                                "expires_at"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "What a revocation names. The token itself is never used to identify it."
+                                },
+                                "token": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "description": "The token in plain text. It is answered once here and stored nowhere: only its hash is kept."
+                                },
+                                "label": {
+                                    "type": "string"
+                                },
+                                "capabilities": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "string"
+                                    },
+                                    "description": "The capability keys the token may run."
+                                },
+                                "expires_at": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "When the token stops working, in UTC, or null when it does not expire."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "token_revoke_v1": {
+                "description": "Successful invocation of token.revoke@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/tokens/revoke-output.json",
+                            "title": "token.revoke output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "id",
+                                "revoked"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                },
+                                "revoked": {
+                                    "type": "boolean",
+                                    "description": "True when this call revoked it; false when it was already revoked."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "Error400": {
                 "description": "Cursor not usable; Idempotency-Key not usable; Idempotency-Key required",
                 "content": {
@@ -3417,7 +3650,7 @@
                 }
             },
             "Error403": {
-                "description": "Cache flushing is disabled; Cache group not exposed; Capability not held by the caller; Permission denied; Protected meta key; Setting not exposed",
+                "description": "Cache flushing is disabled; Cache group not exposed; Capability not held by the caller; Permission denied; Protected meta key; Setting not exposed; Outside the token's scope",
                 "content": {
                     "application/problem+json": {
                         "schema": {
@@ -3435,7 +3668,8 @@
                                                 "joos.capability.not_held",
                                                 "joos.forbidden",
                                                 "joos.meta.protected",
-                                                "joos.setting.not_exposed"
+                                                "joos.setting.not_exposed",
+                                                "joos.token.out_of_scope"
                                             ]
                                         }
                                     }

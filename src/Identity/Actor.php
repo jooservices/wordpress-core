@@ -12,8 +12,17 @@ use InvalidArgumentException;
  */
 final readonly class Actor
 {
-    private function __construct(public int $id, public Mechanism $mechanism)
-    {
+    private function __construct(
+        public int $id,
+        public Mechanism $mechanism,
+        /**
+         * What a token-bearing caller may do, or null when the caller is not one. It
+         * belongs on the actor because every stage that decides something about the
+         * caller reads the actor, and a scope kept anywhere else would be a second
+         * answer to the question of who is asking.
+         */
+        public ?TokenScope $scope = null,
+    ) {
     }
 
     public static function authenticated(int $id, Mechanism $mechanism): self
@@ -25,6 +34,20 @@ final readonly class Actor
         }
 
         return new self($id, $mechanism);
+    }
+
+    /**
+     * A caller that presented a scoped token. It acts as the account the token was
+     * issued for, so what it may do is what that account may do, narrowed to the
+     * capabilities the token names: a token can never widen access.
+     */
+    public static function byToken(int $id, TokenScope $scope): self
+    {
+        if ($id < 1) {
+            throw new InvalidArgumentException('A token acts as an account, which needs a positive identifier.');
+        }
+
+        return new self($id, Mechanism::TOKEN, $scope);
     }
 
     public static function anonymous(): self

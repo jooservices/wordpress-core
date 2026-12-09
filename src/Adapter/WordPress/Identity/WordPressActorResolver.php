@@ -8,25 +8,37 @@ use JOOservices\Core\Error\ProblemException;
 use JOOservices\Core\Identity\Actor;
 use JOOservices\Core\Identity\ActorResolver;
 use JOOservices\Core\Identity\Mechanism;
+use JOOservices\Core\Identity\RequestEnvironment;
+use JOOservices\Core\Identity\TokenAuthenticator;
+use JOOservices\Core\Identity\TokenIdentity;
 use WP_User;
 
 /**
- * Resolves the three identities WordPress already supports, in the order WordPress's own REST
- * authentication tries them: an application password, then the logged-in cookie with a REST
- * nonce, then nobody.
+ * Resolves the identities this installation accepts, in the order they are tried: a scoped
+ * Core token, then an application password, then the logged-in cookie with a REST nonce,
+ * then nobody.
  *
- * The request is the server array the transport hands in, so nothing here reads a superglobal.
- * Cookies are read by WordPress itself.
+ * A token comes first because a caller that presented one has said which credential it is
+ * using, and falling through to another would act as somebody with wider rights than the
+ * token was issued for.
+ *
+ * The request is the environment the container hands in, so nothing here reads a
+ * superglobal. Cookies are read by WordPress itself.
  */
 final class WordPressActorResolver implements ActorResolver
 {
     private const API_REQUEST_FILTER = 'application_password_is_api_request';
 
-    /**
-     * @param array<string, mixed> $server
-     */
-    public function __construct(private readonly array $server)
-    {
+    /** The header a token is presented in, as PHP writes it into the server array. */
+    private const AUTHORIZATION = 'HTTP_AUTHORIZATION';
+
+    /** Where Apache leaves the same header when it rewrites the request. */
+    private const REDIRECTED_AUTHORIZATION = 'REDIRECT_HTTP_AUTHORIZATION';
+
+    public function __construct(
+        private readonly RequestEnvironment $request,
+        private readonly TokenIdentity $tokens,
+    ) {
     }
 
     public function resolve(): Actor
@@ -39,7 +51,14 @@ final class WordPressActorResolver implements ActorResolver
             return $this->fromCommandLine();
         }
 
-        $username = $this->server['PHP_AUTH_USER'] ?? null;
+        $token = TokenAuthenticator::presented($this->request->header(self::AUTHORIZATION))
+            ?? TokenAuthenticator::presented($this->request->header(self::REDIRECTED_AUTHORIZATION));
+
+        if ($token !== null) {
+            return $this->byToken($token);
+        }
+
+        $username = $this->request->header('PHP_AUTH_USER');
 
         if (is_string($username) && $username !== '') {
             return $this->byApplicationPassword($username);
@@ -64,9 +83,22 @@ final class WordPressActorResolver implements ActorResolver
         return Actor::authenticated($id, Mechanism::WP_CLI);
     }
 
+    /**
+     * A caller that presented a token acts as the account it was issued for, which is the
+     * user WordPress itself has to be told about: every capability the policy stage asks
+     * about is asked of that user.
+     */
+    private function byToken(string $token): Actor
+    {
+        $actor = $this->tokens->actorFor($token);
+        wp_set_current_user($actor->id);
+
+        return $actor;
+    }
+
     private function byApplicationPassword(string $username): Actor
     {
-        $password = $this->server['PHP_AUTH_PW'] ?? null;
+        $password = $this->request->header('PHP_AUTH_PW');
 
         // WordPress only honours application passwords on its own REST and XML-RPC requests.
         // A capability dispatched through Core is an API request whatever transport carried it.
@@ -90,7 +122,7 @@ final class WordPressActorResolver implements ActorResolver
     private function byCookie(): Actor
     {
         $userId = wp_validate_auth_cookie('', 'logged_in');
-        $nonce = $this->server['HTTP_X_WP_NONCE'] ?? null;
+        $nonce = $this->request->header('HTTP_X_WP_NONCE');
 
         // WordPress ignores a cookie that arrives without a nonce, which is what stops another
         // site from acting as a logged-in visitor. Doing the same keeps the two in agreement.

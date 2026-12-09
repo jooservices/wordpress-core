@@ -1,0 +1,30 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/tokens/issue-output.json",
+    "title": "token.issue output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "token", "label", "capabilities", "expires_at"],
+    "properties": {
+        "id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "What a revocation names. The token itself is never used to identify it."
+        },
+        "token": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The token in plain text. It is answered once here and stored nowhere: only its hash is kept."
+        },
+        "label": { "type": "string" },
+        "capabilities": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "The capability keys the token may run."
+        },
+        "expires_at": {
+            "type": ["string", "null"],
+            "description": "When the token stops working, in UTC, or null when it does not expire."
+        }
+    }
+}
