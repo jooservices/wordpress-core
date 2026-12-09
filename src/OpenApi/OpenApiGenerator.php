@@ -60,11 +60,13 @@ final class OpenApiGenerator
 
     /**
      * @param list<array{code: string, title: string, status: int, detail: string}> $catalogueEntries
+     * @param array<string, array<string, mixed>> $extraSchemas component schemas added after the built-ins
      */
     public function __construct(
         private SchemaLoader $loader,
         private string $schemaDirectory,
         array $catalogueEntries,
+        private array $extraSchemas = [],
     ) {
         $this->catalogue = [];
 
@@ -322,6 +324,7 @@ final class OpenApiGenerator
                     'message' => ['type' => 'string'],
                 ],
             ],
+            ...$this->extraSchemas,
         ];
     }
 

@@ -54,6 +54,7 @@ final class KernelTest extends TestCase
         require_once __DIR__ . '/../Fixtures/RestRouteRecorder.php';
         $GLOBALS['joos_actions'] = [];
         $GLOBALS['joos_scheduled'] = [];
+        $GLOBALS['joos_meta_registered'] = [];
         WpCliProbe::reset();
 
         self::assertFalse(Kernel::booted());
@@ -180,6 +181,10 @@ final class KernelTest extends TestCase
                 PHP,
             );
         }
+
+        // The shared fixture, not a stub of this test's own: Core's own meta keys are
+        // registered during boot, and one declaration keeps every suite on the same one.
+        require_once __DIR__ . '/../Fixtures/meta-registration.php';
 
         if (!function_exists('add_filter')) {
             $this->defineFunction(

@@ -76,6 +76,17 @@ final class SchemaLoader
         return $this->validator;
     }
 
+    /**
+     * Compiles a JSON Schema held in memory, as a declared meta value schema is, into a
+     * Schema the validator can judge. The name is a synthetic location used only for error
+     * messages and as the base a relative $ref inside the document resolves against, so a
+     * declared schema may still reference a file beside the schema directory.
+     */
+    public function compileInline(bool|stdClass $schema, string $name): Schema
+    {
+        return $this->compile($schema, $name, $this->baseUri . $name);
+    }
+
     private function compile(bool|stdClass $data, string $file, string $uri): Schema
     {
         try {

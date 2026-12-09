@@ -6,6 +6,9 @@ namespace JOOservices\Core\Tests\Unit\Module;
 
 use Closure;
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Meta\MetaKeyDeclaration;
+use JOOservices\Core\Meta\MetaKeyRegistrar;
+use JOOservices\Core\Meta\MetaKeySchemas;
 use JOOservices\Core\Module\ModuleRegistration;
 use JOOservices\Core\Module\SafeModuleBoot;
 use JOOservices\Core\Schedule\DeclaredIntervals;
@@ -25,15 +28,23 @@ final class SafeModuleBootTest extends TestCase
 
     private SafeModuleBoot $boot;
 
+    private MetaKeySchemas $metaSchemas;
+
+    private RecordingMetaKeyRegistrar $metaRegistrar;
+
     protected function setUp(): void
     {
         $this->directory = sys_get_temp_dir() . '/joos-safe-boot-' . bin2hex(random_bytes(4));
         mkdir($this->directory);
         $this->database = new ScriptedDatabase();
+        $this->metaSchemas = new MetaKeySchemas();
+        $this->metaRegistrar = new RecordingMetaKeyRegistrar();
         $this->boot = new SafeModuleBoot(
             new ModuleStateRepository($this->database, new ArrayCache()),
             new CapabilityRegistry(),
             '0.1.0',
+            $this->metaSchemas,
+            $this->metaRegistrar,
         );
     }
 
@@ -164,7 +175,13 @@ final class SafeModuleBootTest extends TestCase
     public function testAnUnreadableManifestIsRecordedOnceAndThenSkipped(): void
     {
         $states = new ModuleStateRepository($this->database, new ArrayCache());
-        $boot = new SafeModuleBoot($states, new CapabilityRegistry(), '0.1.0');
+        $boot = new SafeModuleBoot(
+            $states,
+            new CapabilityRegistry(),
+            '0.1.0',
+            $this->metaSchemas,
+            $this->metaRegistrar,
+        );
         $module = new ModuleRegistration('ghost', $this->directory . '/missing.json');
 
         $boot->boot([$module]);
@@ -245,6 +262,8 @@ final class SafeModuleBootTest extends TestCase
             new ModuleStateRepository($database, new ArrayCache()),
             new CapabilityRegistry(),
             '0.1.0',
+            $this->metaSchemas,
+            $this->metaRegistrar,
         );
         $started = [];
 
@@ -262,6 +281,157 @@ final class SafeModuleBootTest extends TestCase
         self::assertSame(['broken', 'healthy'], $started);
     }
 
+    public function testAC1AndAC3AnAcceptedModuleRegistersItsMetaForValidationAndWithThePlatform(): void
+    {
+        $module = $this->module('billing', '1.0.0', 'joos_billing_rows');
+        $this->rewrite($module->manifestFile, [
+            'owns' => [
+                'tables' => ['joos_billing_rows'],
+                'meta' => [[
+                    'key' => 'invoice_total',
+                    'object_type' => 'post',
+                    'single' => true,
+                    'schema' => ['type' => 'integer'],
+                ]],
+            ],
+        ]);
+
+        $this->boot->boot([$module]);
+
+        // Both halves happen together: a key validated but unregistered would not be
+        // reported as registered, and one registered but unvalidated would take anything.
+        self::assertSame(['post/invoice_total'], $this->metaRegistrar->keys());
+        self::assertSame('integer', $this->metaSchemas->schemaFor('post', 'invoice_total')->type ?? null);
+    }
+
+    public function testAModuleThatIsRefusedRegistersNoMetaAtAll(): void
+    {
+        $module = $this->module('billing', '1.0.0', 'joos_billing_rows');
+        $this->rewrite($module->manifestFile, [
+            'core' => '^9.0',
+            'owns' => [
+                'tables' => ['joos_billing_rows'],
+                'meta' => [[
+                    'key' => 'invoice_total',
+                    'object_type' => 'post',
+                    'single' => true,
+                    'schema' => ['type' => 'integer'],
+                ]],
+            ],
+        ]);
+
+        $this->boot->boot([$module]);
+
+        self::assertSame([], $this->metaRegistrar->keys());
+        self::assertNull($this->metaSchemas->schemaFor('post', 'invoice_total'));
+    }
+
+    public function testAStateThatCouldNotBeWrittenLeavesNoMetaRegistered(): void
+    {
+        // The write of the active row is the moment the module counts, so a failure
+        // there must leave the registries as they were: otherwise a later module
+        // declaring the same key would replace this schema instead of colliding with a
+        // claim nobody holds.
+        $this->database->executeFailures = 1;
+        $module = $this->module('billing', '1.0.0', 'joos_billing_rows');
+        $this->rewrite($this->manifestOf($module), [
+            'owns' => [
+                'tables' => ['joos_billing_rows'],
+                'meta' => [[
+                    'key' => 'invoice_total',
+                    'object_type' => 'post',
+                    'single' => true,
+                    'schema' => ['type' => 'integer'],
+                ]],
+            ],
+        ]);
+
+        $this->boot->boot([$module]);
+
+        self::assertSame([], $this->metaRegistrar->keys());
+        self::assertNull($this->metaSchemas->schemaFor('post', 'invoice_total'));
+    }
+
+    public function testAKeyThePlatformRefusesIsNotPublishedForValidation(): void
+    {
+        // The platform is asked first: a key Core would judge but nothing registered is
+        // the half-registered state the two registrations exist to prevent.
+        $boot = new SafeModuleBoot(
+            new ModuleStateRepository($this->database, new ArrayCache()),
+            new CapabilityRegistry(),
+            '0.1.0',
+            $this->metaSchemas,
+            new RefusingMetaKeyRegistrar(),
+        );
+        $module = $this->module('billing', '1.0.0', 'joos_billing_rows');
+        $this->rewrite($this->manifestOf($module), [
+            'owns' => [
+                'tables' => ['joos_billing_rows'],
+                'meta' => [[
+                    'key' => 'invoice_total',
+                    'object_type' => 'post',
+                    'single' => true,
+                    'schema' => ['type' => 'integer'],
+                ]],
+            ],
+        ]);
+
+        $boot->boot([$module]);
+
+        self::assertNull($this->metaSchemas->schemaFor('post', 'invoice_total'));
+        self::assertSame(SafeModuleBoot::FAILED, $this->saves()[1][2] ?? null);
+    }
+
+    public function testAHostWithTheSchemasButNoRegistrarPublishesNoMeta(): void
+    {
+        // One registry without the other is not half the feature: a key judged by Core
+        // but registered nowhere is exactly what must not happen, so neither happens.
+        $boot = new SafeModuleBoot(
+            new ModuleStateRepository($this->database, new ArrayCache()),
+            new CapabilityRegistry(),
+            '0.1.0',
+            $this->metaSchemas,
+        );
+        $module = $this->module('billing', '1.0.0', 'joos_billing_rows');
+        $this->rewrite($this->manifestOf($module), [
+            'owns' => [
+                'tables' => ['joos_billing_rows'],
+                'meta' => [[
+                    'key' => 'invoice_total',
+                    'object_type' => 'post',
+                    'single' => true,
+                    'schema' => ['type' => 'integer'],
+                ]],
+            ],
+        ]);
+
+        $boot->boot([$module]);
+
+        self::assertNull($this->metaSchemas->schemaFor('post', 'invoice_total'));
+        self::assertSame(
+            [['wp_joos_module_state', 'billing', 'active', '1.0.0', '']],
+            $this->saves(),
+        );
+    }
+
+    public function testAHostWithNoMetaRegistriesStillBootsItsModules(): void
+    {
+        // A registry a host does not hold means it declares no meta of its own; it must
+        // not mean the site's modules quietly stop booting.
+        $boot = new SafeModuleBoot(
+            new ModuleStateRepository($this->database, new ArrayCache()),
+            new CapabilityRegistry(),
+            '0.1.0',
+        );
+
+        $boot->boot([$this->module('billing', '1.0.0', 'joos_billing_rows')]);
+
+        self::assertSame(
+            [['wp_joos_module_state', 'billing', 'active', '1.0.0', '']],
+            $this->saves(),
+        );
+    }
+
     public function testAC1AnAcceptedModuleHandsItsIntervalsToTheRegistry(): void
     {
         $intervals = new DeclaredIntervals();
@@ -269,7 +439,7 @@ final class SafeModuleBootTest extends TestCase
             new ModuleStateRepository($this->database, new ArrayCache()),
             new CapabilityRegistry(),
             '0.1.0',
-            $intervals,
+            intervals: $intervals,
         );
         $module = $this->module('billing', '1.0.0', 'joos_billing_rows');
         $this->rewrite($this->manifestOf($module), [
@@ -298,7 +468,7 @@ final class SafeModuleBootTest extends TestCase
             new ModuleStateRepository($this->database, new ArrayCache()),
             new CapabilityRegistry(),
             '0.1.0',
-            $intervals,
+            intervals: $intervals,
         );
         $duringBoot = null;
         $module = $this->module(
@@ -331,7 +501,7 @@ final class SafeModuleBootTest extends TestCase
             new ModuleStateRepository($this->database, new ArrayCache()),
             new CapabilityRegistry(),
             '0.1.0',
-            $intervals,
+            intervals: $intervals,
         );
         $module = $this->module('billing', '1.0.0', 'joos_billing_rows');
         // A core range this Core does not satisfy: the manifest is refused as a whole,

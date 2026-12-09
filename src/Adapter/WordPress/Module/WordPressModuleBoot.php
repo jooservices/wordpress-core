@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace JOOservices\Core\Adapter\WordPress\Module;
 
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Meta\MetaKeyRegistrar;
+use JOOservices\Core\Meta\MetaKeySchemas;
 use JOOservices\Core\Module\ActiveModuleSet;
 use JOOservices\Core\Module\CoreVersion;
 use JOOservices\Core\Module\ModuleBootOrder;
@@ -55,6 +57,10 @@ final class WordPressModuleBoot
 
         $states = $container->get(ModuleStateRepository::class);
         $capabilities = $container->get(CapabilityRegistry::class);
+        $metaKeys = $container->has(MetaKeySchemas::class) ? $container->get(MetaKeySchemas::class) : null;
+        $metaRegistrar = $container->has(MetaKeyRegistrar::class)
+            ? $container->get(MetaKeyRegistrar::class)
+            : null;
 
         if (!$states instanceof ModuleStateRepository || !$capabilities instanceof CapabilityRegistry) {
             return;
@@ -72,6 +78,8 @@ final class WordPressModuleBoot
             $states,
             $capabilities,
             CoreVersion::fromPluginHeader($this->pluginFile()),
+            $metaKeys instanceof MetaKeySchemas ? $metaKeys : null,
+            $metaRegistrar instanceof MetaKeyRegistrar ? $metaRegistrar : null,
             $intervals,
         );
         $boot->boot($this->order($container)->order($registry));

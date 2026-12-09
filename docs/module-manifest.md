@@ -38,6 +38,7 @@ Every field is required. A string field may not be empty. A property that is not
 | `requires.modules` | no | Keys of the modules this one must boot after. Leave it out when there are none. |
 | `owns` | yes | Object that holds the resources the module claims. |
 | `owns.tables` | yes | Logical table names, with no site prefix. |
+| `owns.meta` | no | Meta keys the module declares it owns, each with the object type, single/multi, and the value's JSON Schema. |
 | `owns.schedules` | no | Cron intervals this module declares. Leave it out when there are none. |
 | `capabilities` | yes | Capability keys in the `name@vN` form. |
 
@@ -119,6 +120,55 @@ throws nothing for a bad graph, because one module's problem must not stop the o
 Nothing boots a module yet; JOOWP-97 consumes the plan. The three codes are declared in
 `src/Error/catalogue.json`.
 
+## Meta keys
+
+`owns.meta` is optional: a module that owns no meta key leaves it out, and a manifest written
+before meta existed is still valid. Each entry declares one key:
+
+| Field | Required | Purpose |
+| --- | --- | --- |
+| `owns.meta.key` | yes | The meta key, a non-empty string. |
+| `owns.meta.object_type` | yes | One of `post`, `term`, `user` or `comment`, the types the meta capabilities speak. |
+| `owns.meta.single` | yes | Whether the key is single-value or multi-value. |
+| `owns.meta.schema` | yes | The JSON Schema object every value must satisfy. |
+
+```json
+{
+    "owns": {
+        "tables": [],
+        "meta": [
+            {
+                "key": "invoice_due",
+                "object_type": "post",
+                "single": true,
+                "schema": { "type": "string", "format": "date" }
+            }
+        ]
+    }
+}
+```
+
+A declared key is registered with the platform and its value schema is judged in the validation
+stage, so a write that does not match is refused with the field path. The same key for the same
+object type cannot be declared by two owners: the second is refused with both owners named, the
+same way a table or capability collision is.
+
+**A key is registered only after the module has been accepted and recorded active**, together with
+its cron intervals and for the same reason: a module that is refused, or whose state could not be
+written, leaves nothing behind for a later module to collide with. A module therefore reads and
+writes its own meta after boot, on a later hook, not inside its boot callback. The platform
+registration goes first and the value schema is published second, so a key the platform refuses is
+never one Core judges; a refusal there records the module as failed over its own active row, and the
+keys registered before it in the same manifest stay registered, because WordPress has already taken
+them.
+
+**The schema is judged by the library, not by Core.** The manifest only requires `owns.meta.schema`
+to be an object: whether the library can use the document is answered where it is used, because it
+parses a keyword the first time that part of the schema judges a value. A document it cannot use —
+`{"type": 7}`, the same inside a subschema, or a `$ref` that resolves to nothing — makes every write
+of that key answer `joos.meta.schema_unusable` (500). That is not a refusal of the caller's value,
+which was never judged: it says the declaration on the site has to be corrected.
+
 ## Core range
 
 The range is compared with the running Core version.
@@ -149,6 +199,7 @@ A table is owned when the ledger has it. That is every Core table, and every tab
 | `core range` | `joos.module.core_range` | `Core range "%s" does not match the running Core %s.` |
 | `capability collision` | `joos.module.capability_collision` | `Capability "%s" is already owned by "%s"; "%s" cannot claim it.` |
 | `table collision` | `joos.module.table_collision` | `Table "%s" is already owned by "%s"; "%s" cannot claim it.` |
+| `meta collision` | `joos.module.meta_collision` | `Meta key "%s" for "%s" is already owned by "%s"; "%s" cannot claim it.` |
 | `schedule collision` | `joos.module.schedule_collision` | `Schedule "%s" is already owned by "%s"; "%s" cannot claim it.` |
 | `required field` | `joos.module.malformed` | `Manifest field "%s" is required.` |
 | `wrong type` | `joos.module.malformed` | `Manifest field "%s" has the wrong type.` |
