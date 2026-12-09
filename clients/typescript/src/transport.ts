@@ -139,10 +139,11 @@ export class CoreTransport {
         }
 
         const response = await this.send(url.toString(), options);
-        const document = (await response.json()) as Record<string, unknown>;
-        // Before the refusal below, because a caller that was refused still wants the
-        // request id of the answer and the validator the state now has.
+        // Before the body is read, because a gateway that answered HTML rather than a
+        // problem document makes the parse below throw, and the status and the request
+        // id of that answer are exactly what the caller then has to report.
         CoreTransport.record(call.request.meta, response);
+        const document = (await response.json()) as Record<string, unknown>;
 
         if (!response.ok) {
             throw new CoreError(

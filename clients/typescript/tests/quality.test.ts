@@ -12,6 +12,9 @@ import { CoreError, type CoreResponseMeta } from '../dist/index.js';
 import { client } from './support.ts';
 
 const core = client();
+// Values of this run and no other: the suite may be pointed at a site it has already
+// run against, where a write of a fixed value would report no change.
+const run = Date.now().toString(36);
 
 test('a caller walks every page with the cursor the page before it answered', async () => {
     const first = await core.settingsListV1({ pageSize: 2 });
@@ -39,7 +42,7 @@ test('a caller walks every page with the cursor the page before it answered', as
 test('a write for the state a read reported is accepted, and one for an older state is refused', async () => {
     // The state this test is about is its own: another test of this suite writes the
     // same setting, and a conditional write is a claim about a state one has read.
-    await core.settingsSetV1({ key: 'blogdescription', value: 'The state this test read' });
+    await core.settingsSetV1({ key: 'blogdescription', value: 'The state this test read, run ' + run });
 
     const meta: CoreResponseMeta = {};
     const read = await core.settingsGetV1({ key: 'blogdescription' }, { meta });
@@ -51,12 +54,10 @@ test('a write for the state a read reported is accepted, and one for an older st
 
     assert.ok(validator !== undefined);
 
-    const written = await core.settingsSetV1(
-        { key: 'blogdescription', value: 'Written against a validator' },
-        { ifMatch: validator },
-    );
+    const against = 'Written against a validator, run ' + run;
+    const written = await core.settingsSetV1({ key: 'blogdescription', value: against }, { ifMatch: validator });
 
-    assert.equal(written.value, 'Written against a validator');
+    assert.equal(written.value, against);
 
     // The state has moved on, so the same validator is now somebody else's view of it.
     await assert.rejects(
@@ -76,12 +77,12 @@ test('a write for the state a read reported is accepted, and one for an older st
 
     const after = await core.settingsGetV1({ key: 'blogdescription' });
 
-    assert.equal(after.value, 'Written against a validator', 'The refused write changed the setting.');
+    assert.equal(after.value, against, 'The refused write changed the setting.');
 });
 
 test('a retried write under one key runs once and answers the same thing twice', async () => {
-    const key = 'joos-client-suite-' + Date.now().toString(36);
-    const input = { key: 'blogdescription', value: 'Written once under a key' };
+    const key = 'joos-client-suite-' + run;
+    const input = { key: 'blogdescription', value: 'Written once under a key, run ' + run };
 
     const first = await core.settingsSetV1(input, { idempotencyKey: key });
     const second = await core.settingsSetV1(input, { idempotencyKey: key });

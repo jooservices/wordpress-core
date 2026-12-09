@@ -21,18 +21,23 @@ const suiteHook = 'joos_client_suite_event';
 const suiteCapability = 'edit_posts';
 const metaKey = 'joos_note';
 const hour = 3600;
+// A value of this run and no other: the suite may be pointed at a site it has already
+// run against, where a fixed value could already be stored and a write of it would
+// report no change.
+const run = Date.now().toString(36);
 
 test('settings: read, write, page and delete', async () => {
     const read = called('settingsGetV1', await core.settingsGetV1({ key: 'blogname' }));
     assert.equal(read.key, 'blogname');
     assert.equal(typeof read.value, 'string');
 
+    const description = 'Written by the client suite ' + run;
     const written = called(
         'settingsSetV1',
-        await core.settingsSetV1({ key: 'blogdescription', value: 'Written by the client suite' }),
+        await core.settingsSetV1({ key: 'blogdescription', value: description }),
     );
     assert.equal(written.key, 'blogdescription');
-    assert.equal(written.value, 'Written by the client suite');
+    assert.equal(written.value, description);
     assert.equal(written.changed, true);
 
     const page = called('settingsListV1', await core.settingsListV1({ pageSize: 2 }));
@@ -89,13 +94,14 @@ test('capabilities: grant, revoke and read what a user may do', async () => {
 test('meta: write, read, page and delete one post key', async () => {
     const target = { object_type: 'post', object_id: site.postId };
 
-    const written = called('metaSetV1', await core.metaSetV1({ ...target, key: metaKey, value: 'A note' }));
+    const note = 'A note of run ' + run;
+    const written = called('metaSetV1', await core.metaSetV1({ ...target, key: metaKey, value: note }));
     assert.equal(written.key, metaKey);
-    assert.equal(written.value, 'A note');
+    assert.equal(written.value, note);
     assert.equal(written.object_id, site.postId);
 
     const read = called('metaGetV1', await core.metaGetV1({ ...target, key: metaKey }));
-    assert.equal(read.value, 'A note');
+    assert.equal(read.value, note);
 
     const page = called('metaListV1', await core.metaListV1({ ...target, pageSize: 10 }));
     assert.ok(page.items.some((item) => item.key === metaKey), 'The key just written is not in the list.');
@@ -133,15 +139,16 @@ test('schedule: create, read, update, list and delete one event', async () => {
 });
 
 test('transients: write, read and delete one update cache', async () => {
+    const checked = { checked: 'by the client suite', run };
     const written = called(
         'transientSetV1',
-        await core.transientSetV1({ key: 'update_core', value: { checked: 'by the client suite' }, expiration: 60 }),
+        await core.transientSetV1({ key: 'update_core', value: checked, expiration: 60 }),
     );
     assert.equal(written.key, 'update_core');
     assert.equal(written.expiration, 60);
 
     const read = called('transientGetV1', await core.transientGetV1({ key: 'update_core' }));
-    assert.deepEqual(read.value, { checked: 'by the client suite' });
+    assert.deepEqual(read.value, checked);
 
     const deleted = called('transientDeleteV1', await core.transientDeleteV1({ key: 'update_core' }));
     assert.equal(deleted.key, 'update_core');
