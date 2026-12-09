@@ -18,6 +18,8 @@ use JOOservices\Core\Capability\Etag\ConditionalExecution;
 use JOOservices\Core\Capability\Etag\ConditionalStateReader;
 use JOOservices\Core\Capability\Etag\ConditionalStateReaders;
 use JOOservices\Core\Capability\Pagination\PagedExecution;
+use JOOservices\Core\Capability\RateLimit\RateLimitCounter;
+use JOOservices\Core\Capability\RateLimit\RateLimitedExecution;
 use JOOservices\Core\Capability\Pipeline\ActorAuthentication;
 use JOOservices\Core\Capability\Pipeline\CallerUnderWay;
 use JOOservices\Core\Capability\Pipeline\AuditStage;
@@ -261,11 +263,30 @@ final class CoreServiceGraph
                 // Conditions wrap the paging, so a read's ETag is derived from the final
                 // body and a guarded write is judged before it reaches the handler.
                 new ServiceDefinition(
-                    ExecutionStage::class,
+                    ConditionalExecution::class,
                     ConditionalExecution::class,
                     [
                         new ServiceReference(PagedExecution::class),
                         new ServiceReference(ConditionalStateReaders::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    RateLimitCounter::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\RateLimit\\TransientRateLimitCounter',
+                    [
+                        new ServiceReference(TransientReader::class),
+                        new ServiceReference(TransientWriter::class),
+                    ],
+                ),
+                // The limit is the outermost of them: a call over it reaches neither the
+                // operation nor anything the inner stages would record on its behalf.
+                new ServiceDefinition(
+                    ExecutionStage::class,
+                    RateLimitedExecution::class,
+                    [
+                        new ServiceReference(ConditionalExecution::class),
+                        new ServiceReference(RateLimitCounter::class),
+                        new ServiceReference(CallerUnderWay::class),
                     ],
                 ),
                 new ServiceDefinition(Redactor::class, Redactor::class),
