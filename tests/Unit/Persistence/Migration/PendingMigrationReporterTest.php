@@ -149,6 +149,7 @@ final class PendingMigrationReporterTest extends TestCase
         return "<?php\n\ndeclare(strict_types=1);\n\nrequire " . var_export($autoload, true) . ";\n\n" . <<<'PHP'
             use JOOservices\Core\Adapter\WordPress\Admin\PendingMigrationNotice;
             use JOOservices\Core\Cli\DoctorCommand;
+            use JOOservices\Core\Tests\Unit\Status\StatusReaderFactory;
             use JOOservices\Core\Kernel\Kernel;
             use JOOservices\Core\Persistence\Database;
             use JOOservices\Core\Persistence\Migration\MigrationRegistry;
@@ -200,7 +201,11 @@ final class PendingMigrationReporterTest extends TestCase
             $report = $reporter->report();
             $lines = [];
 
-            foreach ((new DoctorCommand($reporter))->execute()->lines() as $line) {
+            $doctor = new DoctorCommand(
+                StatusReaderFactory::of(new MigrationRunner($database, $store), $registry, $database),
+            );
+
+            foreach ($doctor->execute()->lines() as $line) {
                 $lines[] = [$line->level(), $line->text()];
             }
 

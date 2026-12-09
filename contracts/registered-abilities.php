@@ -35,4 +35,5 @@ return [
     'transient.get@v1',
     'transient.set@v1',
     'transient.delete@v1',
+    'status.get@v1',
 ];

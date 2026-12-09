@@ -88,6 +88,9 @@ use JOOservices\Core\Settings\SettingsListHandler;
 use JOOservices\Core\Settings\SettingsReader;
 use JOOservices\Core\Settings\SettingsSetHandler;
 use JOOservices\Core\Settings\SettingsWriter;
+use JOOservices\Core\Status\ContainerState;
+use JOOservices\Core\Status\StatusGetHandler;
+use JOOservices\Core\Status\StatusReader;
 use JOOservices\Core\Transients\ExposedTransients;
 use JOOservices\Core\Transients\TransientDeleteHandler;
 use JOOservices\Core\Transients\TransientGetHandler;
@@ -380,6 +383,25 @@ final class CoreServiceGraph
                         new ServiceReference(SettingsWriter::class),
                         new ServiceReference(Redactor::class),
                     ],
+                ),
+                new ServiceDefinition(
+                    ContainerState::class,
+                    'JOOservices\\Core\\Status\\KernelContainerState',
+                ),
+                new ServiceDefinition(
+                    StatusReader::class,
+                    StatusReader::class,
+                    [],
+                    // The adapter builds it, because three of its five parts are facts
+                    // only a site holds: its plugin header, its runtime versions and
+                    // the database WordPress opened. The same factory serves
+                    // wp joos core doctor, so neither surface reads its own copy.
+                    ['JOOservices\\Core\\Adapter\\WordPress\\Cli\\SiteSchema', 'status'],
+                ),
+                new ServiceDefinition(
+                    StatusGetHandler::class,
+                    StatusGetHandler::class,
+                    [new ServiceReference(StatusReader::class)],
                 ),
                 new ServiceDefinition(
                     SettingsListHandler::class,

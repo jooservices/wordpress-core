@@ -114,6 +114,12 @@ final class ProductionStagesTest extends TestCase
             ['cursor' => 'abc', 'pageSize' => 2],
             'test-request-id',
         )));
+
+        // The same is true of a capability that takes nothing and does not page: a GET
+        // with no query hands over an empty PHP array, and judging that as a JSON array
+        // would refuse a call that carried exactly what the capability asks for.
+        $takesNothing = $this->contract('closed-object.json');
+        self::assertNull($validation->process(new PipelineContext($takesNothing, [], 'test-request-id')));
     }
 
     public function testExecutionResolvesTheHandlerAndReturnsOnlyAValidOutput(): void

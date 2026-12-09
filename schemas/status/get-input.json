@@ -1,0 +1,8 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/status/get-input.json",
+    "title": "status.get input",
+    "description": "Reads the status of this Core. The status of a site is not a question with parameters.",
+    "type": "object",
+    "additionalProperties": false
+}

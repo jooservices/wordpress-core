@@ -423,6 +423,40 @@ export type TokenRevokeV1Output = {
     revoked: boolean;
 };
 
+/** The input of status.get@v1. */
+export type StatusGetV1Input = Record<string, unknown>;
+
+/** What status.get@v1 answers. */
+export type StatusGetV1Output = {
+    core: {
+        version: string;
+    };
+    php: {
+        version: string;
+        minimum: string;
+        supported: boolean;
+    };
+    wordpress: {
+        version: string | null;
+        minimum: string;
+        supported: boolean;
+    };
+    schema: {
+        up_to_date: boolean;
+        pending: ({
+            owner: string;
+            ids: string[];
+        })[];
+    };
+    container: {
+        compiled: boolean;
+    };
+    modules: {
+        total: number;
+        states: Record<string, number>;
+    };
+};
+
 /**
  * Every capability this Core registers, one method each.
  */
@@ -772,6 +806,18 @@ export class CoreClient {
             path: '/joos/v1/capabilities/token/revoke/v1',
             method: 'POST',
             query: false,
+            input,
+            request,
+        });
+    }
+
+    /** status.get@v1 */
+    async statusGetV1(input: StatusGetV1Input, request: CoreRequest = {}): Promise<StatusGetV1Output> {
+        return this.transport.call<StatusGetV1Output>({
+            capability: 'status.get@v1',
+            path: '/joos/v1/capabilities/status/get/v1',
+            method: 'GET',
+            query: true,
             input,
             request,
         });
