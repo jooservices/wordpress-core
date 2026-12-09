@@ -19,5 +19,9 @@ JOOS_CLIENT_FIXTURE="$(php tools/client-fixture)"
 export JOOS_CLIENT_FIXTURE
 
 cd clients/typescript
+
+# The build comes first: the suite and its type-check read the built package, because
+# the deliverable is what a consumer installs rather than the sources beside it.
+npm run build
 npm run typecheck
 npm test
