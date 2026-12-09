@@ -55,6 +55,21 @@ It is structural, not a flag a caller could forget to check:
   its registrar and calls `register()` afterwards gets `joos.module.registry_closed`: an
   exception, not a silent no-op. The adapter closes the registrar even when a listener throws.
 
+## Reading what the lifecycle recorded (JOOWP-196)
+
+`module.list@v1` answers one page of `joos_module_state`, which is the table the lifecycle
+writes: the module, the state it last recorded, the version it recorded that state for, the
+message a failure left, and when the row was written. It adds nothing and judges nothing, so a
+failed module is reported with the reason the lifecycle wrote.
+
+| | |
+|---|---|
+| Policy | `activate_plugins`, which is what WordPress itself requires to read the plugins screen |
+| Side effect | `PURE`: it reads the table and touches no module |
+| Paging | by cursor, 20 rows by default and 100 at most, in module order — the cursor is the module a page stopped at |
+| Exposure | REST, Abilities and WP-CLI, like every other read |
+| Odd rows | a row the site wrote without a state or a version is still listed, with the missing text answered as empty: a listing that refused one odd row would hide every other module |
+
 ## Out of scope
 
 The manifest schema publication (Phase 5) and booting a module and recording its failure

@@ -1,0 +1,45 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/modules/list-output.json",
+    "title": "module.list output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["items", "next"],
+    "properties": {
+        "items": {
+            "type": "array",
+            "description": "The modules on this page, in module order.",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["module", "state", "version", "message", "updated_at"],
+                "properties": {
+                    "module": {
+                        "type": "string",
+                        "description": "The module this row is about."
+                    },
+                    "state": {
+                        "type": "string",
+                        "description": "What the lifecycle last recorded: installed, active, inactive or failed."
+                    },
+                    "version": {
+                        "type": "string",
+                        "description": "The version the lifecycle recorded for that state."
+                    },
+                    "message": {
+                        "type": ["string", "null"],
+                        "description": "Why a failed module failed, as the lifecycle recorded it, or null when there is nothing to say."
+                    },
+                    "updated_at": {
+                        "type": ["string", "null"],
+                        "description": "When the state was last written, in UTC, or null when the site did not record it."
+                    }
+                }
+            }
+        },
+        "next": {
+            "type": ["string", "null"],
+            "description": "The cursor for the following page, or null when this page is the last one."
+        }
+    }
+}
