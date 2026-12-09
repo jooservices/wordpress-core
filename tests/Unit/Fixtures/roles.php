@@ -68,9 +68,17 @@ if (!class_exists('WP_Role')) {
         /** @var array<string, bool> the capabilities the user holds in their own right */
         public array $caps;
 
+        /** @var list<string> the role slugs the user holds */
+        public array $roles;
+
+        /** @var array<string, bool> every capability in effect, roles and own together */
+        public array $allcaps;
+
         public function __construct(public int $ID)
         {
             $this->caps = RolesState::$ownCapabilities[$this->ID] ?? [];
+            $this->roles = RolesState::$members[$this->ID] ?? [];
+            $this->allcaps = RolesState::effectiveFor($this->ID);
         }
 
         public function add_cap(string $cap, bool $grant = true): void
@@ -143,6 +151,44 @@ function get_users(array $args = []): array
     }
 
     return $ids;
+}
+
+/**
+ * Stands in for the filter the adapter asks for the effective set. A test puts a closure
+ * in RolesState::$capabilityFilter to play the part of a plugin that widens or narrows it.
+ */
+function apply_filters(string $hook, mixed $value, mixed ...$arguments): mixed
+{
+    $filter = RolesState::$capabilityFilter;
+
+    return $filter === null ? $value : $filter($value, ...$arguments);
+}
+
+/**
+ * Stands in for WordPress's own verdict. The real map_meta_cap denies some capabilities
+ * that sit in the map, so a test puts the names it wants denied in RolesState::$denied.
+ */
+function user_can(int $user, string $capability): bool
+{
+    $id = $user;
+
+    if (in_array($capability, RolesState::$denied, true)) {
+        return false;
+    }
+
+    // WordPress's own has_cap applies user_has_cap before it answers, so a capability a
+    // plugin added through the filter is one WordPress grants. The capability in question
+    // travels in the arguments, as WordPress passes it, because a filter may grant one
+    // only when it is the capability being asked about.
+    $all = apply_filters(
+        'user_has_cap',
+        RolesState::effectiveFor($id),
+        [$capability],
+        [$capability],
+        new WP_User($id),
+    );
+
+    return (is_array($all) ? ($all[$capability] ?? false) : false) === true;
 }
 
 function get_userdata(int $id): WP_User|false

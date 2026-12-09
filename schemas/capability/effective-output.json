@@ -1,0 +1,22 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/capability/effective-output.json",
+    "title": "capability.effective output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["user", "capabilities"],
+    "properties": {
+        "user": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The user whose effective capabilities are answered."
+        },
+        "capabilities": {
+            "type": "object",
+            "additionalProperties": {
+                "enum": ["role", "user", "filter"]
+            },
+            "description": "Capability name to where it comes from: a role, a grant on the user itself, or a filter."
+        }
+    }
+}

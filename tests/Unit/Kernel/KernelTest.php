@@ -79,7 +79,29 @@ final class KernelTest extends TestCase
         // Booting twice schedules once: the second boot is refused before it registers anything.
         self::assertSame([['daily', 'joos_core_retention_run']], $GLOBALS['joos_scheduled']);
         self::assertSame(
-            ['admin_notices', 'admin_notices', 'admin_notices', 'joos_core_retention_run', 'rest_api_init'],
+            [
+                'admin_notices',
+                'admin_notices',
+                'admin_notices',
+                'joos_core_retention_run',
+                // Every WordPress event that changes who holds what drops the cached
+                // effective capabilities, because Core is not the only writer of them.
+                'set_user_role',
+                'add_user_role',
+                'remove_user_role',
+                'profile_update',
+                'user_register',
+                'deleted_user',
+                // add_cap and remove_cap write the user's own map or the roles option
+                // and fire no user event, so both stores are watched as well.
+                'added_user_meta',
+                'updated_user_meta',
+                'deleted_user_meta',
+                'added_option',
+                'updated_option',
+                'deleted_option',
+                'rest_api_init',
+            ],
             array_column($actions, 0),
         );
 
@@ -90,7 +112,29 @@ final class KernelTest extends TestCase
         self::assertInstanceOf(RuntimeContainer::class, Kernel::container());
         self::assertSame(self::expectedCommands(), array_column(WpCliProbe::$commands, 0));
         self::assertSame(
-            ['admin_notices', 'admin_notices', 'admin_notices', 'joos_core_retention_run', 'rest_api_init'],
+            [
+                'admin_notices',
+                'admin_notices',
+                'admin_notices',
+                'joos_core_retention_run',
+                // Every WordPress event that changes who holds what drops the cached
+                // effective capabilities, because Core is not the only writer of them.
+                'set_user_role',
+                'add_user_role',
+                'remove_user_role',
+                'profile_update',
+                'user_register',
+                'deleted_user',
+                // add_cap and remove_cap write the user's own map or the roles option
+                // and fire no user event, so both stores are watched as well.
+                'added_user_meta',
+                'updated_user_meta',
+                'deleted_user_meta',
+                'added_option',
+                'updated_option',
+                'deleted_option',
+                'rest_api_init',
+            ],
             array_column((array) $GLOBALS['joos_actions'], 0),
         );
 
@@ -98,8 +142,9 @@ final class KernelTest extends TestCase
         $registry = Kernel::container()->get(CapabilityRegistry::class);
         self::assertInstanceOf(CapabilityRegistry::class, $registry);
         $registry->register(IdentityFixtures::contract('manage_options'), IdentityFixtures::handlerContainer());
-        $restHook = array_column($actions, 1)[4] ?? null;
-        self::assertIsCallable($restHook);
+        // Found by its hook name rather than by its position: the boot registers more
+        // actions as Core grows, and this test is about the REST one.
+        $restHook = self::callbackOf($actions, 'rest_api_init');
 
         $restHook();
 
@@ -271,6 +316,27 @@ final class KernelTest extends TestCase
         }
 
         return $commands;
+    }
+
+    /**
+     * The callback the boot registered for one hook.
+     *
+     * @param array<mixed> $actions
+     */
+    private static function callbackOf(array $actions, string $hook): callable
+    {
+        foreach ($actions as $action) {
+            if (!is_array($action) || ($action[0] ?? null) !== $hook) {
+                continue;
+            }
+
+            $callback = $action[1] ?? null;
+            self::assertIsCallable($callback);
+
+            return $callback;
+        }
+
+        self::fail('The boot registered nothing for ' . $hook . '.');
     }
 
     /**

@@ -24,4 +24,40 @@ final class RolesState
     public static array $ownCapabilities = [];
 
     public static ?\WP_Roles $wpRoles = null;
+
+    /** A stand-in for a plugin hooking user_has_cap, or null when none does. */
+    public static ?\Closure $capabilityFilter = null;
+
+    /**
+     * Capabilities WordPress itself refuses however the maps read them, as map_meta_cap
+     * does for manage_links with the links manager off.
+     *
+     * @var list<string>
+     */
+    public static array $denied = [];
+
+    /**
+     * What WordPress hands the user_has_cap filter: the role capabilities and the user's
+     * own together, with each role name among them as WordPress stores it.
+     *
+     * @return array<string, bool>
+     */
+    public static function effectiveFor(int $userId): array
+    {
+        $all = [];
+
+        foreach (self::$members[$userId] ?? [] as $slug) {
+            foreach (self::$roles[$slug]['capabilities'] ?? [] as $capability => $granted) {
+                $all[(string) $capability] = (bool) $granted;
+            }
+
+            $all[$slug] = true;
+        }
+
+        foreach (self::$ownCapabilities[$userId] ?? [] as $capability => $granted) {
+            $all[(string) $capability] = (bool) $granted;
+        }
+
+        return $all;
+    }
 }

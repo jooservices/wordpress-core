@@ -54,6 +54,14 @@ final class RolesCapabilitiesTest extends TestCase
                     'schemas/capability/change-input.json',
                     'schemas/capability/change-output.json',
                 ],
+                'capability.effective@v1' => [
+                    // read, not list_users: a caller may always ask what it can do
+                    // itself, and the handler asks for list_users only when the answer
+                    // is about somebody else.
+                    'read',
+                    'schemas/capability/effective-input.json',
+                    'schemas/capability/effective-output.json',
+                ],
             ],
             $declared,
         );

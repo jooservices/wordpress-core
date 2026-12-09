@@ -24,6 +24,8 @@ final class WordPressCapabilitiesTest extends TestCase
         ];
         RolesState::$members = [3 => ['editor'], 4 => ['subscriber']];
         RolesState::$ownCapabilities = [3 => ['manage_options' => true]];
+        RolesState::$capabilityFilter = null;
+        RolesState::$denied = [];
     }
 
     public function testARoleHoldsWhatItsMapGrants(): void
@@ -97,5 +99,169 @@ final class WordPressCapabilitiesTest extends TestCase
         $capabilities->revokeFromUser(404, 'edit_posts');
 
         self::assertArrayNotHasKey(404, RolesState::$ownCapabilities);
+    }
+
+    public function testAC1EachEffectiveCapabilityCarriesWhereItComesFrom(): void
+    {
+        $effective = (new WordPressCapabilities())->effectiveFor(3);
+
+        self::assertSame(
+            // edit_posts reaches user 3 through the editor role; manage_options was
+            // granted on the user itself; publish_posts is in the role's map as false,
+            // so it is not held at all.
+            ['edit_posts' => 'role', 'manage_options' => 'user'],
+            $effective,
+        );
+    }
+
+    public function testAC1ACapabilityAFilterAddedIsMarkedAsComingFromAFilter(): void
+    {
+        RolesState::$capabilityFilter = static function (array $allcaps): array {
+            $allcaps['use_widget'] = true;
+
+            return $allcaps;
+        };
+
+        $effective = (new WordPressCapabilities())->effectiveFor(3);
+
+        self::assertSame('filter', $effective['use_widget'] ?? null);
+        self::assertSame('role', $effective['edit_posts'] ?? null);
+    }
+
+    public function testAC1ACapabilityGrantedOnlyWhenItIsAskedAboutIsStillHeld(): void
+    {
+        // A plugin that answers user_has_cap for one capability at a time grants nothing
+        // in a map asked with no capability in question. Such a grant is still held, so
+        // the answer is what user_can says and not what that map happened to show.
+        RolesState::$capabilityFilter = static function (array $allcaps, array $caps): array {
+            if (($caps[0] ?? null) === 'publish_posts') {
+                $allcaps['publish_posts'] = true;
+            }
+
+            return $allcaps;
+        };
+
+        $effective = (new WordPressCapabilities())->effectiveFor(3);
+
+        self::assertSame('filter', $effective['publish_posts'] ?? null);
+        self::assertSame('role', $effective['edit_posts'] ?? null);
+    }
+
+    public function testACapabilityAFilterTookAwayIsNotAnswered(): void
+    {
+        RolesState::$capabilityFilter = static function (array $allcaps): array {
+            $allcaps['edit_posts'] = false;
+
+            return $allcaps;
+        };
+
+        $effective = (new WordPressCapabilities())->effectiveFor(3);
+
+        self::assertIsArray($effective);
+        self::assertArrayNotHasKey('edit_posts', $effective);
+    }
+
+    public function testTheRoleNamesThemselvesAreNotReportedAsCapabilities(): void
+    {
+        // WordPress keeps the role names in the same maps as the capabilities.
+        $effective = (new WordPressCapabilities())->effectiveFor(3);
+
+        self::assertIsArray($effective);
+        self::assertArrayNotHasKey('editor', $effective);
+        self::assertArrayNotHasKey('bbp_keymaster', $effective);
+    }
+
+    public function testAUserTheSiteDoesNotHaveHasNoEffectiveCapabilities(): void
+    {
+        self::assertNull((new WordPressCapabilities())->effectiveFor(404));
+    }
+
+    public function testARoleTheSiteNoLongerDefinesContributesNothing(): void
+    {
+        // A plugin that is gone leaves its role name on the users who held it. The site
+        // no longer defines it, so it grants nothing and the rest of the answer stands.
+        RolesState::$members[3] = ['editor', 'bbp_keymaster'];
+
+        $effective = (new WordPressCapabilities())->effectiveFor(3);
+
+        self::assertSame(['edit_posts' => 'role', 'manage_options' => 'user'], $effective);
+    }
+
+    public function testAUserWithNoRoleAtAllStillAnswersWhatIsTheirOwn(): void
+    {
+        // A user can hold capabilities with no role behind them, and WordPress keeps
+        // answering for them: the read has nothing to collect from roles and the whole
+        // answer comes from the user's own map.
+        RolesState::$members[5] = [];
+        RolesState::$ownCapabilities[5] = ['manage_options' => true];
+
+        self::assertSame(['manage_options' => 'user'], (new WordPressCapabilities())->effectiveFor(5));
+    }
+
+    public function testARoleThatGrantsNothingContributesNothing(): void
+    {
+        // A role whose map is empty is a role the site defines and that holds nothing;
+        // it is not the same as a role the site no longer defines.
+        RolesState::$roles['greeter'] = ['name' => 'Greeter', 'capabilities' => []];
+        RolesState::$members[6] = ['greeter'];
+        RolesState::$ownCapabilities[6] = ['manage_options' => true];
+
+        self::assertSame(['manage_options' => 'user'], (new WordPressCapabilities())->effectiveFor(6));
+    }
+
+    public function testAC2ACapabilityWordPressItselfRefusesIsNotAnswered(): void
+    {
+        // map_meta_cap denies some capabilities that sit in the role's map all the
+        // same: manage_links while the links manager is off is the real example.
+        RolesState::$denied = ['edit_posts'];
+
+        self::assertSame(['manage_options' => 'user'], (new WordPressCapabilities())->effectiveFor(3));
+    }
+
+    public function testARoleNameStoredAmongAUsersOwnCapabilitiesIsNotOneOfThem(): void
+    {
+        // WordPress keeps a user's role names in the same map as the capabilities it
+        // granted them directly, so the map alone cannot tell the two apart.
+        RolesState::$ownCapabilities = [3 => ['editor' => true, 'manage_options' => true]];
+
+        $effective = (new WordPressCapabilities())->effectiveFor(3);
+
+        self::assertSame(['edit_posts' => 'role', 'manage_options' => 'user'], $effective);
+    }
+
+    public function testAFilterThatAnswersSomethingOtherThanAMapLeavesNothingHeld(): void
+    {
+        // A plugin that breaks the filter's contract must not be read as a capability
+        // set: nothing is held rather than something invented.
+        RolesState::$capabilityFilter = static fn (): string => 'not a map';
+
+        self::assertSame([], (new WordPressCapabilities())->effectiveFor(3));
+    }
+
+    public function testACapabilityDeniedInTheRoleMapIsNotHeldThroughThatRole(): void
+    {
+        RolesState::$roles = [
+            'editor' => ['name' => 'Editor', 'capabilities' => ['edit_posts' => false]],
+        ];
+        RolesState::$ownCapabilities = [3 => []];
+
+        self::assertSame([], (new WordPressCapabilities())->effectiveFor(3));
+    }
+
+    public function testACapabilityDeniedOnTheUserItselfIsNotHeld(): void
+    {
+        RolesState::$ownCapabilities = [3 => ['manage_options' => false]];
+
+        self::assertSame(['edit_posts' => 'role'], (new WordPressCapabilities())->effectiveFor(3));
+    }
+
+    public function testAUserWithNoRoleAtAllStillHoldsWhatWasGrantedDirectly(): void
+    {
+        // A user stripped of every role is what WordPress leaves behind when one is
+        // removed, and the loop over roles then runs no iteration at all.
+        RolesState::$members = [3 => []];
+        RolesState::$ownCapabilities = [3 => ['manage_options' => true]];
+
+        self::assertSame(['manage_options' => 'user'], (new WordPressCapabilities())->effectiveFor(3));
     }
 }
