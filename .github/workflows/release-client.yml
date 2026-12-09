@@ -71,12 +71,17 @@ jobs:
           fi
           echo "Releasing ${version}." >> "${GITHUB_STEP_SUMMARY}"
 
-      # A clean project outside this checkout installs the tarball and calls a capability
-      # against a disposable WordPress: the proof that the published files are enough.
-      - name: Prove the packed client in a clean consumer
+      # The suite that calls every generated method against a real Core. A publish of a
+      # client whose suite fails cannot be taken back: an npm version is final.
+      - name: Run the client suite against a disposable site
         run: |
           WP_TEST_PORT=auto tools/test-wordpress up
-          tools/client-consumer-smoke
+          tools/client-suite
+
+      # A clean project outside this checkout installs the tarball and calls a capability
+      # against the same site: the proof that the published files are enough.
+      - name: Prove the packed client in a clean consumer
+        run: tools/client-consumer-smoke
 
       - name: Tear the disposable site down
         if: ${{ always() }}
@@ -84,11 +89,13 @@ jobs:
 
       # What a consumer gains, loses or has to read again, read from the two generated
       # modules rather than written by hand.
+      # The baseline is the last client release tag, so the notes say what an upgrading
+      # consumer gains rather than what changed since some branch.
       - name: Write the release notes
         run: |
           {
             echo "## Release notes"
-            php tools/client-release-notes origin/main
+            php tools/client-release-notes
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Publish to npm
@@ -102,6 +109,7 @@ jobs:
             exit 1
           fi
           npm publish --provenance --access public
+          echo "Tag this commit client-v$(node -p "require('./package.json').version") so the next release's notes have a baseline." >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Say what was not published
         if: ${{ !inputs.publish }}

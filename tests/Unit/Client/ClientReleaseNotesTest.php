@@ -115,6 +115,38 @@ final class ClientReleaseNotesTest extends TestCase
         self::assertSame(['settings.list@v1 (answer)'], $notes->changed());
     }
 
+    public function testAQuotedMemberNameHoldingADelimiterDoesNotEndTheType(): void
+    {
+        // A setting or a meta key may hold any character, and the generator quotes a
+        // member name that is not an identifier: a brace or a semicolon inside those
+        // quotes is text, and a reader that counted it would end the type early and
+        // then report an operation that changed as unchanged.
+        $awkward = "{\n    '};x': string;\n    value: string;\n}";
+        $changed = str_replace('value: string;', 'value: number;', $awkward);
+
+        $notes = new ClientReleaseNotes(
+            self::client(['meta.set@v1' => ['MetaSetV1', $awkward, '{ changed: boolean }']]),
+            self::client(['meta.set@v1' => ['MetaSetV1', $changed, '{ changed: boolean }']]),
+        );
+
+        self::assertSame(['meta.set@v1 (input)'], $notes->changed());
+    }
+
+    public function testAnEscapedQuoteInsideAMemberNameDoesNotEndIt(): void
+    {
+        // The generator writes a quote inside a name as \', so the character after the
+        // backslash is part of the name and not the end of the quoting.
+        $awkward = "{\n    'it\\'s;}': string;\n    value: string;\n}";
+        $changed = str_replace('value: string;', 'value: number;', $awkward);
+
+        $notes = new ClientReleaseNotes(
+            self::client(['meta.set@v1' => ['MetaSetV1', $awkward, '{ changed: boolean }']]),
+            self::client(['meta.set@v1' => ['MetaSetV1', $changed, '{ changed: boolean }']]),
+        );
+
+        self::assertSame(['meta.set@v1 (input)'], $notes->changed());
+    }
+
     public function testATypeThatIsNeverClosedIsReadToTheEndRatherThanDropped(): void
     {
         // A type with no semicolon of its own is not what the generator writes, and

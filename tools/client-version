@@ -58,11 +58,18 @@ $module = <<<TS
 
 if ($write) {
     $manifest['version'] = $core;
-    file_put_contents(
+    $written = file_put_contents(
         $manifestPath,
         json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n",
     );
-    file_put_contents($modulePath, $module);
+
+    // Reporting a version that was not written would leave the two numbers apart and
+    // say they match; the gate would then fail on a file nobody knows was not written.
+    if ($written === false || file_put_contents($modulePath, $module) === false) {
+        fwrite(STDERR, "client-version: could not write the version into the client.\n");
+
+        exit(1);
+    }
 
     printf("client-version: wrote %s to the client.\n", $core);
 

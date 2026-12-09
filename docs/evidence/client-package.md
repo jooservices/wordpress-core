@@ -45,7 +45,7 @@ client-version: PASS (0.1.0)
 A consumer can read it at runtime too, because the client exports it:
 
 ```
-$ node -e "import('./dist/index.js').then(m => console.log(m.CORE_VERSION))"
+$ cd clients/typescript && node -e "import('./dist/index.js').then(m => console.log(m.CORE_VERSION))"
 0.1.0
 ```
 
@@ -80,15 +80,28 @@ order it checks the version link and the generated client, requires a `## <versi
 the release notes into the run summary, and only then publishes with `npm publish --provenance --access
 public`.
 
-The release notes are read from the two generated modules rather than written by hand:
+The release notes are read from the two generated modules rather than written by hand. The baseline is the
+newest `client-v*` tag, which is what was published; this repository has none yet, so the tool says what
+that means rather than listing every operation as new against some branch:
 
 ```
+$ php tools/client-release-notes
+This is the first release of the client: every operation of it is new, and the list is in
+clients/typescript/CHANGELOG.md.
+
 $ php tools/client-release-notes origin/develop~1
 ### Operations added
 
 - token.issue@v1
 - token.revoke@v1
+
+$ php tools/client-release-notes nope@@@ ; echo "exit $?"
+client-release-notes: nope@@@ is not a revision of this repository.
+exit 1
 ```
+
+A ref that does not exist is an error rather than an empty baseline: reported as a first release it would
+list every operation as new and a reader would believe it.
 
 `src/Client/ClientReleaseNotes.php` holds that comparison, with per-file 100 percent line and branch
 coverage measured in the PHP 8.3 image.

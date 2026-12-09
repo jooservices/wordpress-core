@@ -6,9 +6,13 @@
  *
  * Usage: php tools/client-release-notes [ref] [client.ts]
  *
- * The ref is a git revision to compare against, and defaults to origin/main, which is
- * the last state a consumer could have installed. The second argument is the client to
- * read as the new one, and defaults to the committed module.
+ * The ref is the revision a consumer could already have installed. Without one it is
+ * the newest client release tag, client-vX.Y.Z, because that is what was published; a
+ * repository with no such tag has published nothing, and the notes say so rather than
+ * listing every operation as new against an arbitrary branch. The second argument is
+ * the client to read as the new one, and defaults to the committed module.
+ *
+ * A ref that does not exist is an error: it must not read as a first release.
  *
  * It reads; it writes nothing.
  */
@@ -28,7 +32,26 @@ if (!is_file($autoload)) {
 
 require $autoload;
 
-$ref = $argv[1] ?? 'origin/main';
+/**
+ * Runs a git command in this checkout and answers its output and its exit status.
+ *
+ * @return array{output: string, status: int}
+ */
+function git(string $root, string ...$arguments): array
+{
+    $command = 'git -C ' . escapeshellarg($root);
+
+    foreach ($arguments as $argument) {
+        $command .= ' ' . escapeshellarg($argument);
+    }
+
+    $output = [];
+    $status = 0;
+    exec($command . ' 2>/dev/null', $output, $status);
+
+    return ['output' => implode("\n", $output), 'status' => $status];
+}
+
 $path = 'clients/typescript/src/generated.ts';
 $after = @file_get_contents($argv[2] ?? $root . '/' . $path);
 
@@ -38,13 +61,36 @@ if ($after === false) {
     exit(1);
 }
 
-$command = sprintf('git -C %s show %s:%s 2>/dev/null', escapeshellarg($root), escapeshellarg($ref), escapeshellarg($path));
-$before = (string) shell_exec($command);
+$ref = $argv[1] ?? null;
 
-if ($before === '') {
-    fwrite(STDERR, sprintf("client-release-notes: %s holds no generated client; every operation is new.\n", $ref));
+if ($ref === null) {
+    $tags = git($root, 'tag', '--list', 'client-v*', '--sort=-v:refname');
+    $ref = strtok($tags['output'], "\n");
+
+    if ($ref === false || $ref === '') {
+        echo "This is the first release of the client: every operation of it is new, and the list is in"
+            . " clients/typescript/CHANGELOG.md.\n";
+
+        exit(0);
+    }
 }
 
-echo (new ClientReleaseNotes($before, $after))->markdown();
+// A misspelled or missing ref must not read as a first release: it would report every
+// operation as new and a reader would believe it.
+if (git($root, 'rev-parse', '--verify', $ref)['status'] !== 0) {
+    fwrite(STDERR, sprintf("client-release-notes: %s is not a revision of this repository.\n", $ref));
+
+    exit(1);
+}
+
+$before = git($root, 'show', $ref . ':' . $path);
+
+if ($before['status'] !== 0) {
+    fwrite(STDERR, sprintf("client-release-notes: %s holds no generated client.\n", $ref));
+
+    exit(1);
+}
+
+echo (new ClientReleaseNotes($before['output'], $after))->markdown();
 
 exit(0);

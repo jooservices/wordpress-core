@@ -134,9 +134,26 @@ final readonly class ClientReleaseNotes
 
         $start += strlen($declaration);
         $depth = 0;
+        $quoted = false;
 
         for ($at = $start; $at < strlen($client); ++$at) {
             $character = $client[$at];
+
+            // A member name that is not an identifier is written in quotes, and a
+            // setting or a meta key may hold any character at all: a brace or a
+            // semicolon inside those quotes is text and not the end of anything.
+            if ($quoted) {
+                $quoted = $character !== "'";
+                $at += $character === '\\' ? 1 : 0;
+
+                continue;
+            }
+
+            if ($character === "'") {
+                $quoted = true;
+
+                continue;
+            }
 
             if ($character === '{' || $character === '(' || $character === '[') {
                 ++$depth;
