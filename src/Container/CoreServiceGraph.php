@@ -219,11 +219,25 @@ final class CoreServiceGraph
                     CursorSigner::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Pagination\\WordPressCursorSigner',
                 ),
+                // Idempotency sits between the field policy and the handler: what it
+                // records is the handler's own answer, so a replay is filtered by the
+                // rights of the caller being served now. A record of the filtered answer
+                // would hand back a field the caller may since have lost.
+                new ServiceDefinition(
+                    IdempotentExecution::class,
+                    IdempotentExecution::class,
+                    [
+                        new ServiceReference(CapabilityExecution::class),
+                        new ServiceReference(IdempotencyRepository::class),
+                        new ServiceReference(CallerUnderWay::class),
+                        new ServiceReference(IdempotencyWindow::class),
+                    ],
+                ),
                 new ServiceDefinition(
                     FieldPolicyExecution::class,
                     FieldPolicyExecution::class,
                     [
-                        new ServiceReference(CapabilityExecution::class),
+                        new ServiceReference(IdempotentExecution::class),
                         new ServiceReference(ResolvedActors::class),
                         new ServiceReference(PolicyAuthority::class),
                     ],
@@ -267,24 +281,11 @@ final class CoreServiceGraph
                 // Conditions wrap the paging, so a read's ETag is derived from the final
                 // body and a guarded write is judged before it reaches the handler.
                 new ServiceDefinition(
-                    ConditionalExecution::class,
+                    ExecutionStage::class,
                     ConditionalExecution::class,
                     [
                         new ServiceReference(PagedExecution::class),
                         new ServiceReference(ConditionalStateReaders::class),
-                    ],
-                ),
-                // Idempotency is the outermost of the four, because what a retry is
-                // answered with has to be the answer the caller got the first time:
-                // paged, filtered and judged against its precondition.
-                new ServiceDefinition(
-                    ExecutionStage::class,
-                    IdempotentExecution::class,
-                    [
-                        new ServiceReference(ConditionalExecution::class),
-                        new ServiceReference(IdempotencyRepository::class),
-                        new ServiceReference(CallerUnderWay::class),
-                        new ServiceReference(IdempotencyWindow::class),
                     ],
                 ),
                 new ServiceDefinition(Redactor::class, Redactor::class),

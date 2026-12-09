@@ -7,6 +7,7 @@ namespace JOOservices\Core\Capability\Idempotency;
 use JOOservices\Core\Capability\Pipeline\PipelineResponse;
 use JOOservices\Core\Error\Catalogue;
 use JOOservices\Core\Error\FieldError;
+use stdClass;
 
 /**
  * What one attempt answered, in a form that can be stored and answered again.
@@ -63,19 +64,22 @@ final readonly class RecordedOutcome
      */
     public static function fromJson(string $json): ?self
     {
-        $decoded = json_decode($json, true);
+        // Decoded as objects, not as arrays: a body whose schema asks for an object, and
+        // which the first attempt answered as "{}", would come back as "[]" and the
+        // replay would answer a shape the contract refuses.
+        $decoded = json_decode($json, false);
 
-        if (!is_array($decoded) || !array_key_exists('body', $decoded)) {
+        if (!$decoded instanceof stdClass || !property_exists($decoded, 'body')) {
             return null;
         }
 
-        $problem = $decoded['problem'] ?? null;
+        $problem = $decoded->problem ?? null;
 
         if ($problem !== null && !is_string($problem)) {
             return null;
         }
 
-        return new self($decoded['body'], $problem, self::fields($decoded['fields'] ?? []));
+        return new self($decoded->body, $problem, self::fields($decoded->fields ?? []));
     }
 
     public function toResponse(): PipelineResponse
@@ -93,7 +97,9 @@ final readonly class RecordedOutcome
         $fields = [];
 
         foreach (is_array($recorded) ? $recorded : [] as $field) {
-            if (!is_array($field) || !is_string($field[0] ?? null)) {
+            $field = is_array($field) ? $field : [];
+
+            if (!is_string($field[0] ?? null)) {
                 continue;
             }
 

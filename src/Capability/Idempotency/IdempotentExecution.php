@@ -134,7 +134,14 @@ final readonly class IdempotentExecution implements ExecutionStage
             return $response;
         }
 
-        $this->records->complete($scope, $key, $outcome->toJson(), $outcome->status());
+        try {
+            $this->records->complete($scope, $key, $outcome->toJson(), $outcome->status());
+        } catch (Throwable) {
+            // The effect happened: the caller is told what it did rather than being
+            // answered with a fault for a write that went through. The claim is left
+            // standing on purpose, so a retry is refused until the window ends instead
+            // of running the effect a second time, which is the side to err on.
+        }
 
         return $response;
     }

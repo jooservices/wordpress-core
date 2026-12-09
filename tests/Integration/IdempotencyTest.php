@@ -137,6 +137,11 @@ final class IdempotencyTest extends TestCase
 
         foreach ($answers as $answer) {
             self::assertContains(
+                $answer['status'],
+                [200, 409],
+                'Neither attempt may answer anything else: ' . (string) json_encode($answer['body']),
+            );
+            self::assertContains(
                 $answer['body']['code'] ?? null,
                 [null, 'joos.idempotency.in_progress'],
                 'An attempt ran the effect a second time: ' . (string) json_encode($answer['body']),

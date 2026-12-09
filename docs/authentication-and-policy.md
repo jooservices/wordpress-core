@@ -116,9 +116,17 @@ thing.
 | carries a key whose first attempt has not answered | `joos.idempotency.in_progress` (409), which the caller retries to read the result |
 | carries a key longer than 128 characters | `joos.idempotency.key_invalid` (400), because a key that cannot be stored cannot be honoured |
 
-Two rules decide what a record holds. A refusal the caller caused is recorded like any other answer, because
-retrying an invalid request does not make it valid. A failure of ours — anything the catalogue puts at 500 or
-above, and any throw — gives the key up again, because the caller has to be able to retry what never finished.
+Two rules decide what a record holds. A refusal the *handler* produced is recorded like any other answer,
+because retrying a request the handler refused does not make it acceptable; a refusal from validation, policy
+or the limit never reaches the key at all, so it claims nothing and leaves nothing behind. A failure of ours —
+anything the catalogue puts at 500 or above, and any throw — gives the key up again, because the caller has to
+be able to retry what never finished. A record that could not be written is the one case the key is neither
+completed nor released: the effect happened, so the answer is the effect's own, and a retry is refused until
+the window ends rather than running the write a second time.
+
+The decorator sits between the field policy and the handler, so what it records is the handler's own answer.
+A replay therefore passes through the field policy of the attempt being served: a caller that has since lost
+the rights to a field does not get that field back out of a record.
 
 The claim is a row behind the unique key of `joos_idempotency`, so two simultaneous attempts cannot both win it:
 one inserts, the other is told the key is in progress rather than being let through to run the effect twice. The

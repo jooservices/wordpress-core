@@ -24,6 +24,7 @@ use JOOservices\Core\Error\FieldError;
 use JOOservices\Core\Error\ProblemException;
 use JOOservices\Core\Identity\Actor;
 use JOOservices\Core\Identity\Mechanism;
+use JOOservices\Core\Persistence\DatabaseException;
 use JOOservices\Core\Persistence\Repository\IdempotencyRepository;
 use JOOservices\Core\Tests\Unit\Fixtures\ArrayCache;
 use JOOservices\Core\Tests\Unit\Persistence\Repository\ScriptedDatabase;
@@ -160,8 +161,25 @@ final class IdempotentExecutionTest extends TestCase
 
         $response = $this->stage($execution)->process($this->context());
 
-        self::assertSame(['role' => 'editor'], $response->body);
+        self::assertSame('{"role":"editor"}', json_encode($response->body));
         self::assertSame(0, $execution->calls);
+    }
+
+    public function testAFailedRecordingStillAnswersWhatTheEffectDid(): void
+    {
+        // The write went through. Answering a fault for it would tell the caller the
+        // opposite of what happened. The claim is left standing on purpose, so a retry
+        // is refused until the window ends rather than running the effect again.
+        // The sequence is the three statements of one attempt: free an expired record,
+        // claim the key, record the outcome. Only the last one fails.
+        $this->database->affectedSequence = [1, 1, new DatabaseException('The statement failed: down')];
+        $execution = new RecordingExecution(PipelineResponse::success(['role' => 'editor']));
+
+        $response = $this->stage($execution)->process($this->context());
+
+        self::assertSame('{"role":"editor"}', json_encode($response->body));
+        self::assertSame(1, $execution->calls);
+        self::assertSame('UPDATE', $this->verb($this->lastStatement()));
     }
 
     public function testARecordedRefusalIsReplayedWithItsFieldErrors(): void

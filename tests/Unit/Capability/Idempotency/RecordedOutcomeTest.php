@@ -25,8 +25,36 @@ final class RecordedOutcomeTest extends TestCase
 
         $response = $outcome->toResponse();
 
-        self::assertSame(['role' => 'editor'], $response->body);
+        // What a caller sees is the document, so that is what is compared: a map comes
+        // back as a map whether it was written from an array or from an object.
+        self::assertSame('{"role":"editor"}', json_encode($response->body));
         self::assertNull($response->problemCode);
+    }
+
+    public function testAnEmptyMapDoesNotComeBackAsAnEmptyList(): void
+    {
+        // A capability whose output schema asks for an object answers "{}" for nothing at
+        // all. A record that read it back as "[]" would make the replay answer a shape
+        // the contract refuses.
+        $first = PipelineResponse::success(['slug' => 'editor', 'capabilities' => (object) []]);
+
+        $replayed = RecordedOutcome::fromJson(RecordedOutcome::of($first)->toJson());
+
+        self::assertInstanceOf(RecordedOutcome::class, $replayed);
+        self::assertSame(
+            '{"slug":"editor","capabilities":{}}',
+            json_encode($replayed->toResponse()->body),
+        );
+    }
+
+    public function testAListComesBackAsAList(): void
+    {
+        $first = PipelineResponse::success(['roles' => ['editor', 'author']]);
+
+        $replayed = RecordedOutcome::fromJson(RecordedOutcome::of($first)->toJson());
+
+        self::assertInstanceOf(RecordedOutcome::class, $replayed);
+        self::assertSame('{"roles":["editor","author"]}', json_encode($replayed->toResponse()->body));
     }
 
     public function testARefusalComesBackWithItsCodeStatusAndFields(): void
