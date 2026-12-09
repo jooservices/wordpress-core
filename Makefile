@@ -1,4 +1,4 @@
-.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 vendor-prefix vendor-prefix-check spike-prefixed-tree container-compile container-compile-check openapi openapi-validate openapi-drift openapi-parity openapi-check client client-check client-version client-suite client-consumer-smoke
+.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 phase2 vendor-prefix vendor-prefix-check spike-prefixed-tree container-compile container-compile-check openapi openapi-validate openapi-drift openapi-parity openapi-check client client-check client-version client-suite client-consumer-smoke
 
 precheck: validate error-catalogue-check lint test openapi-check
 
@@ -40,6 +40,12 @@ phase0:
 
 phase1:
 	tools/demo-phase1
+
+# Runs every capability of the first API set on a disposable site over REST and over
+# WP-CLI, runs the TypeScript client against the same site, reports the contract gates,
+# then removes the site and verifies the teardown.
+phase2:
+	tools/demo-phase2
 
 # Branch coverage needs a driver with path-coverage support. pcov measures lines
 # only, so the run is refused rather than silently reporting line coverage alone.
