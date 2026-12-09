@@ -134,7 +134,9 @@ final class ModuleListTest extends TestCase
 
             foreach ($items as $item) {
                 self::assertIsArray($item);
-                $seen[] = $item['module'] ?? null;
+                $module = $item['module'] ?? null;
+                self::assertIsString($module);
+                $seen[] = $module;
             }
 
             $cursor = $data['next'] ?? null;
