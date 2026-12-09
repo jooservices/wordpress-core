@@ -7,7 +7,10 @@
  * package nobody can import — so the suite loads exactly what is published.
  */
 
-import { CoreClient, CoreTransport } from '../dist/index.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+import { CoreClient, CoreTransport, type CoreCall } from '../dist/index.js';
 
 /** What the fixture printed: where the site is, who to be, and what to work on. */
 export interface Fixture {
@@ -18,8 +21,22 @@ export interface Fixture {
     postId: number;
 }
 
-/** The capability keys the suite has called, so the last test can check none is missing. */
-export const exercised = new Set<string>();
+/**
+ * The capability of every call the client actually dispatched.
+ *
+ * It is written by the transport rather than by a test, because a name a test wrote by
+ * hand says what the test meant to call: this says what ran.
+ */
+export const dispatched = new Set<string>();
+
+/** A transport that records what went through it, and otherwise sends as it always does. */
+class RecordingTransport extends CoreTransport {
+    public override async call<TOutput>(call: CoreCall<TOutput>): Promise<TOutput> {
+        dispatched.add(call.capability);
+
+        return super.call<TOutput>(call);
+    }
+}
 
 export const fixture = (): Fixture => {
     const raw = process.env['JOOS_CLIENT_FIXTURE'];
@@ -35,7 +52,7 @@ export const client = (): CoreClient => {
     const site = fixture();
 
     return new CoreClient(
-        new CoreTransport({
+        new RecordingTransport({
             baseUrl: site.baseUrl,
             credentials: { kind: 'applicationPassword', user: site.login, password: site.password },
         }),
@@ -47,17 +64,18 @@ export const clientWithToken = (token: string): CoreClient => {
     const site = fixture();
 
     return new CoreClient(
-        new CoreTransport({ baseUrl: site.baseUrl, credentials: { kind: 'token', token } }),
+        new RecordingTransport({ baseUrl: site.baseUrl, credentials: { kind: 'token', token } }),
     );
 };
 
-/** Notes that a capability was called, and answers what it answered. */
-export const called = <T>(capability: string, answer: T): T => {
-    exercised.add(capability);
+/**
+ * Every capability the generated client offers, read from the published module: the
+ * capability key each of its methods dispatches.
+ */
+export const everyCapability = (): string[] => {
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+    const generated = readFileSync(resolve(root, 'dist/generated.js'), 'utf8');
+    const keys = [...generated.matchAll(/capability: '([^']+)'/g)].map((match) => match[1] ?? '');
 
-    return answer;
+    return [...new Set(keys)].sort();
 };
-
-/** Every method the generated client offers, as the capability keys they stand for. */
-export const everyMethod = (): string[] =>
-    Object.getOwnPropertyNames(CoreClient.prototype).filter((name) => name !== 'constructor');

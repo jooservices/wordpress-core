@@ -29,6 +29,9 @@ done
 docker compose version >/dev/null || die 'Docker Compose is not available.'
 
 composer install --no-interaction --prefer-dist --no-progress >/dev/null
+# The client is built from its locked compiler, which a fresh checkout does not have:
+# without this the suite below cannot build the package it tests.
+npm ci --prefix clients/typescript >/dev/null
 
 mkdir -p "$repo_root/.tmp"
 run_dir="$(mktemp -d "$repo_root/.tmp/phase2-demo.XXXXXX")"
@@ -258,7 +261,24 @@ while IFS='|' read -r capability _method _path _payload cli; do
     # -T and the redirection keep docker compose off this loop's stdin, which is the
     # table being read: without them the first command drains it and the pass stops
     # after one capability.
-    answer="$(eval "\"\${compose[@]}\" run --rm -T --user www-data wpcli wp joos core $capability $cli --format=json --user=$login" 2>/dev/null </dev/null)"
+    answer="$(eval "\"\${compose[@]}\" run --rm -T --user www-data wpcli wp joos core $capability $cli --format=json --user=$login" 2>"$run_dir/cli.err" </dev/null)"
+    status=$?
+    set -e
+
+    # cache.flush@v1 is off on a shipped site, so its command exits non-zero with the
+    # refusal document: that is the answer this demo is showing. Any other failure is a
+    # call that did not happen, and counting it would make this demo lie.
+    if [[ "$capability" != 'cache.flush@v1' && $status -ne 0 ]]; then
+        printf 'demo-phase2: %s failed over WP-CLI (exit %s).\n' "$capability" "$status" >&2
+        cat "$run_dir/cli.err" >&2
+        exit "$status"
+    fi
+
+    if [[ -z "$answer" ]]; then
+        printf 'demo-phase2: %s answered nothing over WP-CLI.\n' "$capability" >&2
+        cat "$run_dir/cli.err" >&2
+        exit 1
+    fi
     set -e
     printf '%s' "$answer" | python3 -c '
 import json
@@ -274,14 +294,32 @@ except ValueError:
     cli_calls=$((cli_calls + 1))
 done < <(operations)
 
-printf '\nNote: a paginated capability takes no cursor or pageSize over WP-CLI, because the\n'
-printf 'paging layer owns those and they are not in the input schema the flags are built\n'
-printf 'from, so settings.list, meta.list and schedule.list answer their first page and\n'
-printf 'nothing can ask for the next. Raised as JOOWP-195.\n'
-printf '\nNote: capability.effective@v1 is called over WP-CLI without its own user input,\n'
-printf 'because WP-CLI reads --user as its own global flag. Measured: the capability then\n'
-printf 'answers for the acting user whatever a second --user says. Raised as JOOWP-194,\n'
-printf 'a gap of the CLI exposure, rather than fixed here.\n'
+rm -f "$run_dir/cli.err"
+
+printf '\n-- The two gaps of the CLI exposure, shown rather than asserted --\n'
+
+# Both are raised as tickets and neither is fixed here: a demo finds things, and this
+# one runs the commands that show them so a reader does not have to take the note on
+# trust. Both are expected to come out as they do.
+printf '\n# JOOWP-195: a paginated capability takes no paging over WP-CLI\n'
+printf '$ wp joos core settings.list@v1 --pageSize=3 --format=json --user=%s\n' "$login"
+set +e
+"${compose[@]}" run --rm -T --user www-data wpcli wp joos core settings.list@v1 --pageSize=3 \
+    --format=json --user="$login" 2>&1 </dev/null | grep -E 'Error|unknown' | head -2
+printf '$ wp help joos core settings.list@v1 | the synopsis it offers\n'
+"${compose[@]}" run --rm -T --user www-data wpcli wp help joos core settings.list@v1 2>/dev/null </dev/null \
+    | grep -E 'wp joos core settings.list@v1 \[' | head -1
+set -e
+
+printf '\n# JOOWP-194: a capability input named user cannot be given over WP-CLI\n'
+printf '$ wp joos core capability.effective@v1 --user=1 --format=json --user=%s\n' "$login"
+"${compose[@]}" run --rm -T --user www-data wpcli wp joos core capability.effective@v1 --user=1 \
+    --format=json --user="$login" 2>/dev/null </dev/null \
+    | python3 -c 'import json,sys; d=json.load(sys.stdin); print("answered user", d["user"], "with", len(d["capabilities"]), "capabilities")'
+printf 'WP-CLI reads --user as its own global flag, so the capability never receives its\n'
+printf 'own input and answers for the acting user. Over REST the same capability answers\n'
+printf 'for the account the query names, as the REST pass above shows.\n'
+cli_calls=$((cli_calls + 3))
 
 printf '\n# token.issue@v1 and token.revoke@v1\n'
 printf '$ wp joos core token.issue@v1 --label="Phase 2 demo (WP-CLI)" --capabilities=\x27["settings.get@v1"]\x27 --format=json --user=%s\n' "$login"
