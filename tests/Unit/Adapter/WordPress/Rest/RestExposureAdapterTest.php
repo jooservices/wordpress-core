@@ -280,6 +280,41 @@ final class RestExposureAdapterTest extends TestCase
         self::assertArrayNotHasKey('retry_after', $document);
     }
 
+    public function testTheIdempotencyKeyHeaderIsHandedToTheDispatcher(): void
+    {
+        // The header is what makes a retry recognisable, so a transport that read it and
+        // dropped it would answer every retry by running the write again.
+        $contract = $this->contract('settings.update@v1', SideEffectClass::LOCAL_WRITE);
+        $adapter = $this->adapter([$contract], ['saved' => true]);
+        $request = new \WP_REST_Request(
+            'POST',
+            RestExposureAdapter::NAMESPACE . CapabilityRoute::path($contract->key),
+            [],
+            ['value' => 'updated'],
+            ['Idempotency-Key' => 'retry-7f3a'],
+        );
+
+        $this->restCallback($adapter, $contract)($request);
+
+        self::assertSame(['retry-7f3a'], RestProbe::$idempotencyKeys);
+    }
+
+    public function testAWriteWithNoIdempotencyKeyHandsTheDispatcherNone(): void
+    {
+        $contract = $this->contract('settings.update@v1', SideEffectClass::LOCAL_WRITE);
+        $adapter = $this->adapter([$contract], ['saved' => true]);
+        $request = new \WP_REST_Request(
+            'POST',
+            RestExposureAdapter::NAMESPACE . CapabilityRoute::path($contract->key),
+            [],
+            ['value' => 'updated'],
+        );
+
+        $this->restCallback($adapter, $contract)($request);
+
+        self::assertSame([null], RestProbe::$idempotencyKeys);
+    }
+
     public function testAnEmptyJsonBodyIsPassedAsAnEmptyInputObject(): void
     {
         $contract = $this->contract('settings.update@v1', SideEffectClass::LOCAL_WRITE);
@@ -439,6 +474,7 @@ final class RestExposureAdapterTest extends TestCase
             {
                 RestProbe::$inputs[] = $context->input;
                 RestProbe::$ifMatches[] = $context->ifMatch;
+                RestProbe::$idempotencyKeys[] = $context->idempotencyKey;
 
                 return $this->response;
             }

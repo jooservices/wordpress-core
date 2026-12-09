@@ -30,8 +30,10 @@ final readonly class RoleDeleteHandler implements CapabilityHandler
      */
     private const PROTECTED = 'administrator';
 
-    public function __construct(private Roles $roles)
-    {
+    public function __construct(
+        private Roles $roles,
+        private EffectiveCapabilitiesCache $cache,
+    ) {
     }
 
     public function handle(mixed $input): mixed
@@ -62,6 +64,10 @@ final readonly class RoleDeleteHandler implements CapabilityHandler
         }
 
         $this->roles->delete($slug);
+
+        // The removed role no longer grants its capabilities, and any holder that was
+        // moved gained the destination's, so every cached effective answer is stale.
+        $this->cache->invalidate();
 
         return ['slug' => $slug, 'deleted' => true, 'reassigned' => $moved, 'reassigned_to' => $target];
     }

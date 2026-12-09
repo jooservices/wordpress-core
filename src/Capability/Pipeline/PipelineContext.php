@@ -27,6 +27,12 @@ final readonly class PipelineContext
          * the transport is free to carry it however its protocol does.
          */
         public ?string $ifMatch = null,
+        /**
+         * The Idempotency-Key the caller sent, or null when there is none. Like the
+         * precondition it travels on the context: it is a statement about the attempt
+         * rather than a member of the input, and validation never sees it.
+         */
+        public ?string $idempotencyKey = null,
     ) {
     }
 }

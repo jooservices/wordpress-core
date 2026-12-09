@@ -7,6 +7,7 @@ namespace JOOservices\Core\Tests\Unit\Cache;
 use JOOservices\Core\Cache\ExposedCacheGroups;
 use JOOservices\Core\Container\CoreServiceGraph;
 use JOOservices\Core\Persistence\Repository\TokenRepository;
+use JOOservices\Core\Roles\EffectiveCapabilitiesCache;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
@@ -34,6 +35,23 @@ final class ExposedCacheGroupsOfCoreTest extends TestCase
             'The token cache holds a credential record keyed by the hash of the token, and it is'
             . ' read on every authenticated request: exposing it would let a caller read one and'
             . ' write a forged one.',
+        );
+    }
+
+    public function testTheCacheGroupOfTheEffectiveCapabilityReadIsNotExposed(): void
+    {
+        $exposed = self::exposedGroups();
+        // Read from the class rather than written out here, so renaming its group cannot
+        // quietly take it off this test's radar.
+        $effective = (new ReflectionClass(EffectiveCapabilitiesCache::class))->getConstant('GROUP');
+
+        self::assertIsString($effective);
+        self::assertNotContains(
+            $effective,
+            $exposed,
+            'An entry of this group is a full statement of what one user may do. Exposing it'
+            . ' would let a caller read another user\'s capabilities without list_users, and'
+            . ' write an answer the next authorization read believes.',
         );
     }
 

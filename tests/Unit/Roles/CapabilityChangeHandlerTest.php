@@ -9,6 +9,7 @@ use JOOservices\Core\Error\ProblemException;
 use JOOservices\Core\Identity\Actor;
 use JOOservices\Core\Identity\Mechanism;
 use JOOservices\Core\Roles\CapabilityChangeHandler;
+use JOOservices\Core\Roles\EffectiveCapabilitiesCache;
 use JOOservices\Core\Tests\Unit\Capability\Pipeline\FakeAuthority;
 use PHPUnit\Framework\TestCase;
 
@@ -53,6 +54,7 @@ final class CapabilityChangeHandlerTest extends TestCase
             $this->caller(7),
             $authority,
             CapabilityChangeHandler::GRANT,
+            new EffectiveCapabilitiesCache(new RecordingCachePort()),
         );
 
         try {
@@ -76,6 +78,7 @@ final class CapabilityChangeHandlerTest extends TestCase
             new CallerUnderWay(),
             new FakeAuthority([]),
             CapabilityChangeHandler::GRANT,
+            new EffectiveCapabilitiesCache(new RecordingCachePort()),
         );
 
         try {
@@ -95,6 +98,7 @@ final class CapabilityChangeHandlerTest extends TestCase
             $this->caller(7),
             $authority,
             CapabilityChangeHandler::REVOKE,
+            new EffectiveCapabilitiesCache(new RecordingCachePort()),
         );
 
         $answer = $handler->handle(['capability' => 'manage_options', 'role' => 'editor']);
@@ -247,6 +251,7 @@ final class CapabilityChangeHandlerTest extends TestCase
             $this->caller(7),
             new FakeAuthority([7 => $held]),
             CapabilityChangeHandler::GRANT,
+            new EffectiveCapabilitiesCache(new RecordingCachePort()),
         );
     }
 
@@ -257,6 +262,7 @@ final class CapabilityChangeHandlerTest extends TestCase
             $this->caller(7),
             new FakeAuthority([]),
             CapabilityChangeHandler::REVOKE,
+            new EffectiveCapabilitiesCache(new RecordingCachePort()),
         );
     }
 

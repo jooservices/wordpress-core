@@ -24,9 +24,13 @@ final class InMemoryCapabilities implements Capabilities
     /**
      * @param array<string, list<string>> $roles capabilities by role slug
      * @param array<int, list<string>> $users own capabilities by user id
+     * @param array<int, array<string, 'role'|'user'|'filter'>> $effective effective capabilities by user id
      */
-    public function __construct(public array $roles = [], public array $users = [])
-    {
+    public function __construct(
+        public array $roles = [],
+        public array $users = [],
+        public array $effective = [],
+    ) {
     }
 
     public function roleHas(string $slug, string $capability): ?bool
@@ -41,6 +45,16 @@ final class InMemoryCapabilities implements Capabilities
         return array_key_exists($userId, $this->users)
             ? in_array($capability, $this->users[$userId], true)
             : null;
+    }
+
+    /**
+     * What the site would say the user holds in effect, as the test set it up.
+     *
+     * @return array<string, 'role'|'user'|'filter'>|null
+     */
+    public function effectiveFor(int $userId): ?array
+    {
+        return $this->effective[$userId] ?? null;
     }
 
     public function grantToRole(string $slug, string $capability): void
