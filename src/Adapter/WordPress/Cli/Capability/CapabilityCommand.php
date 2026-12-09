@@ -55,7 +55,7 @@ final class CapabilityCommand
         $response = $this->dispatcher->dispatch($this->key, $payload);
 
         if ($response->problemCode !== null) {
-            return $this->refuse($response->problemCode, $response->fieldErrors);
+            return $this->refuse($response->problemCode, $response->fieldErrors, $response->retryAfter);
         }
 
         $output = $format === 'json' ? self::json($response->body) : $this->table($response->body);
@@ -68,12 +68,16 @@ final class CapabilityCommand
     }
 
     /**
+     * A refusal as the problem document the caller sees. The retry hint travels in that
+     * document rather than in a header, which is the only way a transport with no headers
+     * can pass it on, so a refusal that knows when to retry says so here too.
+     *
      * @param list<FieldError> $fieldErrors
      */
-    private function refuse(string $code, array $fieldErrors): CapabilityInvocation
+    private function refuse(string $code, array $fieldErrors, ?int $retryAfter = null): CapabilityInvocation
     {
         $problem = (new ProblemRenderer())->render(
-            new ProblemException($code, $fieldErrors),
+            new ProblemException($code, $fieldErrors, null, $retryAfter),
             'wp joos core ' . $this->key->toString(),
         );
         $output = $problem->toJson();

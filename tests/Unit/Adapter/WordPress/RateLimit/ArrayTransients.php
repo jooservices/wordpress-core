@@ -15,6 +15,9 @@ final class ArrayTransients implements TransientReader, TransientWriter
 {
     public mixed $stored = false;
 
+    /** Whether a write is kept, as a site whose store refuses one answers false. */
+    public bool $keepsWrites = true;
+
     /** @var array<array-key, mixed> the members of the last value written */
     public array $values = [];
 
@@ -31,6 +34,10 @@ final class ArrayTransients implements TransientReader, TransientWriter
 
     public function write(string $key, mixed $value, int $expiration): bool
     {
+        if (!$this->keepsWrites) {
+            return false;
+        }
+
         $this->byKey[$key] = $value;
         $this->values = is_array($value) ? $value : [];
         $this->written[] = ['key' => $key, 'value' => $this->values, 'expiration' => $expiration];

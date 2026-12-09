@@ -15,17 +15,27 @@ use RuntimeException;
  * not outlive the process would let every one of them through: the refusal that arrives
  * on the call after the limit is the proof that the count is shared. The users are this
  * test's own, because the limit is per caller and a budget spent here must not refuse
- * another test's administrator.
+ * another test's administrator. Each test that needs an exhausted budget spends its own
+ * caller's, so no test here depends on another having run first.
  */
 final class RateLimitTest extends TestCase
 {
     private const FLUSH_ROUTE = '/wp-json/joos/v1/capabilities/cache/flush/v1';
+
+    /**
+     * A dry run goes through the whole pipeline and changes nothing, so the limit is
+     * counted without a deployment switch and without emptying a cache thirty times.
+     */
+    private const DRY_FLUSH = ['group' => 'joos_module_state', 'dry_run' => true];
 
     /** @var array{id: int, login: string, password: string} */
     private static array $administrator;
 
     /** @var array{id: int, login: string, password: string} */
     private static array $otherAdministrator;
+
+    /** @var array{id: int, login: string, password: string} */
+    private static array $spender;
 
     private static string $baseUrl = '';
 
@@ -50,7 +60,12 @@ final class RateLimitTest extends TestCase
             require_once '/var/www/html/wp-content/plugins/jooservices-core/vendor/autoload.php';
             \JOOservices\Core\Adapter\WordPress\Activation::activate();
             $users = [];
-            foreach (['first' => 'administrator', 'second' => 'administrator'] as $name => $role) {
+            $roles = [
+                'first' => 'administrator',
+                'second' => 'administrator',
+                'third' => 'administrator',
+            ];
+            foreach ($roles as $name => $role) {
                 $login = 'joos142-' . $name . '-' . $run;
                 $id = wp_insert_user([
                     'user_login' => $login,
@@ -72,6 +87,7 @@ final class RateLimitTest extends TestCase
         );
         self::$administrator = $users['first'];
         self::$otherAdministrator = $users['second'];
+        self::$spender = $users['third'];
     }
 
     public static function tearDownAfterClass(): void
@@ -107,9 +123,15 @@ final class RateLimitTest extends TestCase
 
     public function testAC2TheRefusalSaysWhenToRetryAndCarriesNoResult(): void
     {
-        // The window of the test above is still running, so this caller is over the limit
-        // from its first call here.
-        $refused = $this->flush();
+        // This caller spends its own budget here, so the refusal is this test's own: it
+        // holds whether the whole class runs or only this method does.
+        for ($call = 1; $call <= CacheCapabilities::FLUSHES_A_WINDOW; ++$call) {
+            $answer = $this->post(self::FLUSH_ROUTE, self::DRY_FLUSH, self::$spender);
+
+            self::assertSame(403, $answer['status'], 'Call ' . $call . ': ' . (string) json_encode($answer['body']));
+        }
+
+        $refused = $this->post(self::FLUSH_ROUTE, self::DRY_FLUSH, self::$spender);
 
         self::assertSame(429, $refused['status'], (string) json_encode($refused['body']));
 
@@ -126,13 +148,10 @@ final class RateLimitTest extends TestCase
 
     public function testAC3AnotherCallerKeepsItsOwnBudget(): void
     {
-        // The first administrator is over the limit by now. A second one holds the same
-        // policy and the same capability, and still reaches the operation.
-        $answer = $this->post(
-            self::FLUSH_ROUTE,
-            ['group' => 'joos_module_state', 'dry_run' => true],
-            self::$otherAdministrator,
-        );
+        // A caller of its own, with the same policy and the same capability: it reaches
+        // the operation whatever another caller has spent, which is what per-caller
+        // counting means.
+        $answer = $this->post(self::FLUSH_ROUTE, self::DRY_FLUSH, self::$otherAdministrator);
 
         self::assertSame(403, $answer['status'], (string) json_encode($answer['body']));
         self::assertSame('joos.cache.flush_disabled', self::code($answer));
@@ -173,13 +192,7 @@ final class RateLimitTest extends TestCase
      */
     private function flush(): array
     {
-        // A dry run goes through the whole pipeline and changes nothing, so the limit is
-        // counted without a deployment switch and without emptying a cache ten times.
-        return $this->post(
-            self::FLUSH_ROUTE,
-            ['group' => 'joos_module_state', 'dry_run' => true],
-            self::$administrator,
-        );
+        return $this->post(self::FLUSH_ROUTE, self::DRY_FLUSH, self::$administrator);
     }
 
     /**

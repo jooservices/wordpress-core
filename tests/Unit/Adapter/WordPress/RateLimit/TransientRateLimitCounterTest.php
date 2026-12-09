@@ -100,6 +100,19 @@ final class TransientRateLimitCounterTest extends TestCase
         }
     }
 
+    public function testACallWhoseCountTheStoreDidNotKeepIsRefused(): void
+    {
+        // While writes are refused the count never advances, so admitting the call would
+        // leave the capability unlimited for as long as the store is failing.
+        $store = new ArrayTransients();
+        $store->keepsWrites = false;
+
+        $decision = (new TransientRateLimitCounter($store, $store))->hit('bucket', new RateLimit(30, 60));
+
+        self::assertFalse($decision->allowed, 'A reservation that was not stored must not admit the call.');
+        self::assertSame(60, $decision->retryAfterSeconds);
+    }
+
     public function testTwoCallersAreTwoCounters(): void
     {
         $store = new ArrayTransients();

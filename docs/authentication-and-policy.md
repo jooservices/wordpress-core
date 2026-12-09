@@ -126,10 +126,13 @@ The hint travels in the problem document rather than on a `Retry-After` header, 
 way REST does — a transport with no headers would otherwise have no way to pass it on.
 
 The window is fixed rather than sliding: the first call of a window starts it, and the window ends when the
-transient does. Two calls that arrive in the same instant can read the same count and write the same number
-back, so a burst at the edge of a window can let one call more through than the limit names. That is the
-trade for a counter that costs one read and one write instead of a lock, and it still turns a loop into a
-refusal within a window.
+transient does. The count is read and written without a lock, so calls that read the same count before any of
+them has written it are all judged against that count: requests running in parallel can exceed the limit by
+up to the number of them running at once, anywhere in the window and not only at its edge. An exact bound
+needs an atomic counter, which a site with no persistent object cache does not have. That is the trade for
+one read and one write, and a caller whose calls are recorded before the next one starts is refused for the
+rest of the window. A call whose count the site refuses to store is refused rather than admitted, because a
+call counted nowhere would otherwise lift the limit for as long as the store keeps failing.
 
 ## Retried writes
 

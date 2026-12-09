@@ -19,11 +19,15 @@ use JOOservices\Core\Transients\TransientWriter;
  * expires by itself, which is what the end of a window is.
  *
  * The window is fixed rather than sliding: the first call of a window starts it, and the
- * window ends when the transient does. Two calls that arrive at the same moment can both
- * read the same count and write the same number back, so a burst at the edge of a window
- * can let one call more through than the limit names. That is the trade for a counter
- * that costs one read and one write instead of a lock, and it still turns a loop into a
- * refusal within a window.
+ * window ends when the transient does.
+ *
+ * The count is read and written without a lock, so calls that read the same count before
+ * any of them has written it are all judged against that count: requests running in
+ * parallel can exceed the limit by up to the number of them running at once, anywhere in
+ * the window and not only at its edge. An exact bound needs an atomic counter, which a
+ * site with no persistent object cache does not have. This is the trade for one read and
+ * one write, and a caller whose calls are recorded before the next one starts is refused
+ * for the rest of the window.
  */
 final readonly class TransientRateLimitCounter implements RateLimitCounter
 {
@@ -44,7 +48,14 @@ final readonly class TransientRateLimitCounter implements RateLimitCounter
         $calls = $window['calls'] + 1;
         $remaining = max(1, $window['ends'] - $now);
 
-        $this->writer->write($key, ['calls' => $calls, 'ends' => $window['ends']], $remaining);
+        $reserved = $this->writer->write($key, ['calls' => $calls, 'ends' => $window['ends']], $remaining);
+
+        // A call whose count the site did not keep is counted nowhere, so admitting it
+        // would lift the limit entirely for as long as writes are refused — which is
+        // when a site can least afford a loop. It is refused instead.
+        if (!$reserved) {
+            return new RateLimitDecision(false, $remaining);
+        }
 
         return new RateLimitDecision($calls <= $limit->calls, $remaining);
     }
