@@ -42,6 +42,15 @@ export const client = (): CoreClient => {
     );
 };
 
+/** A client that acts as the holder of a token rather than as the account itself. */
+export const clientWithToken = (token: string): CoreClient => {
+    const site = fixture();
+
+    return new CoreClient(
+        new CoreTransport({ baseUrl: site.baseUrl, credentials: { kind: 'token', token } }),
+    );
+};
+
 /** Notes that a capability was called, and answers what it answered. */
 export const called = <T>(capability: string, answer: T): T => {
     exercised.add(capability);

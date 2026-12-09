@@ -78,8 +78,9 @@ import. The suite holds that rule by loading `dist` rather than the sources.
 
 | | |
 |---|---|
-| Every method runs | `clients/typescript/tests/capabilities.test.ts` calls all 27 and reads each answer as the type the client declares; a last test fails when a method of `CoreClient` was never called |
+| Every method runs | `clients/typescript/tests/capabilities.test.ts` calls every one of them and reads each answer as the type the client declares; a last test fails when a method of `CoreClient` was never called, so a capability cannot be added and left unexercised |
 | The quality layer works through the client | `tests/quality.test.ts` walks every page with the cursor the page before answered, writes against the validator a read reported and is refused with a stale one, and retries a write under one `Idempotency-Key` |
+| A token is used as a caller | the suite issues one scoped to `settings.get@v1`, reads with it, is refused `joos.token.out_of_scope` on a capability it does not name, revokes it, and is refused `joos.unauthenticated` on the very next request |
 | A wrong call does not compile | `tests/package.test.ts` compiles a deliberate type error on its own and requires the compiler to refuse it |
 | A broken client cannot merge | the CI job `TypeScript client (build, type-check and suite)` is in the quality gate |
 

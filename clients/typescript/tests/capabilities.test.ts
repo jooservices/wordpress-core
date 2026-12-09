@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CoreError } from '../dist/index.js';
-import { called, client, everyMethod, exercised, fixture } from './support.ts';
+import { called, client, clientWithToken, everyMethod, exercised, fixture } from './support.ts';
 
 const core = client();
 const site = fixture();
@@ -177,6 +177,49 @@ test('a refusal arrives as a CoreError carrying the problem document', async () 
             assert.equal(error.problem.code, 'joos.cache.flush_disabled');
             assert.equal(error.status, 403);
             exercised.add('cacheFlushV1');
+
+            return true;
+        },
+    );
+});
+
+test('tokens: issue one, use it inside its scope, and revoke it', async () => {
+    const issued = called(
+        'tokenIssueV1',
+        await core.tokenIssueV1({ label: 'The client suite', capabilities: ['settings.get@v1'] }),
+    );
+    assert.match(issued.token, /^[0-9a-f]{64}$/);
+    assert.deepEqual(issued.capabilities, ['settings.get@v1']);
+    assert.equal(issued.expires_at, null);
+
+    // The token acts as the account that issued it, narrowed to what it names.
+    const asToken = clientWithToken(issued.token);
+    const read = await asToken.settingsGetV1({ key: 'blogname' });
+    assert.equal(read.key, 'blogname');
+
+    // A capability the token does not name is refused although the account holds it.
+    await assert.rejects(
+        () => asToken.settingsListV1({ pageSize: 2 }),
+        (error: unknown) => {
+            assert.ok(error instanceof CoreError);
+            assert.equal(error.problem.code, 'joos.token.out_of_scope');
+            assert.equal(error.status, 403);
+
+            return true;
+        },
+    );
+
+    const revoked = called('tokenRevokeV1', await core.tokenRevokeV1({ id: issued.id }));
+    assert.equal(revoked.id, issued.id);
+    assert.equal(revoked.revoked, true);
+
+    // The revocation holds for the very next request the token makes.
+    await assert.rejects(
+        () => asToken.settingsGetV1({ key: 'blogname' }),
+        (error: unknown) => {
+            assert.ok(error instanceof CoreError);
+            assert.equal(error.problem.code, 'joos.unauthenticated');
+            assert.equal(error.status, 401);
 
             return true;
         },

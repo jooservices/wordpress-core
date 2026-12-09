@@ -396,6 +396,33 @@ export type CacheFlushV1Output = {
     })[];
 };
 
+/** The input of token.issue@v1. */
+export type TokenIssueV1Input = {
+    label: string;
+    capabilities: string[];
+    expires_in_days?: number;
+};
+
+/** What token.issue@v1 answers. */
+export type TokenIssueV1Output = {
+    id: number;
+    token: string;
+    label: string;
+    capabilities: string[];
+    expires_at: string | null;
+};
+
+/** The input of token.revoke@v1. */
+export type TokenRevokeV1Input = {
+    id: number;
+};
+
+/** What token.revoke@v1 answers. */
+export type TokenRevokeV1Output = {
+    id: number;
+    revoked: boolean;
+};
+
 /**
  * Every capability this Core registers, one method each.
  */
@@ -719,6 +746,30 @@ export class CoreClient {
         return this.transport.call<CacheFlushV1Output>({
             capability: 'cache.flush@v1',
             path: '/joos/v1/capabilities/cache/flush/v1',
+            method: 'POST',
+            query: false,
+            input,
+            request,
+        });
+    }
+
+    /** token.issue@v1 */
+    async tokenIssueV1(input: TokenIssueV1Input, request: CoreRequest = {}): Promise<TokenIssueV1Output> {
+        return this.transport.call<TokenIssueV1Output>({
+            capability: 'token.issue@v1',
+            path: '/joos/v1/capabilities/token/issue/v1',
+            method: 'POST',
+            query: false,
+            input,
+            request,
+        });
+    }
+
+    /** token.revoke@v1 */
+    async tokenRevokeV1(input: TokenRevokeV1Input, request: CoreRequest = {}): Promise<TokenRevokeV1Output> {
+        return this.transport.call<TokenRevokeV1Output>({
+            capability: 'token.revoke@v1',
+            path: '/joos/v1/capabilities/token/revoke/v1',
             method: 'POST',
             query: false,
             input,
