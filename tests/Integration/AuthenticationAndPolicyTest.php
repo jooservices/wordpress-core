@@ -160,7 +160,6 @@ final class AuthenticationAndPolicyTest extends TestCase
                         new \JOOservices\Core\Identity\TokenAuthenticator(
                             new \JOOservices\Core\Persistence\Repository\TokenRepository(
                                 new \JOOservices\Core\Adapter\WordPress\Persistence\WpdbDatabase($GLOBALS['wpdb']),
-                                new \JOOservices\Core\Adapter\WordPress\Persistence\WordPressCachePort(),
                             ),
                         ),
                     ),

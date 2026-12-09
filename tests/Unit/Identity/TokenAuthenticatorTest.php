@@ -61,17 +61,31 @@ final class TokenAuthenticatorTest extends TestCase
     public function testUsingATokenStampsTheRow(): void
     {
         // An operator reading the list has to be able to tell a token in use from one
-        // nobody ever presented.
+        // nobody ever presented. The statement has to be the write: the read by hash
+        // names last_used_at among its columns, so looking for the column alone would
+        // pass even if nothing stamped anything.
         $this->database->queuedRows = [$this->row()];
 
         $this->authenticator()->actorFor(self::PLAINTEXT);
 
-        $statements = array_map(static fn (array $s): string => (string) $s[0], $this->database->statements);
-
-        self::assertNotSame([], array_filter(
-            $statements,
-            static fn (string $sql): bool => str_contains($sql, 'last_used_at'),
+        $stamps = array_values(array_filter(
+            $this->database->statements,
+            static fn (array $statement): bool => str_contains((string) $statement[0], 'SET last_used_at'),
         ));
+
+        self::assertCount(1, $stamps);
+        self::assertSame(hash('sha256', self::PLAINTEXT), $stamps[0][1][1] ?? null);
+    }
+
+    public function testATokenWhoseRowHoldsNoExpiryAtAllDoesNotExpire(): void
+    {
+        // The column is nullable, and a site that wrote an empty string into it means
+        // the same thing a null does: this token was issued without an expiry.
+        $this->database->queuedRows = [['expires_at' => ''] + $this->row()];
+
+        $actor = $this->authenticator()->actorFor(self::PLAINTEXT);
+
+        self::assertSame(7, $actor->id);
     }
 
     public function testTheStoredHashIsTheOnlyThingAskedAbout(): void
@@ -155,7 +169,7 @@ final class TokenAuthenticatorTest extends TestCase
 
     private function authenticator(): TokenAuthenticator
     {
-        return new TokenAuthenticator(new TokenRepository($this->database, new ArrayCache()));
+        return new TokenAuthenticator(new TokenRepository($this->database));
     }
 
     /**

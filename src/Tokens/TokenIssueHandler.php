@@ -14,6 +14,7 @@ use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Capability\Registry\UnknownCapabilityException;
 use JOOservices\Core\Error\FieldError;
 use JOOservices\Core\Error\ProblemException;
+use JOOservices\Core\Identity\Actor;
 use JOOservices\Core\Identity\TokenAuthenticator;
 use JOOservices\Core\Identity\TokenScope;
 use JOOservices\Core\Persistence\Repository\TokenRepository;
@@ -28,6 +29,10 @@ use JOOservices\Core\Persistence\Repository\TokenRepository;
  * would be a way to hand on an account rather than to scope one. And every capability in
  * the scope has to be one this installation registers, because a token naming an
  * operation that does not exist is a token nobody can explain.
+ *
+ * A caller that presented a token issues inside that token's scope. Without that rule a
+ * token holding nothing but token.issue@v1 could mint one holding everything its account
+ * may do, which would make every scope exactly as narrow as the account.
  */
 final readonly class TokenIssueHandler implements CapabilityHandler
 {
@@ -53,6 +58,7 @@ final readonly class TokenIssueHandler implements CapabilityHandler
 
         $members = is_array($input) ? $input : [];
         $scope = $this->scope($members['capabilities'] ?? null);
+        self::withinTheCallersOwnScope($scope, $actor);
         $label = is_string($members['label'] ?? null) ? $members['label'] : '';
         $expiresAt = self::expiry($members['expires_in_days'] ?? null);
         $plaintext = bin2hex(random_bytes(self::BYTES));
@@ -128,6 +134,42 @@ final readonly class TokenIssueHandler implements CapabilityHandler
                 new FieldError('/capabilities', 'invalid', 'A token names at least one capability.'),
             ]);
         }
+    }
+
+    /**
+     * A token hands on what it holds and never more, so a caller that authenticated with
+     * one issues inside its scope. A caller that proved its identity another way — an
+     * application password, the cookie, WP-CLI — holds the account itself, and what it
+     * may hand out is bounded by the account's own rights, which the policy stage asks
+     * WordPress about on every call the token makes.
+     */
+    private static function withinTheCallersOwnScope(TokenScope $scope, Actor $actor): void
+    {
+        $held = $actor->scope;
+
+        if ($held === null) {
+            return;
+        }
+
+        $beyond = [];
+
+        foreach ($scope->capabilities as $capability) {
+            if (!$held->allows(CapabilityKey::fromString($capability))) {
+                $beyond[] = $capability;
+            }
+        }
+
+        if ($beyond === []) {
+            return;
+        }
+
+        throw new ProblemException('joos.token.out_of_scope', [
+            new FieldError(
+                '/capabilities',
+                'out_of_scope',
+                'This token may not hand on ' . implode(', ', $beyond) . '.',
+            ),
+        ]);
     }
 
     /**

@@ -10,6 +10,7 @@ use JOOservices\Core\Error\ProblemException;
 use JOOservices\Core\Identity\Actor;
 use JOOservices\Core\Identity\Mechanism;
 use JOOservices\Core\Identity\TokenAuthenticator;
+use JOOservices\Core\Identity\TokenScope;
 use JOOservices\Core\Persistence\Repository\TokenRepository;
 use JOOservices\Core\Tests\Unit\Capability\Pipeline\Fixtures\StaticCapabilityHandler;
 use JOOservices\Core\Tests\Unit\Capability\Pipeline\IdentityFixtures;
@@ -136,7 +137,7 @@ final class TokenIssueHandlerTest extends TestCase
     public function testADispatchWithNoCallerIssuesNothing(): void
     {
         $handler = new \JOOservices\Core\Tokens\TokenIssueHandler(
-            new TokenRepository($this->database, new ArrayCache()),
+            new TokenRepository($this->database),
             $this->registry(),
             new CallerUnderWay(),
         );
@@ -151,7 +152,7 @@ final class TokenIssueHandlerTest extends TestCase
         $caller = new CallerUnderWay();
         $caller->is(Actor::anonymous());
         $handler = new \JOOservices\Core\Tokens\TokenIssueHandler(
-            new TokenRepository($this->database, new ArrayCache()),
+            new TokenRepository($this->database),
             $this->registry(),
             $caller,
         );
@@ -223,10 +224,53 @@ final class TokenIssueHandlerTest extends TestCase
         }
     }
 
+    public function testATokenIssuesInsideItsOwnScopeAndNeverBeyondIt(): void
+    {
+        // A token holding nothing but the right to issue could otherwise mint one
+        // holding everything its account may do, which would make every scope exactly
+        // as narrow as the account.
+        $this->caller->is(Actor::byToken(7, new TokenScope(['token.issue@v1'])));
+
+        try {
+            $this->handler()->handle(['label' => 'Wider', 'capabilities' => ['profile.get@v1']]);
+            self::fail('A token handed on a capability it does not hold.');
+        } catch (ProblemException $refusal) {
+            self::assertSame('joos.token.out_of_scope', $refusal->problemCode());
+            self::assertSame('/capabilities', $refusal->fieldErrors()[0]->path());
+        }
+    }
+
+    public function testATokenMayHandOnWhatItHolds(): void
+    {
+        // Narrowing is the point of delegation: the child may hold any part of what the
+        // parent holds, which is how an integration passes on less than it has.
+        $this->caller->is(Actor::byToken(7, new TokenScope(['token.issue@v1', 'profile.get@v1'])));
+        $this->database->queuedRows = [['id' => '3']];
+
+        $answer = $this->handler()->handle(['label' => 'Narrower', 'capabilities' => ['profile.get@v1']]);
+
+        self::assertIsArray($answer);
+        self::assertSame(['profile.get@v1'], $answer['capabilities'] ?? null);
+    }
+
+    public function testACallerThatProvedItsIdentityWithoutATokenIsBoundedByItsAccount(): void
+    {
+        // An application password, the cookie and WP-CLI hold the account itself, so
+        // what they may hand out is what the account may do, and the policy stage asks
+        // WordPress about that on every call the token makes.
+        $this->caller->is(Actor::authenticated(7, Mechanism::APPLICATION_PASSWORD));
+        $this->database->queuedRows = [['id' => '3']];
+
+        $answer = $this->handler()->handle(['label' => 'From a password', 'capabilities' => ['profile.get@v1']]);
+
+        self::assertIsArray($answer);
+        self::assertSame(['profile.get@v1'], $answer['capabilities'] ?? null);
+    }
+
     private function handler(): \JOOservices\Core\Tokens\TokenIssueHandler
     {
         return new \JOOservices\Core\Tokens\TokenIssueHandler(
-            new TokenRepository($this->database, new ArrayCache()),
+            new TokenRepository($this->database),
             $this->registry(),
             $this->caller,
         );
@@ -247,6 +291,7 @@ final class TokenIssueHandlerTest extends TestCase
             }
         };
         $registry->register(IdentityFixtures::contract('manage_options'), $handlers);
+        $registry->register(IdentityFixtures::contract('exist', null, 'token.issue@v1'), $handlers);
 
         return $registry;
     }

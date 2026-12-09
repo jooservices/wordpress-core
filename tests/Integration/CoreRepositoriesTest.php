@@ -45,7 +45,7 @@ final class CoreRepositoriesTest extends TestCase
             $seen['auditByRequest'] = array_column($audit->byRequestId('req-1'), 'context');
             $seen['auditNoContext'] = array_column($audit->byRequestId('req-2'), 'context');
 
-            $tokens = new TokenRepository($database, $cache);
+            $tokens = new TokenRepository($database);
             $seen['tokenCreated'] = $tokens->create(str_repeat('a', 64), 'CI', 1, '["read"]');
             $seen['tokenDuplicate'] = $tokens->create(str_repeat('a', 64), 'CI', 1, '["read"]');
             $row = $tokens->findByHash(str_repeat('a', 64));

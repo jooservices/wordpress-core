@@ -119,7 +119,7 @@ final class TokenRevokeHandlerTest extends TestCase
     public function testADispatchWithNoCallerRevokesNothing(): void
     {
         $handler = new TokenRevokeHandler(
-            new TokenRepository($this->database, new ArrayCache()),
+            new TokenRepository($this->database),
             new CallerUnderWay(),
         );
 
@@ -132,7 +132,7 @@ final class TokenRevokeHandlerTest extends TestCase
     {
         $caller = new CallerUnderWay();
         $caller->is(Actor::anonymous());
-        $handler = new TokenRevokeHandler(new TokenRepository($this->database, new ArrayCache()), $caller);
+        $handler = new TokenRevokeHandler(new TokenRepository($this->database), $caller);
 
         $this->expectException(ProblemException::class);
 
@@ -141,6 +141,6 @@ final class TokenRevokeHandlerTest extends TestCase
 
     private function handler(): TokenRevokeHandler
     {
-        return new TokenRevokeHandler(new TokenRepository($this->database, new ArrayCache()), $this->caller);
+        return new TokenRevokeHandler(new TokenRepository($this->database), $this->caller);
     }
 }

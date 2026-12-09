@@ -4,19 +4,21 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Persistence\Repository;
 
-use JOOservices\Core\Persistence\Cache\CachePort;
 use JOOservices\Core\Persistence\Database;
 use JOOservices\Core\Persistence\Migration\CoreTables;
 
 /**
- * The one owner of joos_tokens. Only the hash of a token is ever stored. The read
- * by hash runs on every authenticated request, so it is cached, and every write
- * that changes a row drops its entry.
+ * The one owner of joos_tokens. Only the hash of a token is ever stored.
+ *
+ * Nothing here is cached, and that is a decision about revocation rather than about
+ * speed. A cached row would be filled by a read and dropped by a write, so a read that
+ * began before a revocation could write its entry after the revocation dropped it, and
+ * the row left behind would authenticate a token that is no longer valid. Revocation has
+ * to hold for every request that starts after it returns, so every read of a token goes
+ * to the database: one indexed lookup on the hash.
  */
 final class TokenRepository
 {
-    private const GROUP = 'joos_tokens';
-
     private const INSERT = 'INSERT IGNORE INTO %i (token_hash, label, account_id, scopes, expires_at, created_at)'
         . " VALUES (%s, %s, %d, %s, NULLIF(%s, ''), UTC_TIMESTAMP())";
 
@@ -30,7 +32,7 @@ final class TokenRepository
 
     private const MARK_USED = 'UPDATE %i SET last_used_at = UTC_TIMESTAMP() WHERE token_hash = %s';
 
-    public function __construct(private readonly Database $database, private readonly CachePort $cache)
+    public function __construct(private readonly Database $database)
     {
     }
 
@@ -47,7 +49,7 @@ final class TokenRepository
         string $scopes,
         string $expiresAt = '',
     ): bool {
-        $written = $this->database->execute(self::INSERT, [
+        return $this->database->execute(self::INSERT, [
             $this->database->table(CoreTables::TOKENS),
             $tokenHash,
             $label,
@@ -55,39 +57,21 @@ final class TokenRepository
             $scopes,
             $expiresAt,
         ]) === 1;
-
-        $this->cache->delete(self::GROUP, $tokenHash);
-
-        return $written;
     }
 
     /**
-     * The row for a token hash, served from the cache when it can be.
+     * The row for a token hash, read from the database on every call.
      *
      * @return array<string, string|null>|null
      */
     public function findByHash(string $tokenHash): ?array
     {
-        $cached = $this->cache->get(self::GROUP, $tokenHash);
-
-        if (is_array($cached)) {
-            /** @var array<string, string|null> $cached */
-            return $cached;
-        }
-
-        $row = $this->database->row(self::BY_HASH, [$this->database->table(CoreTables::TOKENS), $tokenHash]);
-
-        if ($row !== null) {
-            $this->cache->set(self::GROUP, $tokenHash, $row);
-        }
-
-        return $row;
+        return $this->database->row(self::BY_HASH, [$this->database->table(CoreTables::TOKENS), $tokenHash]);
     }
 
     /**
-     * The row with this identifier, or null when the site has no such token. The read is
-     * not cached: it answers an operator naming a token, not the authentication of every
-     * request, and a stale answer there would revoke the wrong row.
+     * The row with this identifier, or null when the site has no such token. It answers
+     * an operator naming a token to revoke.
      *
      * @return array<string, string|null>|null
      */
@@ -103,14 +87,10 @@ final class TokenRepository
      */
     public function revoke(string $tokenHash): bool
     {
-        $revoked = $this->database->execute(
+        return $this->database->execute(
             self::REVOKE,
             [$this->database->table(CoreTables::TOKENS), $tokenHash],
         ) === 1;
-
-        $this->cache->delete(self::GROUP, $tokenHash);
-
-        return $revoked;
     }
 
     /**
@@ -119,6 +99,5 @@ final class TokenRepository
     public function markUsed(string $tokenHash): void
     {
         $this->database->execute(self::MARK_USED, [$this->database->table(CoreTables::TOKENS), $tokenHash]);
-        $this->cache->delete(self::GROUP, $tokenHash);
     }
 }

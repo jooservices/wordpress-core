@@ -19,7 +19,7 @@
             "uniqueItems": true,
             "items": {
                 "type": "string",
-                "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*@v[1-9][0-9]*$"
+                "pattern": "^[a-z][a-z0-9]*([._-][a-z0-9]+)*@v[1-9][0-9]*$"
             },
             "description": "The capability keys this token may run, and nothing else."
         },

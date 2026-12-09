@@ -138,11 +138,10 @@ final class CoreServiceGraph
      * when an entry has gone stale. A group another plugin uses for its internals is
      * refused, so a caller cannot read those through Core.
      *
-     * The token cache is deliberately not here. TokenRepository caches a token row by
-     * the hash of the token, and it is read on every authenticated request, so exposing
-     * that group would let a caller read a credential record by its hash and write a
-     * forged one the next authentication would believe. No cache group that answers for
-     * a credential belongs on this list.
+     * No group that answers for a credential belongs on this list. Core keeps its tokens
+     * out of the cache altogether, so there is nothing to read there today; naming the
+     * token table's group here later would let a caller read a credential record by the
+     * hash of the token and write a forged one the next authentication would believe.
      *
      * @var list<string>
      */
@@ -595,7 +594,7 @@ final class CoreServiceGraph
                 new ServiceDefinition(
                     TokenRepository::class,
                     TokenRepository::class,
-                    [new ServiceReference(Database::class), new ServiceReference(CachePort::class)],
+                    [new ServiceReference(Database::class)],
                 ),
                 new ServiceDefinition(
                     IdempotencyRepository::class,

@@ -6,9 +6,8 @@ namespace JOOservices\Core\Tests\Unit\Cache;
 
 use JOOservices\Core\Cache\ExposedCacheGroups;
 use JOOservices\Core\Container\CoreServiceGraph;
-use JOOservices\Core\Persistence\Repository\TokenRepository;
+use JOOservices\Core\Persistence\Migration\CoreTables;
 use PHPUnit\Framework\TestCase;
-use ReflectionClass;
 
 /**
  * What Core itself puts on the cache allowlist.
@@ -23,17 +22,14 @@ final class ExposedCacheGroupsOfCoreTest extends TestCase
     public function testTheCacheGroupOfTheTokenRepositoryIsNotExposed(): void
     {
         $exposed = self::exposedGroups();
-        // Read from the repository rather than written out here, so renaming its group
-        // cannot quietly take it off this test's radar.
-        $tokens = (new ReflectionClass(TokenRepository::class))->getConstant('GROUP');
-
-        self::assertIsString($tokens);
+        // Read from the table declaration rather than written out here, so renaming the
+        // token table cannot quietly take its group off this test's radar.
         self::assertNotContains(
-            $tokens,
+            CoreTables::TOKENS,
             $exposed,
-            'The token cache holds a credential record keyed by the hash of the token, and it is'
-            . ' read on every authenticated request: exposing it would let a caller read one and'
-            . ' write a forged one.',
+            'A cache group named after the token table would hold a credential record keyed by'
+            . ' the hash of the token: exposing it would let a caller read one and write a'
+            . ' forged one the next authentication believes.',
         );
     }
 
