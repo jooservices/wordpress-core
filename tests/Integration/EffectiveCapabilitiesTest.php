@@ -99,6 +99,22 @@ final class EffectiveCapabilitiesTest extends TestCase
         }
     }
 
+    public function testAC2TheAnswerIsTheWholeSetAndNotJustASubsetOfIt(): void
+    {
+        // Asking WordPress only about the names the answer already holds would pass a
+        // reader that left a capability out. The candidates are collected from the user's
+        // own maps in the site, filtered by user_can, and the whole set is compared.
+        foreach ([self::$administrator, self::$subscriber] as $user) {
+            $expected = $this->whatWordPressGrants($user['id']);
+            $answered = array_keys($this->capabilitiesOf($this->get(self::ROUTE . '?user=' . $user['id'])));
+
+            sort($expected);
+            sort($answered);
+
+            self::assertSame($expected, $answered, 'The answer is not the set WordPress itself would honour.');
+        }
+    }
+
     public function testAC2ACapabilityTheAnswerLeavesOutIsOneWordPressAlsoRefuses(): void
     {
         $answer = $this->get(self::ROUTE . '?user=' . self::$subscriber['id']);
@@ -370,6 +386,43 @@ final class EffectiveCapabilitiesTest extends TestCase
 
         joos_result($out);
         PHP;
+    }
+
+    /**
+     * Every capability WordPress itself grants this user, collected in the site from the
+     * user's own maps and from the role maps behind them, and filtered by user_can. Role
+     * names live in those maps beside the capabilities, so they are taken out: they are
+     * not capabilities, which is the one thing the reader has to know.
+     *
+     * @return list<string>
+     */
+    private function whatWordPressGrants(int $userId): array
+    {
+        /** @var array{granted?: list<string>} $answer */
+        $answer = Site::evaluate('$id = ' . var_export($userId, true) . ";\n" . <<<'PHP'
+            $user = get_userdata($id);
+            $roles = $user->roles;
+            $names = array_keys($user->allcaps);
+            foreach ($roles as $slug) {
+                $role = get_role($slug);
+                $names = array_merge($names, $role === null ? [] : array_keys($role->capabilities));
+            }
+            // WordPress itself grants a few capabilities only through its own user_has_cap
+            // filters - install_languages, resume_plugins, resume_themes and
+            // view_site_health_checks - so a candidate list without them is incomplete
+            // before anything of Core is involved.
+            $filtered = apply_filters('user_has_cap', $user->allcaps, [], [], $user);
+            $names = array_merge($names, is_array($filtered) ? array_keys($filtered) : []);
+            $granted = [];
+            foreach (array_unique($names) as $name) {
+                if (!in_array($name, $roles, true) && user_can($user, $name)) {
+                    $granted[] = $name;
+                }
+            }
+            joos_result(['granted' => array_values($granted)]);
+            PHP);
+
+        return $answer['granted'] ?? [];
     }
 
     /**

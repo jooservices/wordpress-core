@@ -108,7 +108,9 @@ final readonly class WordPressCapabilities implements Capabilities
         // names to ask about: a filter may grant a capability only when it is the one
         // being checked, and such a grant is held even though this map says false.
         $filtered = \apply_filters('user_has_cap', $allcaps, [], [], \get_userdata($userId));
-        $names = array_keys($allcaps) + array_keys(is_array($filtered) ? $filtered : []);
+        // Merged by value, not by key: two lists added with + would keep the first one's
+        // entries and drop every name of the second that shares an index with it.
+        $names = array_merge(array_keys($allcaps), array_keys(is_array($filtered) ? $filtered : []));
         $sources = [];
 
         foreach (array_unique($names) as $capability) {

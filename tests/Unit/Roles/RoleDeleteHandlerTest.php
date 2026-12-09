@@ -111,6 +111,38 @@ final class RoleDeleteHandlerTest extends TestCase
         self::assertSame([], $roles->calls);
     }
 
+    public function testDeletingARoleDropsTheEffectiveAnswersItWasPartOf(): void
+    {
+        // Deleting a role takes capabilities away from everyone who held it, so an answer
+        // cached before the deletion would report what nobody can do any more.
+        $cache = new EffectiveCapabilitiesCache(new RecordingCachePort());
+        $cache->remember(7, ['read' => 'role']);
+        $roles = new InMemoryRoles(['editor' => new Role('editor', 'Editor', ['edit_posts' => true])]);
+
+        self::handler($roles, $cache)->handle(['slug' => 'editor']);
+
+        self::assertNull($cache->lookup(7));
+    }
+
+    public function testARefusedDeletionLeavesTheAnswersAsTheyWere(): void
+    {
+        // Nothing changed, so throwing the answers away would only make the next read
+        // recompute for no reason.
+        $cache = new EffectiveCapabilitiesCache(new RecordingCachePort());
+        $cache->remember(7, ['read' => 'role']);
+        $roles = new InMemoryRoles(
+            ['editor' => new Role('editor', 'Editor', ['edit_posts' => true])],
+            ['editor' => [1]],
+        );
+
+        try {
+            self::handler($roles, $cache)->handle(['slug' => 'editor']);
+            self::fail('A role users still hold was deleted with no destination named.');
+        } catch (ProblemException) {
+            self::assertSame(['read' => 'role'], $cache->lookup(7));
+        }
+    }
+
     public function testARoleThatDoesNotExistIsNotFound(): void
     {
         $roles = $this->site();
@@ -149,8 +181,10 @@ final class RoleDeleteHandlerTest extends TestCase
     /**
      * The handler over a cache of its own, so each case starts with nothing remembered.
      */
-    private static function handler(InMemoryRoles $roles): RoleDeleteHandler
+    private static function handler(InMemoryRoles $roles, ?EffectiveCapabilitiesCache $cache = null): RoleDeleteHandler
     {
-        return new RoleDeleteHandler($roles, new EffectiveCapabilitiesCache(new RecordingCachePort()));
+        return $cache === null
+            ? new RoleDeleteHandler($roles, new EffectiveCapabilitiesCache(new RecordingCachePort()))
+            : new RoleDeleteHandler($roles, $cache);
     }
 }

@@ -53,8 +53,36 @@ final class RoleUpdateHandlerTest extends TestCase
     /**
      * The handler over a cache of its own, so each case starts with nothing remembered.
      */
-    private static function handler(InMemoryRoles $roles): RoleUpdateHandler
+    public function testReplacingTheCapabilitiesDropsTheEffectiveAnswers(): void
     {
-        return new RoleUpdateHandler($roles, new EffectiveCapabilitiesCache(new RecordingCachePort()));
+        // The map it replaces is what everyone holding the role could do, so an answer
+        // cached before the write would report the capabilities it just took away.
+        $cache = new EffectiveCapabilitiesCache(new RecordingCachePort());
+        $cache->remember(7, ['edit_posts' => 'role']);
+        $roles = new InMemoryRoles(['editor' => new Role('editor', 'Editor', ['edit_posts' => true])]);
+
+        self::handler($roles, $cache)->handle(['slug' => 'editor', 'capabilities' => ['read' => true]]);
+
+        self::assertNull($cache->lookup(7));
+    }
+
+    public function testARefusedUpdateLeavesTheAnswersAsTheyWere(): void
+    {
+        $cache = new EffectiveCapabilitiesCache(new RecordingCachePort());
+        $cache->remember(7, ['edit_posts' => 'role']);
+
+        try {
+            self::handler(new InMemoryRoles(), $cache)->handle(['slug' => 'ghost', 'name' => 'Ghost']);
+            self::fail('A role the site does not have was updated.');
+        } catch (ProblemException) {
+            self::assertSame(['edit_posts' => 'role'], $cache->lookup(7));
+        }
+    }
+
+    private static function handler(InMemoryRoles $roles, ?EffectiveCapabilitiesCache $cache = null): RoleUpdateHandler
+    {
+        return $cache === null
+            ? new RoleUpdateHandler($roles, new EffectiveCapabilitiesCache(new RecordingCachePort()))
+            : new RoleUpdateHandler($roles, $cache);
     }
 }
