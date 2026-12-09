@@ -51,9 +51,8 @@ final class CoreRepositoriesTest extends TestCase
             $row = $tokens->findByHash(str_repeat('a', 64));
             $seen['tokenExpiry'] = $row === null ? 'missing' : ($row['expires_at'] ?? 'null');
             $tokens->findByHash(str_repeat('a', 64));
-            $seen['tokenCached'] = $cache->get('joos_tokens', str_repeat('a', 64)) !== null;
+            $seen['tokenNeverCached'] = $cache->get('joos_tokens', str_repeat('a', 64)) === null;
             $seen['tokenRevoked'] = $tokens->revoke(str_repeat('a', 64));
-            $seen['tokenDroppedOnWrite'] = $cache->get('joos_tokens', str_repeat('a', 64)) === null;
             $seen['tokenAfterRevoke'] = $tokens->findByHash(str_repeat('a', 64))['revoked_at'] !== null;
             $seen['tokenRevokedTwice'] = $tokens->revoke(str_repeat('a', 64));
             $seen['tokenUnknown'] = $tokens->findByHash(str_repeat('b', 64));
@@ -113,14 +112,15 @@ final class CoreRepositoriesTest extends TestCase
         self::assertSame([null], self::$seen['auditNoContext']);
     }
 
-    public function testATokenIsCachedAndTheCacheIsDroppedByEveryWriteThatChangesIt(): void
+    public function testATokenIsNeverCachedAndARevocationIsReadBackAtOnce(): void
     {
         self::assertTrue(self::$seen['tokenCreated']);
         self::assertFalse(self::$seen['tokenDuplicate']);
         self::assertSame('null', self::$seen['tokenExpiry']);
-        self::assertTrue(self::$seen['tokenCached']);
+        // Two reads on a real site leave nothing behind, so no read can answer a row
+        // that a revocation has already replaced.
+        self::assertTrue(self::$seen['tokenNeverCached']);
         self::assertTrue(self::$seen['tokenRevoked']);
-        self::assertTrue(self::$seen['tokenDroppedOnWrite']);
         self::assertTrue(self::$seen['tokenAfterRevoke']);
         self::assertFalse(self::$seen['tokenRevokedTwice']);
         self::assertNull(self::$seen['tokenUnknown']);
