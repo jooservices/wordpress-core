@@ -113,6 +113,21 @@ final class ModuleListTest extends TestCase
 
     public function testAC4ItWalksEveryPageWithTheCursorThePageBeforeAnswered(): void
     {
+        // The bound comes from what this site holds rather than from a number written
+        // here: tools/with-disposable-site reuses a site that is already up, and its
+        // module table keeps whatever earlier runs recorded.
+        $all = $this->get(self::ROUTE . '?pageSize=100', self::$administrator);
+        self::assertSame(200, $all['status'], (string) json_encode($all['body']));
+        $data = $all['body']['data'] ?? null;
+        self::assertIsArray($data);
+        $items = $data['items'] ?? null;
+        self::assertIsArray($items);
+        self::assertArrayHasKey('next', $data);
+        self::assertNull($data['next'], 'This site holds more than one page of 100 modules.');
+        // Held before the walk, because the loop below reassigns $items page by page.
+        $total = count($items);
+        $cap = $total + 2;
+
         $seen = [];
         $cursor = null;
         $pages = 0;
@@ -142,11 +157,12 @@ final class ModuleListTest extends TestCase
             $cursor = $data['next'] ?? null;
             self::assertTrue($cursor === null || is_string($cursor));
             ++$pages;
-        } while (is_string($cursor) && $pages < 20);
+        } while (is_string($cursor) && $pages < $cap);
 
-        // Every module exactly once, and the walk ended because next was null rather
-        // than because the safety cap stopped it.
-        self::assertLessThan(20, $pages);
+        // Every module exactly once, and the walk ended because the cursor ran out
+        // rather than because the safety bound stopped it.
+        self::assertNull($cursor);
+        self::assertSame($total, count($seen));
         self::assertSame(count($seen), count(array_unique($seen)));
         self::assertContains('joos196-orders', $seen);
         self::assertContains('joos196-billing', $seen);

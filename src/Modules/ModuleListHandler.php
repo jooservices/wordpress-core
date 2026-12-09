@@ -44,11 +44,23 @@ final readonly class ModuleListHandler implements CapabilityHandler
 
         $after = $this->after($input);
         $limit = $this->limit($input);
-        // The repository answers every row in module order, which is the order the
-        // cursor below walks: the module name is what a page stops at.
+        // The order is decided here and not in SQL. The database sorts by its own
+        // collation — utf8mb4_unicode_ci puts a_b before a-b — while the cursor below
+        // compares the names byte by byte, and two modules whose names differ only in
+        // that way would make a page skip one of them. One comparison, used for both
+        // the order and the cursor, is what makes the walk complete.
+        $rows = $this->modules->all();
+        usort(
+            $rows,
+            static fn (array $first, array $second): int => strcmp(
+                self::text($first[self::MODULE] ?? null),
+                self::text($second[self::MODULE] ?? null),
+            ),
+        );
         $remaining = array_values(array_filter(
-            $this->modules->all(),
-            static fn (array $row): bool => $after === null || self::text($row[self::MODULE] ?? null) > $after,
+            $rows,
+            static fn (array $row): bool => $after === null
+                || strcmp(self::text($row[self::MODULE] ?? null), $after) > 0,
         ));
         $page = array_slice($remaining, 0, $limit);
         $items = [];

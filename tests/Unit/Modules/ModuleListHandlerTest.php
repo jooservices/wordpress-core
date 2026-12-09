@@ -31,21 +31,23 @@ final class ModuleListHandlerTest extends TestCase
                 'updated_at' => '2026-12-09 11:00:00'],
         ])->handle([PagedExecution::AFTER => null, PagedExecution::LIMIT => 10]);
 
+        // In module order, whatever order the rows arrived in: the order is this
+        // handler's and not the database collation's, because the cursor walks it.
         self::assertSame([
             PagedExecution::ITEMS => [
-                [
-                    'module' => 'orders',
-                    'state' => 'active',
-                    'version' => '1.2.0',
-                    'message' => null,
-                    'updated_at' => '2026-12-09 10:00:00',
-                ],
                 [
                     'module' => 'billing',
                     'state' => 'failed',
                     'version' => '0.9.0',
                     'message' => 'Its manifest names a Core range this site is outside of.',
                     'updated_at' => '2026-12-09 11:00:00',
+                ],
+                [
+                    'module' => 'orders',
+                    'state' => 'active',
+                    'version' => '1.2.0',
+                    'message' => null,
+                    'updated_at' => '2026-12-09 10:00:00',
                 ],
             ],
             PagedExecution::NEXT => null,
@@ -114,14 +116,68 @@ final class ModuleListHandlerTest extends TestCase
         ], $answer);
     }
 
-    public function testARowWithNoModuleNameAtAllIsAnsweredAsAnEmptyName(): void
+    public function testARowWithNoModuleNameAtAllIsListedAsAnEmptyName(): void
+    {
+        $answer = $this->handler([['state' => 'active']])
+            ->handle([PagedExecution::AFTER => null, PagedExecution::LIMIT => 10]);
+
+        self::assertSame([
+            PagedExecution::ITEMS => [[
+                'module' => '',
+                'state' => 'active',
+                'version' => '',
+                'message' => null,
+                'updated_at' => null,
+            ]],
+            PagedExecution::NEXT => null,
+        ], $answer);
+    }
+
+    public function testARowBeforeTheCursorIsLeftBehindRatherThanRepeated(): void
     {
         $answer = $this->handler([['state' => 'active']])
             ->handle([PagedExecution::AFTER => 'alpha', PagedExecution::LIMIT => 10]);
 
-        // '' is not greater than 'alpha', so the cursor leaves it behind rather than
+        // '' sorts before 'alpha', so the cursor leaves it behind rather than
         // answering the same row on every page.
         self::assertSame([PagedExecution::ITEMS => [], PagedExecution::NEXT => null], $answer);
+    }
+
+    public function testAPageIsWalkedByTheSameComparisonItIsOrderedBy(): void
+    {
+        // A database sorts by its collation: utf8mb4_unicode_ci puts a_b before a-b,
+        // while a cursor compares byte by byte. With two names that differ only there,
+        // a page built on one order and filtered by the other would skip one of them.
+        $rows = [
+            ['module' => 'joos_b', 'state' => 'active', 'version' => '1.0.0', 'message' => null, 'updated_at' => null],
+            ['module' => 'joos-b', 'state' => 'active', 'version' => '1.0.0', 'message' => null, 'updated_at' => null],
+        ];
+        $seen = [];
+        $after = null;
+
+        for ($page = 0; $page < 4; ++$page) {
+            $answer = $this->handler($rows)->handle([PagedExecution::AFTER => $after, PagedExecution::LIMIT => 1]);
+            self::assertIsArray($answer);
+            $items = $answer[PagedExecution::ITEMS] ?? null;
+            self::assertIsArray($items);
+
+            foreach ($items as $item) {
+                self::assertIsArray($item);
+                $module = $item['module'] ?? null;
+                self::assertIsString($module);
+                $seen[] = $module;
+            }
+
+            $after = $answer[PagedExecution::NEXT] ?? null;
+
+            if ($after === null) {
+                break;
+            }
+
+            self::assertIsString($after);
+        }
+
+        self::assertSame(['joos-b', 'joos_b'], $seen);
     }
 
     public function testADispatchWithoutThePagingLayerIsRefused(): void

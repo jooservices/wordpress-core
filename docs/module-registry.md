@@ -66,7 +66,8 @@ failed module is reported with the reason the lifecycle wrote.
 |---|---|
 | Policy | `activate_plugins`, which is what WordPress itself requires to read the plugins screen |
 | Side effect | `PURE`: it reads the table and touches no module |
-| Paging | by cursor, 20 rows by default and 100 at most, in module order — the cursor is the module a page stopped at |
+| Paging | by cursor, 20 rows by default and 100 at most, in module order. A caller sends back the opaque `next` the page before answered: the paging layer signs and encodes the module a page stopped at, so the value is not a module name and cannot be built by hand |
+| Ordering | decided in PHP, byte by byte, and not by the database's collation: a collation that sorts `a_b` before `a-b` would disagree with the cursor and a page would skip one of the two |
 | Exposure | REST, Abilities and WP-CLI, like every other read |
 | Odd rows | a row the site wrote without a state or a version is still listed, with the missing text answered as empty: a listing that refused one odd row would hide every other module |
 
