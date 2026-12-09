@@ -1,0 +1,33 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/cache/flush-output.json",
+    "title": "cache.flush output",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["dry_run", "groups"],
+    "properties": {
+        "dry_run": {
+            "type": "boolean",
+            "description": "True when nothing was flushed and this is only what would have been flushed."
+        },
+        "groups": {
+            "type": "array",
+            "description": "The groups that were, or would have been, flushed, one row each.",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["group", "count"],
+                "properties": {
+                    "group": {
+                        "type": "string",
+                        "description": "The group that was, or would have been, flushed."
+                    },
+                    "count": {
+                        "type": ["integer", "null"],
+                        "description": "How many entries the flush removed. Null, because the object cache offers no enumeration, so Core cannot count what a group holds and refuses to guess."
+                    }
+                }
+            }
+        }
+    }
+}

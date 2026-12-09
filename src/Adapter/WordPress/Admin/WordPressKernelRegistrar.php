@@ -17,6 +17,9 @@ use JOOservices\Core\Capability\Registry\CapabilityRegistry;
 use JOOservices\Core\Capability\Registry\CoreCapabilities;
 use JOOservices\Core\Capability\Schema\SchemaLoader;
 use JOOservices\Core\Identity\PolicyAuthority;
+use JOOservices\Core\Meta\CoreMetaKeys;
+use JOOservices\Core\Meta\MetaKeyRegistrar;
+use JOOservices\Core\Meta\MetaKeySchemas;
 use JOOservices\Core\Roles\EffectiveCapabilitiesCache;
 use LogicException;
 use JOOservices\Core\Kernel\KernelBootRegistrar;
@@ -37,6 +40,8 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
         private readonly SchemaLoader $schemas,
         private readonly CapabilityDispatcher $dispatcher,
         private readonly PolicyAuthority $authority,
+        private readonly MetaKeySchemas $metaKeys,
+        private readonly MetaKeyRegistrar $metaRegistrar,
         private readonly EffectiveCapabilitiesCache $effectiveCapabilities,
     ) {
     }
@@ -53,6 +58,7 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
         // that throws must not stop Core answering, and before any surface is wired,
         // because each surface generates itself from what the registry holds then.
         CoreCapabilities::registerInto($this->registry, $container);
+        $this->registerCoreMetaKeys();
         (new WordPressModuleBoot())->boot($container);
 
         PendingMigrationNotice::registerOnSite();
@@ -75,5 +81,18 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
             $this->authority,
             $this->dispatcher,
         ))->listen();
+    }
+
+    /**
+     * Registers Core's own declared meta keys, so they are validated and appear as
+     * registered in meta.list even when no module is installed. They are filled into the
+     * shared schema registry and handed to the platform registrar together.
+     */
+    private function registerCoreMetaKeys(): void
+    {
+        foreach (CoreMetaKeys::declared() as $declaration) {
+            $this->metaKeys->register($declaration);
+            $this->metaRegistrar->register($declaration);
+        }
     }
 }

@@ -82,6 +82,11 @@ final class Catalogue
             'status' => 409,
             'detail' => 'The module claims a table another owner already holds.',
         ],
+        'joos.module.schedule_collision' => [
+            'title' => 'Schedule already claimed',
+            'status' => 409,
+            'detail' => 'The module declares a cron interval another owner already declared.',
+        ],
         'joos.module.malformed' => [
             'title' => 'Malformed module manifest',
             'status' => 422,
@@ -167,6 +172,11 @@ final class Catalogue
             'status' => 500,
             'detail' => 'The site refused to remove the meta the object held.',
         ],
+        'joos.meta.schema_unusable' => [
+            'title' => 'Declared meta schema cannot be used',
+            'status' => 500,
+            'detail' => 'The schema declared for this meta key cannot judge a value; the write was not attempted.',
+        ],
         'joos.cache.not_exposed' => [
             'title' => 'Cache group not exposed',
             'status' => 403,
@@ -176,6 +186,16 @@ final class Catalogue
             'title' => 'Precondition cannot be evaluated',
             'status' => 412,
             'detail' => 'This operation cannot compare the state your If-Match names, so it was not performed.',
+        ],
+        'joos.cache.flush_disabled' => [
+            'title' => 'Cache flushing is disabled',
+            'status' => 403,
+            'detail' => 'cache.flush is off until the site defines JOOS_CACHE_FLUSH as true.',
+        ],
+        'joos.module.meta_collision' => [
+            'title' => 'Meta key already claimed',
+            'status' => 409,
+            'detail' => 'The module declares a meta key for an object type another owner already holds.',
         ],
     ];
 

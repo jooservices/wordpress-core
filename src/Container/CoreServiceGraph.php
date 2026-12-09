@@ -8,6 +8,8 @@ use JOOservices\Core\Audit\AuditLog;
 use JOOservices\Core\Audit\PersistentAuditStage;
 use JOOservices\Core\Audit\Redactor;
 use JOOservices\Core\Cache\CacheDeleteHandler;
+use JOOservices\Core\Cache\CacheFlushHandler;
+use JOOservices\Core\Cache\FlushSwitch;
 use JOOservices\Core\Cache\CacheGetHandler;
 use JOOservices\Core\Cache\CacheSetHandler;
 use JOOservices\Core\Cache\ExposedCacheGroups;
@@ -40,6 +42,8 @@ use JOOservices\Core\Kernel\KernelBootRegistrar;
 use JOOservices\Core\Meta\MetaDeleteHandler;
 use JOOservices\Core\Meta\MetaGetHandler;
 use JOOservices\Core\Meta\MetaKeyPolicy;
+use JOOservices\Core\Meta\MetaKeyRegistrar;
+use JOOservices\Core\Meta\MetaKeySchemas;
 use JOOservices\Core\Meta\MetaListHandler;
 use JOOservices\Core\Meta\MetaReader;
 use JOOservices\Core\Meta\MetaSetHandler;
@@ -60,6 +64,7 @@ use JOOservices\Core\Roles\RoleDeleteHandler;
 use JOOservices\Core\Roles\RoleGetHandler;
 use JOOservices\Core\Roles\RoleUpdateHandler;
 use JOOservices\Core\Roles\Roles;
+use JOOservices\Core\Schedule\DeclaredIntervals;
 use JOOservices\Core\Schedule\ScheduleCreateHandler;
 use JOOservices\Core\Schedule\ScheduleDeleteHandler;
 use JOOservices\Core\Schedule\ScheduleGetHandler;
@@ -186,7 +191,11 @@ final class CoreServiceGraph
                 new ServiceDefinition(
                     ValidationStage::class,
                     SchemaValidation::class,
-                    [new ServiceReference(SchemaLoader::class), new ServiceReference(SchemaValidator::class)],
+                    [
+                        new ServiceReference(SchemaLoader::class),
+                        new ServiceReference(SchemaValidator::class),
+                        new ServiceReference(MetaKeySchemas::class),
+                    ],
                 ),
                 new ServiceDefinition(
                     PolicyStage::class,
@@ -374,6 +383,9 @@ final class CoreServiceGraph
                     ],
                 ),
                 new ServiceDefinition(Clock::class, 'JOOservices\\Core\\Adapter\\WordPress\\Schedule\\SystemClock'),
+                // One registry for the site: the modules fill it while they boot and
+                // WordPress reads it when it builds its list of schedules.
+                new ServiceDefinition(DeclaredIntervals::class, DeclaredIntervals::class),
                 new ServiceDefinition(
                     ScheduledEvents::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Schedule\\WordPressScheduledEvents',
@@ -448,6 +460,11 @@ final class CoreServiceGraph
                 ),
                 self::capabilityChange(CapabilityChangeHandler::GRANT),
                 self::capabilityChange(CapabilityChangeHandler::REVOKE),
+                new ServiceDefinition(MetaKeySchemas::class, MetaKeySchemas::class),
+                new ServiceDefinition(
+                    MetaKeyRegistrar::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Meta\\WordPressMetaKeyRegistrar',
+                ),
                 new ServiceDefinition(
                     MetaReader::class,
                     'JOOservices\\Core\\Adapter\\WordPress\\Meta\\WordPressMetaReader',
@@ -537,6 +554,21 @@ final class CoreServiceGraph
                         new ServiceReference(CachePort::class),
                     ],
                 ),
+                // The deployment's own answer, read from the site when it is asked, so an
+                // operator turns flushing on in wp-config.php rather than in Core.
+                new ServiceDefinition(
+                    FlushSwitch::class,
+                    'JOOservices\\Core\\Adapter\\WordPress\\Cache\\WordPressFlushSwitch',
+                ),
+                new ServiceDefinition(
+                    CacheFlushHandler::class,
+                    CacheFlushHandler::class,
+                    [
+                        new ServiceReference(ExposedCacheGroups::class),
+                        new ServiceReference(FlushSwitch::class),
+                        new ServiceReference(CachePort::class),
+                    ],
+                ),
                 new ServiceDefinition(
                     AuditRepository::class,
                     AuditRepository::class,
@@ -575,6 +607,8 @@ final class CoreServiceGraph
                         new ServiceReference(SchemaLoader::class),
                         new ServiceReference(CapabilityDispatcher::class),
                         new ServiceReference(PolicyAuthority::class),
+                        new ServiceReference(MetaKeySchemas::class),
+                        new ServiceReference(MetaKeyRegistrar::class),
                         new ServiceReference(EffectiveCapabilitiesCache::class),
                     ],
                 ),

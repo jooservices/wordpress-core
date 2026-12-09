@@ -6,14 +6,18 @@ namespace JOOservices\Core\Capability\Pipeline;
 
 use JOOservices\Core\Capability\Schema\SchemaLoader;
 use JOOservices\Core\Capability\Schema\SchemaValidator;
+use JOOservices\Core\Capability\Schema\Violation;
 use JOOservices\Core\Error\FieldError;
+use JOOservices\Core\Meta\MetaKeySchemas;
 use stdClass;
+use Throwable;
 
 final class SchemaValidation implements ValidationStage
 {
     public function __construct(
         private readonly SchemaLoader $schemas,
         private readonly SchemaValidator $validator,
+        private readonly ?MetaKeySchemas $metaKeys = null,
     ) {
     }
 
@@ -21,6 +25,21 @@ final class SchemaValidation implements ValidationStage
     {
         $schema = $this->schemas->load($context->capability->inputSchema->fileName);
         $violations = $this->validator->validate($this->payload($context), $schema);
+
+        // A declared meta value schema only further constrains an input that already
+        // satisfied the capability's own schema, so the caller fixes the envelope first
+        // and is never shown a value refusal that depends on a key the schema refused.
+        if ($violations === []) {
+            try {
+                $violations = $this->declaredValueViolations($context);
+            } catch (Throwable) {
+                // The schema library cannot use the document the key's owner declared,
+                // at the top level or in a subschema it only parses now. The caller's
+                // value was never judged, so it is not refused as a field: the site has
+                // a declaration to correct, and the answer says exactly that.
+                return PipelineResponse::refusal('joos.meta.schema_unusable');
+            }
+        }
 
         if ($violations === []) {
             return null;
@@ -33,6 +52,61 @@ final class SchemaValidation implements ValidationStage
         }
 
         return PipelineResponse::refusal('joos.validation_failed', $fieldErrors);
+    }
+
+    /**
+     * The value violations a declared meta key contributes for a meta.set, judged by the
+     * same validator against the schema the key's owner declared. The pointer is rewritten
+     * so a failure inside the value lands under "/value", the field the caller named.
+     *
+     * @return list<Violation>
+     */
+    private function declaredValueViolations(PipelineContext $context): array
+    {
+        if ($this->metaKeys === null || $context->capability->key->name !== 'meta.set') {
+            return [];
+        }
+
+        $input = $this->payload($context);
+
+        if (!is_array($input)) {
+            return [];
+        }
+
+        $objectType = $input['object_type'] ?? null;
+        $key = $input['key'] ?? null;
+
+        if (!is_string($objectType) || !is_string($key)) {
+            return [];
+        }
+
+        $declared = $this->metaKeys->schemaFor($objectType, $key);
+
+        if ($declared === null) {
+            return [];
+        }
+
+        $value = array_key_exists('value', $input) ? $input['value'] : null;
+        $schema = $this->schemas->compileInline($declared, self::declaredMetaUri($objectType, $key));
+
+        return array_values(array_map(
+            static fn (Violation $violation): Violation => new Violation(
+                $violation->pointer === '' ? '/value' : '/value' . $violation->pointer,
+                $violation->message,
+            ),
+            $this->validator->validate($value, $schema),
+        ));
+    }
+
+    /**
+     * The name the declared schema is compiled under. Both segments are encoded,
+     * because a meta key is any string WordPress accepts: a "#" in it would otherwise
+     * become a URI fragment, and a root schema id with a fragment is refused by the
+     * schema library, so a conforming write would answer with a fault.
+     */
+    private static function declaredMetaUri(string $objectType, string $key): string
+    {
+        return 'declared-meta/' . rawurlencode($objectType) . '/' . rawurlencode($key) . '.json';
     }
 
     /**

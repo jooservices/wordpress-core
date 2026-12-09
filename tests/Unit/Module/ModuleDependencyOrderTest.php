@@ -127,7 +127,7 @@ final class ModuleDependencyOrderTest extends TestCase
         $manifests = [];
 
         foreach ($graph as $key => $modules) {
-            $manifests[] = new ModuleManifest((string) $key, '1.0.0', '*', '^8.3', [], [], $modules);
+            $manifests[] = new ModuleManifest((string) $key, '1.0.0', '*', '^8.3', [], [], $modules, []);
         }
 
         return (new ModuleDependencyOrder())->plan($manifests);

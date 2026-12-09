@@ -19,6 +19,10 @@ final class ManifestException extends RuntimeException
 
     public const CODE_TABLE_COLLISION = 'joos.module.table_collision';
 
+    public const CODE_META_COLLISION = 'joos.module.meta_collision';
+
+    public const CODE_SCHEDULE_COLLISION = 'joos.module.schedule_collision';
+
     public const CODE_MALFORMED = 'joos.module.malformed';
 
     public const CORE_RANGE = 'Core range "%s" does not match the running Core %s.';
@@ -26,6 +30,10 @@ final class ManifestException extends RuntimeException
     public const CAPABILITY_COLLISION = 'Capability "%s" is already owned by "%s"; "%s" cannot claim it.';
 
     public const TABLE_COLLISION = 'Table "%s" is already owned by "%s"; "%s" cannot claim it.';
+
+    public const META_COLLISION = 'Meta key "%s" for "%s" is already owned by "%s"; "%s" cannot claim it.';
+
+    public const SCHEDULE_COLLISION = 'Schedule "%s" is already owned by "%s"; "%s" cannot claim it.';
 
     public const FIELD_REQUIRED = 'Manifest field "%s" is required.';
 
@@ -50,6 +58,8 @@ final class ManifestException extends RuntimeException
         'core range' => [self::CODE_CORE_RANGE, self::CORE_RANGE],
         'capability collision' => [self::CODE_CAPABILITY_COLLISION, self::CAPABILITY_COLLISION],
         'table collision' => [self::CODE_TABLE_COLLISION, self::TABLE_COLLISION],
+        'meta collision' => [self::CODE_META_COLLISION, self::META_COLLISION],
+        'schedule collision' => [self::CODE_SCHEDULE_COLLISION, self::SCHEDULE_COLLISION],
         'required field' => [self::CODE_MALFORMED, self::FIELD_REQUIRED],
         'wrong type' => [self::CODE_MALFORMED, self::FIELD_TYPE],
         'empty field' => [self::CODE_MALFORMED, self::FIELD_EMPTY],

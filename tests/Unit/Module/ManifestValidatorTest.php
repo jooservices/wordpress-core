@@ -541,6 +541,173 @@ final class ManifestValidatorTest extends TestCase
         return ClaimLedger::core()->withModule($manifest);
     }
 
+    public function testAC1AModuleDeclaresAMetaKeyWithItsObjectTypeCardinalityAndSchema(): void
+    {
+        $payload = $this->payload();
+        $payload['owns']['meta'] = [[
+            'key' => 'invoice_total',
+            'object_type' => 'post',
+            'single' => true,
+            'schema' => ['type' => 'integer', 'minimum' => 0],
+        ]];
+
+        $manifest = $this->validator('1.4.0')->boot($this->write($payload));
+
+        self::assertCount(1, $manifest->meta);
+        self::assertSame('invoice_total', $manifest->meta[0]->key);
+        self::assertSame('post', $manifest->meta[0]->objectType);
+        self::assertTrue($manifest->meta[0]->single);
+        self::assertSame('integer', $manifest->meta[0]->schema->type ?? null);
+    }
+
+    public function testAManifestThatDeclaresNoMetaIsStillValid(): void
+    {
+        self::assertSame([], $this->validator('1.4.0')->boot($this->write($this->payload()))->meta);
+    }
+
+    public function testAC4TwoModulesDeclaringOneKeyForOneObjectTypeIsRefusedWithBothOwners(): void
+    {
+        $first = $this->payload();
+        $first['owns']['meta'] = [[
+            'key' => 'invoice_total',
+            'object_type' => 'post',
+            'single' => true,
+            'schema' => ['type' => 'integer'],
+        ]];
+        $declared = $this->validator('1.4.0')->boot($this->write($first, 'first.json'));
+
+        $second = $this->payload();
+        $second['key'] = 'invoicing';
+        $second['owns']['meta'] = [[
+            'key' => 'invoice_total',
+            'object_type' => 'post',
+            'single' => false,
+            'schema' => ['type' => 'string'],
+        ]];
+
+        $refusal = $this->refusal(
+            $this->validator('1.4.0', null, ClaimLedger::core()->withModule($declared)),
+            $this->write($second, 'second.json'),
+        );
+
+        self::assertSame(ManifestException::CODE_META_COLLISION, $refusal->errorCode());
+        self::assertSame(
+            sprintf(ManifestException::META_COLLISION, 'invoice_total', 'post', 'billing', 'invoicing'),
+            $refusal->getMessage(),
+        );
+    }
+
+    public function testTheSameKeyForAnotherObjectTypeIsNotACollision(): void
+    {
+        // post/colour and term/colour are two keys: WordPress stores them in different
+        // tables and a caller names the object type on every call.
+        $first = $this->payload();
+        $first['owns']['meta'] = [[
+            'key' => 'colour',
+            'object_type' => 'post',
+            'single' => true,
+            'schema' => ['type' => 'string'],
+        ]];
+        $declared = $this->validator('1.4.0')->boot($this->write($first, 'post-colour.json'));
+
+        $second = $this->payload();
+        $second['key'] = 'tagging';
+        $second['owns']['meta'] = [[
+            'key' => 'colour',
+            'object_type' => 'term',
+            'single' => true,
+            'schema' => ['type' => 'string'],
+        ]];
+
+        $manifest = $this->validator('1.4.0', null, ClaimLedger::core()->withModule($declared))
+            ->boot($this->write($second, 'term-colour.json'));
+
+        self::assertSame('term', $manifest->meta[0]->objectType);
+    }
+
+    public function testAMetaDeclarationThatIsMalformedIsRefusedAsTheFieldItIs(): void
+    {
+        $cases = [
+            'not a list' => 'ok',
+            'not an object' => ['invoice_total'],
+            'no key' => [['object_type' => 'post', 'single' => true, 'schema' => ['type' => 'integer']]],
+            'no object type' => [['key' => 'a_key', 'single' => true, 'schema' => ['type' => 'integer']]],
+            'no single' => [['key' => 'a_key', 'object_type' => 'post', 'schema' => ['type' => 'integer']]],
+            'no schema' => [['key' => 'a_key', 'object_type' => 'post', 'single' => true]],
+            'object type unknown' => [[
+                'key' => 'a_key',
+                'object_type' => 'widget',
+                'single' => true,
+                'schema' => ['type' => 'integer'],
+            ]],
+            'single not a boolean' => [[
+                'key' => 'a_key',
+                'object_type' => 'post',
+                'single' => 'yes',
+                'schema' => ['type' => 'integer'],
+            ]],
+            'schema not an object' => [[
+                'key' => 'a_key',
+                'object_type' => 'post',
+                'single' => true,
+                'schema' => 'integer',
+            ]],
+            'unknown member' => [[
+                'key' => 'a_key',
+                'object_type' => 'post',
+                'single' => true,
+                'schema' => ['type' => 'integer'],
+                'extra' => 1,
+            ]],
+            'key empty' => [[
+                'key' => '',
+                'object_type' => 'post',
+                'single' => true,
+                'schema' => ['type' => 'integer'],
+            ]],
+            'key not a string' => [[
+                'key' => 7,
+                'object_type' => 'post',
+                'single' => true,
+                'schema' => ['type' => 'integer'],
+            ]],
+            'object type empty' => [[
+                'key' => 'a_key',
+                'object_type' => '',
+                'single' => true,
+                'schema' => ['type' => 'integer'],
+            ]],
+            'object type not a string' => [[
+                'key' => 'a_key',
+                'object_type' => 7,
+                'single' => true,
+                'schema' => ['type' => 'integer'],
+            ]],
+        ];
+
+        foreach ($cases as $case => $meta) {
+            $payload = $this->payload();
+            $payload['owns']['meta'] = $meta;
+
+            $refusal = $this->refusal($this->validator('1.4.0'), $this->write($payload, md5($case) . '.json'));
+
+            self::assertSame(ManifestException::CODE_MALFORMED, $refusal->errorCode(), $case);
+        }
+    }
+
+    public function testOneManifestDeclaringAKeyTwiceForOneObjectTypeIsMalformed(): void
+    {
+        $payload = $this->payload();
+        $payload['owns']['meta'] = [
+            ['key' => 'colour', 'object_type' => 'post', 'single' => true, 'schema' => ['type' => 'string']],
+            ['key' => 'colour', 'object_type' => 'post', 'single' => false, 'schema' => ['type' => 'integer']],
+        ];
+
+        $refusal = $this->refusal($this->validator('1.4.0'), $this->write($payload));
+
+        self::assertSame(ManifestException::CODE_MALFORMED, $refusal->errorCode());
+    }
+
     private function validator(
         string $coreVersion,
         ?CapabilityRegistry $registry = null,
@@ -550,6 +717,108 @@ final class ManifestValidatorTest extends TestCase
             $registry ?? new CapabilityRegistry(),
             $coreVersion,
             $claims ?? ClaimLedger::core(),
+        );
+    }
+
+    public function testAC1AModuleDeclaresAnIntervalWithItsNameLengthAndDisplay(): void
+    {
+        $payload = $this->payload();
+        $payload['owns']['schedules'] = [
+            ['name' => 'every_five_minutes', 'interval' => 300, 'display' => 'Every five minutes'],
+        ];
+
+        $manifest = $this->validator('1.4.0')->boot($this->write($payload));
+
+        self::assertCount(1, $manifest->schedules);
+        self::assertSame('every_five_minutes', $manifest->schedules[0]->name);
+        self::assertSame(300, $manifest->schedules[0]->interval);
+        self::assertSame('Every five minutes', $manifest->schedules[0]->display);
+    }
+
+    public function testAManifestThatDeclaresNoScheduleIsStillValid(): void
+    {
+        // Every manifest written before intervals existed says nothing about them.
+        $manifest = $this->validator('1.4.0')->boot($this->write($this->payload()));
+
+        self::assertSame([], $manifest->schedules);
+    }
+
+    public function testAC3TwoModulesDeclaringOneNameWithDifferentLengthsIsRefusedWithBothOwners(): void
+    {
+        $first = $this->payload();
+        $first['owns']['schedules'] = [
+            ['name' => 'every_five_minutes', 'interval' => 300, 'display' => 'Every five minutes'],
+        ];
+        $declared = $this->validator('1.4.0')->boot($this->write($first, 'first.json'));
+
+        $second = $this->payload();
+        $second['key'] = 'invoicing';
+        $second['owns']['schedules'] = [
+            ['name' => 'every_five_minutes', 'interval' => 900, 'display' => 'Every fifteen minutes'],
+        ];
+        $claims = ClaimLedger::core()->withModule($declared);
+
+        $refusal = $this->refusal(
+            $this->validator('1.4.0', null, $claims),
+            $this->write($second, 'second.json'),
+        );
+
+        self::assertSame(ManifestException::CODE_SCHEDULE_COLLISION, $refusal->errorCode());
+        self::assertSame(
+            sprintf(ManifestException::SCHEDULE_COLLISION, 'every_five_minutes', 'billing', 'invoicing'),
+            $refusal->getMessage(),
+        );
+    }
+
+    public function testAC4AnIntervalBelowTheFloorIsRefusedWithTheFloorNamed(): void
+    {
+        $payload = $this->payload();
+        $payload['owns']['schedules'] = [
+            ['name' => 'every_thirty_seconds', 'interval' => 30, 'display' => 'Every thirty seconds'],
+        ];
+
+        $refusal = $this->refusal($this->validator('1.4.0'), $this->write($payload));
+
+        self::assertSame(ManifestException::CODE_MALFORMED, $refusal->errorCode());
+        self::assertStringContainsString('the floor is 60', $refusal->getMessage());
+    }
+
+    public function testAScheduleEntryThatIsMalformedIsRefusedAsTheFieldItIs(): void
+    {
+        $cases = [
+            'not a list' => 'ok',
+            'not an object' => ['every_five_minutes'],
+            'unknown member' => [['name' => 'a_schedule', 'interval' => 300, 'display' => 'A', 'extra' => 1]],
+            'no name' => [['interval' => 300, 'display' => 'A']],
+            'no interval' => [['name' => 'a_schedule', 'display' => 'A']],
+            'interval not a number' => [['name' => 'a_schedule', 'interval' => '300', 'display' => 'A']],
+            'no display' => [['name' => 'a_schedule', 'interval' => 300]],
+            'name not a schedule name' => [['name' => 'A Schedule', 'interval' => 300, 'display' => 'A']],
+        ];
+
+        foreach ($cases as $case => $schedules) {
+            $payload = $this->payload();
+            $payload['owns']['schedules'] = $schedules;
+
+            $refusal = $this->refusal($this->validator('1.4.0'), $this->write($payload, md5($case) . '.json'));
+
+            self::assertSame(ManifestException::CODE_MALFORMED, $refusal->errorCode(), $case);
+        }
+    }
+
+    public function testOneManifestListingAScheduleNameTwiceIsMalformed(): void
+    {
+        $payload = $this->payload();
+        $payload['owns']['schedules'] = [
+            ['name' => 'every_five_minutes', 'interval' => 300, 'display' => 'Every five minutes'],
+            ['name' => 'every_five_minutes', 'interval' => 300, 'display' => 'Again'],
+        ];
+
+        $refusal = $this->refusal($this->validator('1.4.0'), $this->write($payload));
+
+        self::assertSame(
+            sprintf(ManifestException::FIELD_DUPLICATE, 'owns.schedules', 'every_five_minutes'),
+            $refusal->getMessage(),
         );
     }
 

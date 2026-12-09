@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace JOOservices\Core\Module;
 
 use JOOservices\Core\Capability\Registry\CapabilityRegistry;
+use JOOservices\Core\Meta\MetaKeyDeclaration;
+use JOOservices\Core\Meta\MetaKeyRegistrar;
+use JOOservices\Core\Meta\MetaKeySchemas;
+use JOOservices\Core\Schedule\DeclaredIntervals;
 use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
 use Throwable;
 
@@ -25,6 +29,9 @@ final class SafeModuleBoot
         private readonly ModuleStateRepository $states,
         private readonly CapabilityRegistry $capabilities,
         private readonly string $coreVersion,
+        private readonly ?MetaKeySchemas $metaKeys = null,
+        private readonly ?MetaKeyRegistrar $metaRegistrar = null,
+        private readonly ?DeclaredIntervals $intervals = null,
     ) {
     }
 
@@ -80,7 +87,52 @@ final class SafeModuleBoot
             return $claims;
         }
 
+        // What a module declared is kept only once it is accepted and recorded, so a
+        // module that is refused, or whose state could not be written, leaves neither a
+        // schedule nor a meta key behind on the site. A module therefore reads and
+        // writes its own meta after boot, not inside its boot callback.
+        try {
+            $this->registerMeta($manifest);
+        } catch (Throwable $failure) {
+            // A key the platform refused leaves the module recorded as failed over its
+            // own active row, and its claims unrecorded: it is not a module the site
+            // can rely on, and the next boot of this version skips it.
+            $this->recordFailure($module->key, $version, $failure);
+
+            return $claims;
+        }
+
+        foreach ($manifest->schedules as $schedule) {
+            $this->intervals?->add($schedule);
+        }
+
         return $claims->withModule($manifest);
+    }
+
+    /**
+     * Registers the accepted module's declared meta keys with the platform and for
+     * validation, in that order.
+     *
+     * The platform goes first because a registration it refuses must leave no schema
+     * published: a key validated but unregistered would be reported as registered by
+     * nothing and judged by Core all the same. The two together are why a key is never
+     * one without the other. A platform that refuses one key stops the rest of that
+     * module's keys, and the module stays active with what was registered before it:
+     * the alternative is to unpick a registration WordPress has already made.
+     */
+    private function registerMeta(ModuleManifest $manifest): void
+    {
+        if ($this->metaKeys === null || $this->metaRegistrar === null) {
+            // A host that holds neither registry declares no meta of its own either, so
+            // there is nothing to record. The modules still boot: a missing registry
+            // must not quietly stop a site's modules from starting.
+            return;
+        }
+
+        foreach ($manifest->meta as $declaration) {
+            $this->metaRegistrar->register($declaration);
+            $this->metaKeys->register($declaration);
+        }
     }
 
     /**
