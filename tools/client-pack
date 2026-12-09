@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# client-pack - build the client and pack it exactly as a publish would.
+#
+# Usage:
+#   tools/client-pack <directory>
+#
+# It writes the tarball and pack.json (what npm reported about it: the name, the files
+# and their sizes) into the directory, and prints the tarball's path. The caller owns
+# the directory, because the tarball is what it asked for.
+#
+# Changes only the client's build output and the directory it is given.
+set -Eeuo pipefail
+
+usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; }
+[[ "${1:-}" == -h || "${1:-}" == --help ]] && { usage; exit 0; }
+[[ $# -eq 1 ]] || { usage; exit 2; }
+
+project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+mkdir -p "$1"
+destination="$(cd -- "$1" && pwd -P)"
+
+cd "$project_root/clients/typescript"
+npm run build >/dev/null
+npm pack --pack-destination "$destination" --json > "$destination/pack.json"
+# The report's path goes in as an argument: a directory whose name holds a quote would
+# otherwise be read as JavaScript and the tool would fail on its own argument.
+name="$(node -e '
+const report = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+
+process.stdout.write(report[0].filename);
+' "$destination/pack.json")"
+
+echo "$destination/$name"

@@ -50,11 +50,11 @@ final class PublishedClientPackageTest extends TestCase
         self::assertFileDoesNotExist($root . '/clients/typescript/tools');
 
         // Nothing in the package generates anything: the sources are the transport, the
-        // generated module and what re-exports them.
+        // two generated modules and what re-exports them.
         $names = array_map(static fn (string $file): string => basename($file), $this->sourceFiles());
         sort($names);
 
-        self::assertSame(['generated.ts', 'index.ts', 'transport.ts'], $names);
+        self::assertSame(['generated.ts', 'index.ts', 'transport.ts', 'version.ts'], $names);
 
         foreach ($this->sourceFiles() as $file) {
             $source = (string) file_get_contents($file);

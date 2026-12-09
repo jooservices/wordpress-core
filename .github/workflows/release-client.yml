@@ -1,0 +1,118 @@
+name: Release the client
+
+# Publishing is a deliberate act, never a side effect of merging: this workflow runs
+# only when somebody starts it. It re-runs every gate the package depends on, proves the
+# tarball installs in a clean project outside this repository, prints what changed for a
+# consumer, and only then publishes.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to npm. Leave it off for a rehearsal that proves everything but the publish."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Pack, prove and publish @jooservices/core-client
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # npm provenance signs the package against this run; it needs the OIDC token.
+      id-token: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The release notes compare the committed client with the one on main, which
+          # needs the history that holds it.
+          fetch-depth: 0
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.3"
+          tools: composer:v2
+          coverage: none
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: clients/typescript/package-lock.json
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress
+
+      - name: Install the pinned client dependencies
+        run: npm ci
+        working-directory: clients/typescript
+
+      # The version a consumer installs has to be the version of the Core the client was
+      # generated from, and the committed client has to be what the contract produces.
+      - name: Check the version and the generated client
+        run: |
+          php tools/client-version
+          make client-check
+
+      - name: Require a changelog entry for this version
+        run: |
+          version="$(node -p "require('./clients/typescript/package.json').version")"
+          if ! grep -q "^## ${version}\$" clients/typescript/CHANGELOG.md; then
+            echo "::error title=No changelog entry::clients/typescript/CHANGELOG.md has no '## ${version}' section."
+            exit 1
+          fi
+          echo "Releasing ${version}." >> "${GITHUB_STEP_SUMMARY}"
+
+      # The suite that calls every generated method against a real Core. A publish of a
+      # client whose suite fails cannot be taken back: an npm version is final.
+      - name: Run the client suite against a disposable site
+        run: |
+          WP_TEST_PORT=auto tools/test-wordpress up
+          tools/client-suite
+
+      # A clean project outside this checkout installs the tarball and calls a capability
+      # against the same site: the proof that the published files are enough.
+      - name: Prove the packed client in a clean consumer
+        run: tools/client-consumer-smoke
+
+      - name: Tear the disposable site down
+        if: ${{ always() }}
+        run: tools/test-wordpress down
+
+      # What a consumer gains, loses or has to read again, read from the two generated
+      # modules rather than written by hand.
+      # The baseline is the last client release tag, so the notes say what an upgrading
+      # consumer gains rather than what changed since some branch.
+      - name: Write the release notes
+        run: |
+          {
+            echo "## Release notes"
+            php tools/client-release-notes
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Publish to npm
+        if: ${{ inputs.publish }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        working-directory: clients/typescript
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN}" ]; then
+            echo "::error title=No npm credential::The repository secret NPM_TOKEN is not set, so nothing can be published."
+            exit 1
+          fi
+          npm publish --provenance --access public
+          echo "Tag this commit client-v$(node -p "require('./package.json').version") so the next release's notes have a baseline." >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Say what was not published
+        if: ${{ !inputs.publish }}
+        run: |
+          echo "::notice title=Rehearsal only::Every gate ran and nothing was published. Start this workflow with publish enabled to release."
+          echo "Rehearsal only: nothing was published." >> "${GITHUB_STEP_SUMMARY}"

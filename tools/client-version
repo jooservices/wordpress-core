@@ -1,0 +1,106 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Keep the client's version and the Core version it was generated from the same number.
+ *
+ * Usage:
+ *   php tools/client-version            check, and exit 1 when they differ
+ *   php tools/client-version --write    write the Core version into the client
+ *
+ * A consumer installs @jooservices/core-client@X.Y.Z and has to know which Core it was
+ * generated from. The two are one number rather than two, because a separate client
+ * version would be a second thing to read and to keep true. The Core version is the
+ * plugin header, which is what WordPress itself reports.
+ *
+ * It writes clients/typescript/package.json and clients/typescript/src/version.ts only.
+ */
+
+declare(strict_types=1);
+
+use JOOservices\Core\Module\CoreVersion;
+
+$root = dirname(__DIR__);
+$autoload = $root . '/vendor/autoload.php';
+
+if (!is_file($autoload)) {
+    fwrite(STDERR, "client-version: run composer install first.\n");
+
+    exit(1);
+}
+
+require $autoload;
+
+$write = in_array('--write', array_slice($argv, 1), true);
+$manifestPath = $root . '/clients/typescript/package.json';
+$modulePath = $root . '/clients/typescript/src/version.ts';
+$core = CoreVersion::fromPluginHeader($root . '/jooservices-core.php');
+$manifestJson = (string) file_get_contents($manifestPath);
+$manifest = json_decode($manifestJson, true);
+
+if (!is_array($manifest)) {
+    fwrite(STDERR, "client-version: clients/typescript/package.json is not a manifest.\n");
+
+    exit(1);
+}
+
+$module = <<<TS
+    /**
+     * The Core this client was generated from, so a consumer can say which version it
+     * is talking to without reading its own package.json.
+     *
+     * Written by tools/client-version from the plugin header. Do not edit.
+     */
+
+    export const CORE_VERSION = '{$core}';
+
+    TS;
+
+if ($write) {
+    $manifest['version'] = $core;
+    $written = file_put_contents(
+        $manifestPath,
+        json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n",
+    );
+
+    // Reporting a version that was not written would leave the two numbers apart and
+    // say they match; the gate would then fail on a file nobody knows was not written.
+    if ($written === false || file_put_contents($modulePath, $module) === false) {
+        fwrite(STDERR, "client-version: could not write the version into the client.\n");
+
+        exit(1);
+    }
+
+    printf("client-version: wrote %s to the client.\n", $core);
+
+    exit(0);
+}
+
+$problems = [];
+$declared = $manifest['version'] ?? null;
+
+if ($declared !== $core) {
+    $problems[] = sprintf(
+        'package.json declares %s and the plugin header declares %s',
+        is_string($declared) ? $declared : 'nothing',
+        $core,
+    );
+}
+
+if (@file_get_contents($modulePath) !== $module) {
+    $problems[] = 'src/version.ts is not what the plugin header produces';
+}
+
+if ($problems !== []) {
+    foreach ($problems as $problem) {
+        fwrite(STDERR, 'client-version: ' . $problem . ".\n");
+    }
+
+    fwrite(STDERR, "client-version: run `make client-version` and commit the result.\n");
+
+    exit(1);
+}
+
+printf("client-version: PASS (%s)\n", $core);
+
+exit(0);
