@@ -89,6 +89,51 @@ final class SchemaLoaderTest extends TestCase
         self::assertInstanceOf(BooleanSchema::class, $schema);
     }
 
+    public function testTheDocumentIsTheFileTheValidationStageReads(): void
+    {
+        // A caller that describes a capability is shown the document, not a compiled
+        // schema. It comes from the same file, through the same name resolution, so a
+        // description cannot drift from what the input is judged by.
+        $loader = new SchemaLoader(self::BASE_URI, self::FIXTURES);
+
+        $document = $loader->document('closed-object.json');
+
+        $onDisk = json_decode((string) file_get_contents(self::FIXTURES . '/closed-object.json'), false);
+        self::assertEquals($onDisk, $document);
+        // Reading it did not change what the loader compiles for validation.
+        self::assertInstanceOf(ObjectSchema::class, $loader->load('closed-object.json'));
+    }
+
+    public function testADocumentThatIsABooleanSchemaIsReturnedAsItIs(): void
+    {
+        // "true" is a valid schema and load() accepts it, so a description asking for the
+        // document is given it too. Refusing it would fail a whole page of a listing
+        // because one capability registered such a file.
+        $loader = new SchemaLoader(self::BASE_URI, self::FIXTURES);
+
+        self::assertTrue($loader->document('true.json'));
+    }
+
+    public function testADocumentThatIsNotJsonAtAllIsRefused(): void
+    {
+        $loader = new SchemaLoader(self::BASE_URI, self::FIXTURES);
+
+        $this->expectException(InvalidSchemaException::class);
+        $this->expectExceptionMessage('broken.json');
+
+        $loader->document('broken.json');
+    }
+
+    public function testAMissingDocumentIsRefusedAsNotFound(): void
+    {
+        $loader = new SchemaLoader(self::BASE_URI, self::FIXTURES);
+
+        $this->expectException(SchemaNotFoundException::class);
+        $this->expectExceptionMessage('does-not-exist.json');
+
+        $loader->document('does-not-exist.json');
+    }
+
     public function testValidatorReturnsTheUnderlyingValidator(): void
     {
         $loader = new SchemaLoader(self::BASE_URI, self::FIXTURES);

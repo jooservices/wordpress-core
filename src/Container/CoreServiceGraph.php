@@ -85,6 +85,8 @@ use JOOservices\Core\Settings\ExposedSettings;
 use JOOservices\Core\Settings\SettingsDeleteHandler;
 use JOOservices\Core\Settings\SettingsConditionalStateReader;
 use JOOservices\Core\Settings\SettingsGetHandler;
+use JOOservices\Core\Registry\CapabilityListHandler;
+use JOOservices\Core\Registry\ContractDescription;
 use JOOservices\Core\Settings\SettingsListHandler;
 use JOOservices\Core\Settings\SettingsReader;
 use JOOservices\Core\Settings\SettingsSetHandler;
@@ -408,6 +410,19 @@ final class CoreServiceGraph
                     StatusGetHandler::class,
                     StatusGetHandler::class,
                     [new ServiceReference(StatusReader::class)],
+                ),
+                new ServiceDefinition(
+                    ContractDescription::class,
+                    ContractDescription::class,
+                    [new ServiceReference(SchemaLoader::class)],
+                ),
+                new ServiceDefinition(
+                    CapabilityListHandler::class,
+                    CapabilityListHandler::class,
+                    [
+                        new ServiceReference(CapabilityRegistry::class),
+                        new ServiceReference(ContractDescription::class),
+                    ],
                 ),
                 new ServiceDefinition(
                     SettingsListHandler::class,

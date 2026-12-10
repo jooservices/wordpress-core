@@ -9,6 +9,7 @@ use JOOservices\Core\Tokens\TokenCapabilities;
 use JOOservices\Core\Capability\Contract\CapabilityContract;
 use JOOservices\Core\Meta\MetaCapabilities;
 use JOOservices\Core\Modules\ModuleCapabilities;
+use JOOservices\Core\Registry\RegistryCapabilities;
 use JOOservices\Core\Roles\RolesCapabilities;
 use JOOservices\Core\Schedule\ScheduleCapabilities;
 use JOOservices\Core\Settings\SettingsCapabilities;
@@ -44,6 +45,7 @@ final class CoreCapabilities
         TokenCapabilities::class,
         ModuleCapabilities::class,
         StatusCapabilities::class,
+        RegistryCapabilities::class,
     ];
 
     /**

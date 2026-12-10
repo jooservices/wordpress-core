@@ -2405,6 +2405,72 @@
                 },
                 "parameters": []
             }
+        },
+        "/joos/v1/capabilities/capability/list/v1": {
+            "get": {
+                "operationId": "capability_list_v1",
+                "summary": "Invoke capability.list@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/capability_list_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "description": "The opaque cursor from the previous page. Omit it for the first page."
+                        }
+                    },
+                    {
+                        "name": "pageSize",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "default": 20
+                        }
+                    }
+                ]
+            }
         }
     },
     "components": {
@@ -3933,6 +3999,142 @@
                                             }
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "capability_list_v1": {
+                "description": "Successful invocation of capability.list@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/capability/list-output.json",
+                            "title": "capability.list output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "items",
+                                "next"
+                            ],
+                            "properties": {
+                                "items": {
+                                    "type": "array",
+                                    "description": "The capabilities on this page, in key order.",
+                                    "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "key",
+                                            "version",
+                                            "policy",
+                                            "side_effect",
+                                            "exposure",
+                                            "paginated",
+                                            "conditional_write",
+                                            "rate_limited",
+                                            "input_schema",
+                                            "output_schema"
+                                        ],
+                                        "properties": {
+                                            "key": {
+                                                "type": "string",
+                                                "description": "The versioned key the capability is dispatched by, such as settings.get@v1."
+                                            },
+                                            "version": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "description": "The version inside that key, so a caller can group the versions of one name."
+                                            },
+                                            "policy": {
+                                                "type": "string",
+                                                "description": "The capability a caller must hold for this operation, as WordPress names it."
+                                            },
+                                            "side_effect": {
+                                                "type": "string",
+                                                "enum": [
+                                                    "pure",
+                                                    "local_write",
+                                                    "external",
+                                                    "mixed"
+                                                ],
+                                                "description": "What running it does beyond answering: nothing, a write on this site, a call outside it, or both."
+                                            },
+                                            "exposure": {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "rest",
+                                                    "abilities",
+                                                    "wp_cli"
+                                                ],
+                                                "description": "Where this capability can be called from.",
+                                                "properties": {
+                                                    "rest": {
+                                                        "type": "boolean",
+                                                        "description": "Whether the REST adapter routes it."
+                                                    },
+                                                    "abilities": {
+                                                        "type": "object",
+                                                        "additionalProperties": false,
+                                                        "required": [
+                                                            "enabled",
+                                                            "show_in_rest"
+                                                        ],
+                                                        "properties": {
+                                                            "enabled": {
+                                                                "type": "boolean",
+                                                                "description": "Whether it is registered as a WordPress ability."
+                                                            },
+                                                            "show_in_rest": {
+                                                                "type": "boolean",
+                                                                "description": "Whether that ability is itself visible over the abilities REST surface."
+                                                            }
+                                                        }
+                                                    },
+                                                    "wp_cli": {
+                                                        "type": "boolean",
+                                                        "description": "Whether wp joos core capability run can call it."
+                                                    }
+                                                }
+                                            },
+                                            "paginated": {
+                                                "type": "boolean",
+                                                "description": "Whether the answer arrives one page at a time, with cursor and pageSize accepted and next answered."
+                                            },
+                                            "conditional_write": {
+                                                "type": "boolean",
+                                                "description": "Whether a write must carry If-Match with the validator of the state it changes."
+                                            },
+                                            "rate_limited": {
+                                                "type": "boolean",
+                                                "description": "Whether Core limits how often one caller may run it."
+                                            },
+                                            "input_schema": {
+                                                "type": [
+                                                    "object",
+                                                    "boolean"
+                                                ],
+                                                "description": "The JSON Schema document the validation stage judges the input by, as it is on disk. A boolean schema is a document too: true accepts everything and false nothing."
+                                            },
+                                            "output_schema": {
+                                                "type": [
+                                                    "object",
+                                                    "boolean"
+                                                ],
+                                                "description": "The JSON Schema document the answer is judged by, as it is on disk. A boolean schema is a document too: true accepts everything and false nothing."
+                                            }
+                                        }
+                                    }
+                                },
+                                "next": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "The cursor for the following page, or null when this page is the last one."
                                 }
                             }
                         }

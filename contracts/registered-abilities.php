@@ -37,4 +37,5 @@ return [
     'transient.delete@v1',
     'module.list@v1',
     'status.get@v1',
+    'capability.list@v1',
 ];

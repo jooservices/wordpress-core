@@ -475,6 +475,36 @@ export type StatusGetV1Output = {
     };
 };
 
+/** The input of capability.list@v1. */
+export type CapabilityListV1Input = {
+    cursor?: string;
+    pageSize?: number;
+};
+
+/** What capability.list@v1 answers. */
+export type CapabilityListV1Output = {
+    items: ({
+        key: string;
+        version: number;
+        policy: string;
+        side_effect: string;
+        exposure: {
+            rest: boolean;
+            abilities: {
+                enabled: boolean;
+                show_in_rest: boolean;
+            };
+            wp_cli: boolean;
+        };
+        paginated: boolean;
+        conditional_write: boolean;
+        rate_limited: boolean;
+        input_schema: unknown | boolean;
+        output_schema: unknown | boolean;
+    })[];
+    next: string | null;
+};
+
 /**
  * Every capability this Core registers, one method each.
  */
@@ -846,6 +876,18 @@ export class CoreClient {
         return this.transport.call<StatusGetV1Output>({
             capability: 'status.get@v1',
             path: '/joos/v1/capabilities/status/get/v1',
+            method: 'GET',
+            query: true,
+            input,
+            request,
+        });
+    }
+
+    /** capability.list@v1 */
+    async capabilityListV1(input: CapabilityListV1Input, request: CoreRequest = {}): Promise<CapabilityListV1Output> {
+        return this.transport.call<CapabilityListV1Output>({
+            capability: 'capability.list@v1',
+            path: '/joos/v1/capabilities/capability/list/v1',
             method: 'GET',
             query: true,
             input,

@@ -51,6 +51,34 @@ $v2 = $registry->resolve(CapabilityKey::fromString('settings.get@v2'));
 
 Registering the same key and version twice throws `DuplicateCapabilityException`, whose `errorCode()` is `joos.capability.duplicate`. Resolving a well-formed but unregistered key throws `UnknownCapabilityException`, whose `errorCode()` is `joos.capability.unknown`. A malformed key is rejected by `CapabilityKey::fromString()` before registry lookup.
 
+## Reading the registry: `capability.list@v1`
+
+The registry is readable as an operation of its own, so a screen or a generic runner is built from the
+contract of the running site instead of from a copy of it. It is the registry of that process, so a module
+that registered a capability is listed beside Core's own without anything else being told.
+
+| | |
+|---|---|
+| Policy | `manage_options`: the list says which operations exist and what each one needs |
+| Side effect | `PURE`: it reads the registry and runs nothing |
+| Paging | by cursor, 20 entries by default and 50 at most, ordered by the key. The registry answers in registration order, which depends on which areas and modules booted first, so the page is ordered and walked by the same comparison |
+| Exposure | REST, Abilities and WP-CLI, like every other read |
+
+Each entry carries the key and the version inside it, the policy, the side-effect class, where the
+capability is exposed, and one flag for each cross-cutting rule — `paginated`, `conditional_write`,
+`rate_limited`. The flags say that a rule applies, which is what a caller has to handle: a page carries a
+cursor, a write needs `If-Match`, a call may be refused as too frequent. The numbers behind them stay
+Core's to change.
+
+`input_schema` and `output_schema` are the JSON Schema documents themselves, read through
+`SchemaLoader::document()` — the same file, resolved the same way, that the validation stage judges a call
+by. A description cannot drift from what the input is validated against, because there is only one reader:
+`tests/Integration/CapabilityListTest.php` compares every document the capability answers with the file it
+names itself, and compares the set of keys with the operations in `contracts/openapi.json`.
+
+A note on the name: `capability.list@v1` lists Core's own capability contracts. `capability.effective@v1`,
+`capability.grant@v1` and `capability.revoke@v1` are about WordPress capabilities — what a user may do.
+
 ## The TypeScript client
 
 `clients/typescript` holds `@jooservices/core-client`: one method per capability, with the types of its
