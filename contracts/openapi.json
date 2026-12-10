@@ -2295,6 +2295,72 @@
                 }
             }
         },
+        "/joos/v1/capabilities/module/list/v1": {
+            "get": {
+                "operationId": "module_list_v1",
+                "summary": "Invoke module.list@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/module_list_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "description": "The opaque cursor from the previous page. Omit it for the first page."
+                        }
+                    },
+                    {
+                        "name": "pageSize",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 20
+                        }
+                    }
+                ]
+            }
+        },
         "/joos/v1/capabilities/status/get/v1": {
             "get": {
                 "operationId": "status_get_v1",
@@ -3638,6 +3704,76 @@
                                 "revoked": {
                                     "type": "boolean",
                                     "description": "True when this call revoked it; false when it was already revoked."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "module_list_v1": {
+                "description": "Successful invocation of module.list@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/modules/list-output.json",
+                            "title": "module.list output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "items",
+                                "next"
+                            ],
+                            "properties": {
+                                "items": {
+                                    "type": "array",
+                                    "description": "The modules on this page, in module order.",
+                                    "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "module",
+                                            "state",
+                                            "version",
+                                            "message",
+                                            "updated_at"
+                                        ],
+                                        "properties": {
+                                            "module": {
+                                                "type": "string",
+                                                "description": "The module this row is about."
+                                            },
+                                            "state": {
+                                                "type": "string",
+                                                "description": "What the lifecycle last recorded: installed, active, inactive or failed."
+                                            },
+                                            "version": {
+                                                "type": "string",
+                                                "description": "The version the lifecycle recorded for that state."
+                                            },
+                                            "message": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "description": "Why a failed module failed, as the lifecycle recorded it, or null when there is nothing to say."
+                                            },
+                                            "updated_at": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "description": "When the state was last written, in UTC, or null when the site did not record it."
+                                            }
+                                        }
+                                    }
+                                },
+                                "next": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "The cursor for the following page, or null when this page is the last one."
                                 }
                             }
                         }

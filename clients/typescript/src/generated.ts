@@ -423,6 +423,24 @@ export type TokenRevokeV1Output = {
     revoked: boolean;
 };
 
+/** The input of module.list@v1. */
+export type ModuleListV1Input = {
+    cursor?: string;
+    pageSize?: number;
+};
+
+/** What module.list@v1 answers. */
+export type ModuleListV1Output = {
+    items: ({
+        module: string;
+        state: string;
+        version: string;
+        message: string | null;
+        updated_at: string | null;
+    })[];
+    next: string | null;
+};
+
 /** The input of status.get@v1. */
 export type StatusGetV1Input = Record<string, unknown>;
 
@@ -806,6 +824,18 @@ export class CoreClient {
             path: '/joos/v1/capabilities/token/revoke/v1',
             method: 'POST',
             query: false,
+            input,
+            request,
+        });
+    }
+
+    /** module.list@v1 */
+    async moduleListV1(input: ModuleListV1Input, request: CoreRequest = {}): Promise<ModuleListV1Output> {
+        return this.transport.call<ModuleListV1Output>({
+            capability: 'module.list@v1',
+            path: '/joos/v1/capabilities/module/list/v1',
+            method: 'GET',
+            query: true,
             input,
             request,
         });

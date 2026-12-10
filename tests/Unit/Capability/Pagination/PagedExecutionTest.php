@@ -87,6 +87,26 @@ final class PagedExecutionTest extends TestCase
         self::assertSame(count($seen), count(array_unique($seen)));
     }
 
+    public function testAHandlerThatStoppedAtAnEmptyPositionStillHandsOutACursor(): void
+    {
+        // A row whose key is the empty string is still a position. Reading '' as "there
+        // is no next page" would end the walk at that row and hide every row after it,
+        // and only null is allowed to say a page was the last one.
+        $rows = new RecordingRows([''], '');
+        $execution = new PagedExecution($rows, new TestSigner());
+        $contract = $this->contract();
+
+        $first = $execution->process($this->context($contract, []))->body;
+        self::assertIsArray($first);
+        $cursor = $first['next'];
+        self::assertIsString($cursor);
+
+        $execution->process($this->context($contract, ['cursor' => $cursor]));
+
+        // The position the handler reported comes back to it unchanged.
+        self::assertSame('', $rows->seen[1]['after']);
+    }
+
     public function testACursorFromAnotherRequestIsRefusedRatherThanAnsweringTheWrongPage(): void
     {
         $execution = new PagedExecution(new RecordingRows(['a'], 'a'), new TestSigner());
