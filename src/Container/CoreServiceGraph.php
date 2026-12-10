@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JOOservices\Core\Container;
 
 use JOOservices\Core\Audit\AuditLog;
+use JOOservices\Core\Audit\AuditListHandler;
 use JOOservices\Core\Audit\PersistentAuditStage;
 use JOOservices\Core\Audit\Redactor;
 use JOOservices\Core\Cache\CacheDeleteHandler;
@@ -669,6 +670,11 @@ final class CoreServiceGraph
                     AuditRepository::class,
                     AuditRepository::class,
                     [new ServiceReference(Database::class)],
+                ),
+                new ServiceDefinition(
+                    AuditListHandler::class,
+                    AuditListHandler::class,
+                    [new ServiceReference(AuditRepository::class)],
                 ),
                 new ServiceDefinition(
                     TokenIssueHandler::class,

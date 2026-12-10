@@ -2471,6 +2471,105 @@
                     }
                 ]
             }
+        },
+        "/joos/v1/capabilities/audit/list/v1": {
+            "get": {
+                "operationId": "audit_list_v1",
+                "summary": "Invoke audit.list@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/audit_list_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "actor",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 191,
+                            "description": "Only rows written for this caller, as the trail names it, such as user:7."
+                        }
+                    },
+                    {
+                        "name": "capability",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 191,
+                            "description": "Only rows of this versioned capability key, such as settings.set@v1."
+                        }
+                    },
+                    {
+                        "name": "request_id",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "description": "Only rows one request left, to follow it end to end."
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "description": "The opaque cursor from the previous page. Omit it for the first page."
+                        }
+                    },
+                    {
+                        "name": "pageSize",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 20
+                        }
+                    }
+                ]
+            }
         }
     },
     "components": {
@@ -4125,6 +4224,86 @@
                                                     "boolean"
                                                 ],
                                                 "description": "The JSON Schema document the answer is judged by, as it is on disk. A boolean schema is a document too: true accepts everything and false nothing."
+                                            }
+                                        }
+                                    }
+                                },
+                                "next": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "The cursor for the following page, or null when this page is the last one."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "audit_list_v1": {
+                "description": "Successful invocation of audit.list@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/audit/list-output.json",
+                            "title": "audit.list output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "items",
+                                "next"
+                            ],
+                            "properties": {
+                                "items": {
+                                    "type": "array",
+                                    "description": "The audit rows on this page, newest first.",
+                                    "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "id",
+                                            "actor",
+                                            "capability",
+                                            "result",
+                                            "request_id",
+                                            "duration_ms",
+                                            "context",
+                                            "created_at"
+                                        ],
+                                        "properties": {
+                                            "id": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "description": "The row's own number. Rows only get larger numbers, so it orders the trail."
+                                            },
+                                            "actor": {
+                                                "type": "string",
+                                                "description": "The caller as the trail records it: the way it authenticated and its id, or unresolved when the call ended before authentication."
+                                            },
+                                            "capability": {
+                                                "type": "string",
+                                                "description": "The versioned capability key the call asked for."
+                                            },
+                                            "result": {
+                                                "type": "string",
+                                                "description": "ok when the call succeeded, otherwise the problem code it ended with."
+                                            },
+                                            "request_id": {
+                                                "type": "string",
+                                                "description": "The request the call belonged to."
+                                            },
+                                            "duration_ms": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "description": "How long the call took, in milliseconds."
+                                            },
+                                            "context": {
+                                                "description": "What was asked, as the redacted JSON that was recorded, or null when nothing could be recorded."
+                                            },
+                                            "created_at": {
+                                                "type": "string",
+                                                "description": "When the row was written, in UTC, as Y-m-d H:i:s."
                                             }
                                         }
                                     }
