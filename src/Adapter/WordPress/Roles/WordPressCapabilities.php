@@ -69,12 +69,7 @@ final readonly class WordPressCapabilities implements Capabilities
         // typed on the class compiles to a different shape depending on which one is
         // loaded, and the coverage of those shapes is merged into branches no test can
         // reach. Plain arrays have one shape everywhere.
-        // A super administrator of a network holds every capability WordPress does not
-        // refuse, through has_cap and not through any map, so no map of theirs names what
-        // they may do. The names to ask about are then every capability the site defines.
-        $candidates = \is_super_admin($user->ID) ? self::definedByTheSite() : [];
-
-        return self::sourcesOf($user->roles, $user->caps, $user->allcaps, $user->ID, $candidates);
+        return self::sourcesOf($user->roles, $user->caps, $user->allcaps, $user->ID);
     }
 
     private function user(int $userId): ?WP_User
@@ -100,8 +95,6 @@ final readonly class WordPressCapabilities implements Capabilities
      * @param list<string> $roles the role slugs the user holds
      * @param array<string, bool> $caps what was granted on the user itself
      * @param array<string, bool> $allcaps what a role and a user produce together
-     * @param list<string> $candidates further names to ask WordPress about, for a user whose
-     *                                 rights no map lists
      * @return array<string, 'role'|'user'|'filter'>
      */
     private static function sourcesOf(
@@ -109,7 +102,6 @@ final readonly class WordPressCapabilities implements Capabilities
         array $caps,
         array $allcaps,
         int $userId,
-        array $candidates,
     ): array {
         $roleCaps = self::fromRoles($roles);
         $ownCaps = self::ownOf($caps, $roles);
@@ -122,6 +114,10 @@ final readonly class WordPressCapabilities implements Capabilities
         $filtered = \apply_filters('user_has_cap', $allcaps, [], [], \get_userdata($userId));
         // Merged by value, not by key: two lists added with + would keep the first one's
         // entries and drop every name of the second that shares an index with it.
+        // A super administrator of a network holds every capability WordPress does not
+        // refuse, through has_cap and not through any map, so no map of theirs names what
+        // they may do. The names to ask about are then every capability the site defines.
+        $candidates = \is_super_admin($userId) ? self::definedByTheSite() : [];
         $names = array_merge(
             array_keys($allcaps),
             array_keys(is_array($filtered) ? $filtered : []),

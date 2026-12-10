@@ -179,6 +179,23 @@ final class WordPressCapabilitiesTest extends TestCase
         self::assertArrayNotHasKey('edit_posts', $effective ?? []);
     }
 
+    public function testASuperAdministratorOfASiteThatDefinesNoCapabilityHoldsNoneToReport(): void
+    {
+        // Nothing is invented for a super administrator: the names asked about are the
+        // ones the site defines, so a site that defines none, or a role that grants none,
+        // yields nothing to ask about.
+        RolesState::$roles = ['empty' => ['name' => 'Empty', 'capabilities' => []]];
+        RolesState::$members[9] = [];
+        RolesState::$superAdmins = [9];
+        $effective = (new WordPressCapabilities())->effectiveFor(9);
+
+        self::assertSame([], $effective);
+
+        RolesState::$wpRoles = null;
+        RolesState::$roles = [];
+        self::assertSame([], (new WordPressCapabilities())->effectiveFor(9));
+    }
+
     public function testAUserWhoIsNotASuperAdministratorGainsNothingFromRolesTheyDoNotHold(): void
     {
         RolesState::$roles['administrator'] = [
