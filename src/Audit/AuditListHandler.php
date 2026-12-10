@@ -32,11 +32,10 @@ final readonly class AuditListHandler implements CapabilityHandler
         // The paging layer hands over the position and the size. Without them this ran
         // without it, and guessing a page would skip or repeat rows without saying so.
         $request = PageRequest::from($input);
-        $input = is_array($input) ? $input : [];
         // One row more than the page: it is never answered, it only proves the walk is
         // not over. Counting the rows instead would cost a second query on a table that
         // grows with every call.
-        $rows = $this->audit->page($this->filters($input), $request->afterRowId(), $request->limit + 1);
+        $rows = $this->audit->page($this->filters($request->members), $request->afterRowId(), $request->limit + 1);
         $page = array_slice($rows, 0, $request->limit);
         $items = [];
 

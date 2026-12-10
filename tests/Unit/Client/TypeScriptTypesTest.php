@@ -30,6 +30,31 @@ final class TypeScriptTypesTest extends TestCase
         self::assertSame('string | null', TypeScriptTypes::of(['type' => ['string', 'null']]));
     }
 
+    public function testAListThatMayAlsoBeNullKeepsWhatItHolds(): void
+    {
+        // A member of several types takes the rest of its schema with it. Written as bare
+        // type names, "array or null" lost its items and became unknown, and a caller
+        // that had checked for null still could not call includes() on what was left.
+        self::assertSame(
+            'string[] | null',
+            TypeScriptTypes::of(['type' => ['array', 'null'], 'items' => ['type' => 'string']]),
+        );
+        self::assertSame('unknown[] | null', TypeScriptTypes::of(['type' => ['array', 'null']]));
+    }
+
+    public function testAnObjectThatMayAlsoBeABooleanKeepsItsShape(): void
+    {
+        self::assertSame(
+            "{\n        id: number;\n    } | boolean",
+            TypeScriptTypes::of([
+                'type' => ['object', 'boolean'],
+                'required' => ['id'],
+                'properties' => ['id' => ['type' => 'integer']],
+            ]),
+        );
+        self::assertSame('Record<string, unknown> | boolean', TypeScriptTypes::of(['type' => ['object', 'boolean']]));
+    }
+
     public function testASchemaThatNamesNoTypeConstrainsNothing(): void
     {
         self::assertSame('unknown', TypeScriptTypes::of([]));

@@ -173,6 +173,33 @@ final class TokenListHandlerTest extends TestCase
         self::assertSame([null, null, null], $scopes);
     }
 
+    public function testATimestampTheSiteStoredAsEmptyTextIsAnsweredAsNothing(): void
+    {
+        // A column that holds an empty string is as good as one that holds nothing: a
+        // token that never expires has no expiry, and revoked is true only when a time
+        // is there to show.
+        $row = $this->row(3);
+        $row['expires_at'] = '';
+        $row['last_used_at'] = '';
+        $row['revoked_at'] = '';
+        $this->database->queuedRows = [$row];
+
+        $answer = $this->handler()->handle($this->page());
+
+        self::assertIsArray($answer);
+        $items = $answer[PagedExecution::ITEMS] ?? null;
+        self::assertIsArray($items);
+        $first = $items[0] ?? null;
+        self::assertIsArray($first);
+
+        foreach (['expires_at', 'last_used_at', 'revoked_at'] as $member) {
+            self::assertArrayHasKey($member, $first);
+            self::assertNull($first[$member]);
+        }
+
+        self::assertFalse($first['revoked'] ?? null);
+    }
+
     public function testARowWithMissingColumnsIsStillListed(): void
     {
         $this->database->queuedRows = [['id' => '5', 'account_id' => '7']];

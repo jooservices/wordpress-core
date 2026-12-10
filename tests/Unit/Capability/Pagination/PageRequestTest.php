@@ -30,6 +30,16 @@ final class PageRequestTest extends TestCase
         self::assertSame(41, $request->afterRowId());
     }
 
+    public function testTheMembersOfTheCallersOwnQueryTravelWithTheRequest(): void
+    {
+        // A list handler with filters reads them from here, so it never has to ask
+        // whether the input it was given is an object: that was settled once, above.
+        $request = PageRequest::from([PagedExecution::AFTER => null, PagedExecution::LIMIT => 5, 'actor' => 'user:7']);
+
+        self::assertSame('user:7', $request->members['actor'] ?? null);
+        self::assertSame(5, $request->members[PagedExecution::LIMIT] ?? null);
+    }
+
     /**
      * @return array<string, array{mixed}>
      */

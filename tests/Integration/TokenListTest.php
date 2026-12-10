@@ -197,7 +197,10 @@ final class TokenListTest extends TestCase
             $this->issueFor(self::$administrator, 'Walk ' . $made, ['settings.get@v1'], 30);
         }
 
-        $everything = $this->ids($this->items($this->list(self::$administrator, 'pageSize=100')));
+        // What the table holds, not what one page of it shows: a site that earlier runs
+        // left tokens on holds more than a page of 100, and a baseline cut at one page
+        // would fail a walk that was right.
+        $everything = $this->allTokenIds();
         self::assertGreaterThan(3, count($everything));
 
         $seen = [];
@@ -280,6 +283,24 @@ final class TokenListTest extends TestCase
             joos_result(['manage' => user_can($id, 'manage_options')]);
             PHP,
         );
+    }
+
+    /**
+     * The id of every token on the site, newest first, read from the table.
+     *
+     * @return list<int>
+     */
+    private function allTokenIds(): array
+    {
+        /** @var array{ids?: list<int|string>} $answer */
+        $answer = Site::evaluate(<<<'PHP'
+            global $wpdb;
+            $table = $wpdb->prefix . 'joos_tokens';
+            $ids = $wpdb->get_col('SELECT id FROM ' . $table . ' ORDER BY id DESC');
+            joos_result(['ids' => array_map('intval', $ids)]);
+            PHP);
+
+        return array_map('intval', $answer['ids'] ?? []);
     }
 
     private function storedHash(int $id): ?string

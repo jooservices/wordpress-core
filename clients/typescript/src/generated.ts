@@ -60,7 +60,7 @@ export type SettingsDeleteV1Output = {
 export type RoleCreateV1Input = {
     slug: string;
     name: string;
-    capabilities?: unknown | unknown;
+    capabilities?: Record<string, boolean> | unknown[];
 };
 
 /** What role.create@v1 answers. */
@@ -86,7 +86,7 @@ export type RoleGetV1Output = {
 export type RoleUpdateV1Input = {
     slug: string;
     name?: string;
-    capabilities?: unknown | unknown;
+    capabilities?: Record<string, boolean> | unknown[];
 };
 
 /** What role.update@v1 answers. */
@@ -233,7 +233,10 @@ export type ScheduleListV1Output = {
         hook: string;
         args: unknown[];
         nextRun: number;
-        recurrence: unknown | null;
+        recurrence: {
+            schedule: string;
+            interval: number;
+        } | null;
         overdue: boolean;
         overdueBy: number;
     })[];
@@ -251,7 +254,10 @@ export type ScheduleGetV1Output = {
     hook: string;
     args: unknown[];
     nextRun: number;
-    recurrence: unknown | null;
+    recurrence: {
+        schedule: string;
+        interval: number;
+    } | null;
     overdue: boolean;
     overdueBy: number;
 };
@@ -269,7 +275,10 @@ export type ScheduleCreateV1Output = {
     hook: string;
     args: unknown[];
     nextRun: number;
-    recurrence: unknown | null;
+    recurrence: {
+        schedule: string;
+        interval: number;
+    } | null;
     overdue: boolean;
     overdueBy: number;
 };
@@ -287,7 +296,10 @@ export type ScheduleUpdateV1Output = {
     hook: string;
     args: unknown[];
     nextRun: number;
-    recurrence: unknown | null;
+    recurrence: {
+        schedule: string;
+        interval: number;
+    } | null;
     overdue: boolean;
     overdueBy: number;
 };
@@ -435,7 +447,7 @@ export type TokenListV1Output = {
         id: number;
         label: string;
         account_id: number;
-        capabilities: unknown | null;
+        capabilities: string[] | null;
         expires_at: string | null;
         last_used_at: string | null;
         created_at: string;
@@ -521,8 +533,8 @@ export type CapabilityListV1Output = {
         paginated: boolean;
         conditional_write: boolean;
         rate_limited: boolean;
-        input_schema: unknown | boolean;
-        output_schema: unknown | boolean;
+        input_schema: Record<string, unknown> | boolean;
+        output_schema: Record<string, unknown> | boolean;
     })[];
     next: string | null;
 };

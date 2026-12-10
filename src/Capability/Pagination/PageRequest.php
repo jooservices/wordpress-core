@@ -17,9 +17,14 @@ use JOOservices\Core\Error\ProblemException;
  */
 final readonly class PageRequest
 {
+    /**
+     * @param array<mixed> $members everything the paging layer put on the input, the members
+     *                              of the caller's own query included
+     */
     private function __construct(
         private ?string $after,
         public int $limit,
+        public array $members,
     ) {
     }
 
@@ -43,7 +48,7 @@ final readonly class PageRequest
             throw new ProblemException('joos.internal');
         }
 
-        return new self($after, $limit);
+        return new self($after, $limit, $input);
     }
 
     /**
