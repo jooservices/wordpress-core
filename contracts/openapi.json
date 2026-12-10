@@ -2295,6 +2295,72 @@
                 }
             }
         },
+        "/joos/v1/capabilities/token/list/v1": {
+            "get": {
+                "operationId": "token_list_v1",
+                "summary": "Invoke token.list@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/token_list_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": [
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "description": "The opaque cursor from the previous page. Omit it for the first page."
+                        }
+                    },
+                    {
+                        "name": "pageSize",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 20
+                        }
+                    }
+                ]
+            }
+        },
         "/joos/v1/capabilities/module/list/v1": {
             "get": {
                 "operationId": "module_list_v1",
@@ -3869,6 +3935,107 @@
                                 "revoked": {
                                     "type": "boolean",
                                     "description": "True when this call revoked it; false when it was already revoked."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "token_list_v1": {
+                "description": "Successful invocation of token.list@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/tokens/list-output.json",
+                            "title": "token.list output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "items",
+                                "next"
+                            ],
+                            "properties": {
+                                "items": {
+                                    "type": "array",
+                                    "description": "The tokens on this page, newest first. Neither a token nor its hash is ever part of an answer.",
+                                    "items": {
+                                        "type": "object",
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "id",
+                                            "label",
+                                            "account_id",
+                                            "capabilities",
+                                            "expires_at",
+                                            "last_used_at",
+                                            "created_at",
+                                            "revoked_at",
+                                            "revoked"
+                                        ],
+                                        "properties": {
+                                            "id": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "description": "What a revocation names, as token.issue answered it."
+                                            },
+                                            "label": {
+                                                "type": "string",
+                                                "description": "What the issuer called the token."
+                                            },
+                                            "account_id": {
+                                                "type": "integer",
+                                                "minimum": 1,
+                                                "description": "The account the token acts as."
+                                            },
+                                            "capabilities": {
+                                                "type": [
+                                                    "array",
+                                                    "null"
+                                                ],
+                                                "items": {
+                                                    "type": "string"
+                                                },
+                                                "description": "The capability keys the token may run, or null when the stored scope cannot be read. An unreadable scope is not an empty one: an empty scope would be a token that may do nothing."
+                                            },
+                                            "expires_at": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "description": "When the token stops working, in UTC as Y-m-d H:i:s, or null when it does not expire."
+                                            },
+                                            "last_used_at": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "description": "When the token last authenticated a request, in UTC, or null when it never has."
+                                            },
+                                            "created_at": {
+                                                "type": "string",
+                                                "description": "When the token was issued, in UTC."
+                                            },
+                                            "revoked_at": {
+                                                "type": [
+                                                    "string",
+                                                    "null"
+                                                ],
+                                                "description": "When the token was revoked, in UTC, or null while it is not."
+                                            },
+                                            "revoked": {
+                                                "type": "boolean",
+                                                "description": "Whether the token has been revoked: true exactly when revoked_at is set."
+                                            }
+                                        }
+                                    }
+                                },
+                                "next": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "The cursor for the following page, or null when this page is the last one."
                                 }
                             }
                         }

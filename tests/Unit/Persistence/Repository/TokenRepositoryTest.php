@@ -111,4 +111,63 @@ final class TokenRepositoryTest extends TestCase
         self::assertStringContainsString('SET last_used_at', $this->database->statements[0][0]);
         self::assertSame(['wp_joos_tokens', 'h1'], $this->database->statements[0][1]);
     }
+
+    public function testAPageIsReadNewestFirstAndNeverSelectsTheHash(): void
+    {
+        $this->database->queuedRows = [['id' => '9'], ['id' => '8']];
+
+        self::assertSame($this->database->queuedRows, $this->tokens->page(null, null, 2));
+
+        [$sql, $arguments] = $this->database->statements[0];
+        self::assertStringContainsString('ORDER BY id DESC LIMIT %d', $sql);
+        // The hash is what authenticates a token, so no listing may carry it: the column
+        // is not in the statement at all, which no handler could forget to strip.
+        self::assertStringNotContainsString('token_hash', $sql);
+        self::assertSame(['wp_joos_tokens', 0, 0, 0, 0, 2], $arguments);
+    }
+
+    public function testAPageStartsBelowTheRowTheCursorStoppedAt(): void
+    {
+        $this->tokens->page(null, 40, 10);
+
+        self::assertSame(['wp_joos_tokens', 40, 40, 0, 0, 10], $this->database->statements[0][1]);
+    }
+
+    public function testAPageCanBeNarrowedToOneAccount(): void
+    {
+        $this->tokens->page(7, 40, 10);
+
+        self::assertSame(['wp_joos_tokens', 40, 40, 7, 7, 10], $this->database->statements[0][1]);
+    }
+
+    public function testAnAccountThatCouldNotBeOneIsRefusedRatherThanReadAsEveryAccount(): void
+    {
+        // 0 switches the account condition off. An anonymous caller has account 0, so
+        // letting it through would list every account's tokens to a caller with none.
+        foreach ([0, -3] as $account) {
+            try {
+                $this->tokens->page($account, null, 5);
+                self::fail('An account of ' . $account . ' was accepted.');
+            } catch (\InvalidArgumentException $refusal) {
+                self::assertStringContainsString('positive identifier', $refusal->getMessage());
+            }
+        }
+
+        self::assertSame([], $this->database->statements);
+    }
+
+    public function testTheStatementTextIsTheSameForEveryCall(): void
+    {
+        $this->tokens->page(null, null, 3);
+        $this->tokens->page(7, 5, 3);
+
+        self::assertSame($this->database->statements[0][0], $this->database->statements[1][0]);
+    }
+
+    public function testAPageIsNeverAskedForLessThanOneRow(): void
+    {
+        $this->tokens->page(null, null, 0);
+
+        self::assertSame(1, $this->database->statements[0][1][5]);
+    }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace JOOservices\Core\Audit;
 
 use JOOservices\Core\Capability\Contract\CapabilityHandler;
+use JOOservices\Core\Capability\Pagination\PageRequest;
 use JOOservices\Core\Capability\Pagination\PagedExecution;
 use JOOservices\Core\Error\ProblemException;
 use JOOservices\Core\Persistence\Repository\AuditRepository;
@@ -28,83 +29,31 @@ final readonly class AuditListHandler implements CapabilityHandler
 
     public function handle(mixed $input): mixed
     {
-        // The paging layer hands over an object. Anything else means this ran without
-        // it, and guessing a page would skip or repeat rows without saying so.
-        if (!is_array($input)) {
-            throw new ProblemException('joos.internal');
-        }
-
-        $before = $this->before($input);
-        $limit = $this->limit($input);
+        // The paging layer hands over the position and the size. Without them this ran
+        // without it, and guessing a page would skip or repeat rows without saying so.
+        $request = PageRequest::from($input);
         // One row more than the page: it is never answered, it only proves the walk is
         // not over. Counting the rows instead would cost a second query on a table that
         // grows with every call.
-        $rows = $this->audit->page($this->filters($input), $before, $limit + 1);
-        $page = array_slice($rows, 0, $limit);
+        $rows = $this->audit->page($this->filters($request->members), $request->afterRowId(), $request->limit + 1);
+        $page = array_slice($rows, 0, $request->limit);
         $items = [];
 
-        foreach ($page as $row) {
-            $items[] = self::item($row);
-        }
+        $last = 0;
 
-        $last = $items === [] ? null : $items[count($items) - 1]['id'];
+        foreach ($page as $row) {
+            $answered = self::item($row);
+            $items[] = $answered;
+            $last = $answered['id'];
+        }
 
         return [
             PagedExecution::ITEMS => $items,
-            // The id of the last row answered, or null when the page already holds the
-            // rest. The paging layer turns that into the cursor.
-            PagedExecution::NEXT => count($rows) > $limit && $last !== null ? (string) $last : null,
+            // The id of the last row answered (the page is never empty when there is more
+            // to read, because its size is at least one), or null when the page already
+            // holds the rest. The paging layer turns that into the cursor.
+            PagedExecution::NEXT => count($rows) > $request->limit ? (string) $last : null,
         ];
-    }
-
-    /**
-     * The row the previous page stopped at.
-     *
-     * The paging layer puts it on the input as the text it was given, so a missing,
-     * mistyped or non-numeric one means this ran without that layer, and refusing is the
-     * only honest answer: inventing a start would silently skip or repeat rows.
-     *
-     * @param array<mixed> $input
-     */
-    private function before(array $input): ?int
-    {
-        if (!array_key_exists(PagedExecution::AFTER, $input)) {
-            throw new ProblemException('joos.internal');
-        }
-
-        $after = $input[PagedExecution::AFTER];
-
-        if ($after === null) {
-            return null;
-        }
-
-        $id = is_string($after) ? filter_var($after, FILTER_VALIDATE_INT) : false;
-
-        if (!is_int($id) || $id < 1) {
-            throw new ProblemException('joos.internal');
-        }
-
-        return $id;
-    }
-
-    /**
-     * How many rows this page may hold. The paging layer has already bounded it.
-     *
-     * @param array<mixed> $input
-     */
-    private function limit(array $input): int
-    {
-        if (!array_key_exists(PagedExecution::LIMIT, $input)) {
-            throw new ProblemException('joos.internal');
-        }
-
-        $limit = $input[PagedExecution::LIMIT];
-
-        if (!is_int($limit) || $limit < 1) {
-            throw new ProblemException('joos.internal');
-        }
-
-        return $limit;
     }
 
     /**

@@ -238,6 +238,30 @@ test('a refusal arrives as a CoreError carrying the problem document', async () 
         });
 });
 
+test('tokens: a listed token carries its scope and revocation and never the token', async () => {
+    const issued = await core.tokenIssueV1({ label: 'The listed one', capabilities: ['settings.get@v1'] });
+    const before = await core.tokenListV1({ pageSize: 100 });
+    const listed = before.items.find((row) => row.id === issued.id);
+
+    assert.ok(listed !== undefined, 'The token just issued is not listed.');
+    assert.equal(listed.label, 'The listed one');
+    assert.deepEqual(listed.capabilities, ['settings.get@v1']);
+    assert.equal(listed.revoked, false);
+    assert.equal(listed.revoked_at, null);
+    // The wire carries neither the token nor anything that could stand in for it.
+    assert.ok(!JSON.stringify(before).includes(issued.token), 'The list carried a token.');
+    assert.ok(!JSON.stringify(before).includes('token_hash'), 'The list carried a hash.');
+
+    await core.tokenRevokeV1({ id: issued.id });
+    const after = await core.tokenListV1({ pageSize: 100 });
+    const revoked = after.items.find((row) => row.id === issued.id);
+
+    // A revoked token stays on the screen, with the time it was taken back.
+    assert.ok(revoked !== undefined, 'A revoked token vanished from the list.');
+    assert.equal(revoked.revoked, true);
+    assert.equal(typeof revoked.revoked_at, 'string');
+});
+
 test('tokens: issue one, use it inside its scope, and revoke it', async () => {
     const issued = await core.tokenIssueV1({ label: 'The client suite', capabilities: ['settings.get@v1'] });
     assert.match(issued.token, /^[0-9a-f]{64}$/);

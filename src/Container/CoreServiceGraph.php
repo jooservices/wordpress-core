@@ -65,6 +65,7 @@ use JOOservices\Core\Identity\TokenAuthenticator;
 use JOOservices\Core\Identity\TokenIdentity;
 use JOOservices\Core\Persistence\Repository\TokenRepository;
 use JOOservices\Core\Tokens\TokenIssueHandler;
+use JOOservices\Core\Tokens\TokenListHandler;
 use JOOservices\Core\Tokens\TokenRevokeHandler;
 use JOOservices\Core\Roles\Capabilities;
 use JOOservices\Core\Roles\CapabilityChangeHandler;
@@ -691,6 +692,15 @@ final class CoreServiceGraph
                     [
                         new ServiceReference(TokenRepository::class),
                         new ServiceReference(CallerUnderWay::class),
+                    ],
+                ),
+                new ServiceDefinition(
+                    TokenListHandler::class,
+                    TokenListHandler::class,
+                    [
+                        new ServiceReference(TokenRepository::class),
+                        new ServiceReference(CallerUnderWay::class),
+                        new ServiceReference(PolicyAuthority::class),
                     ],
                 ),
                 new ServiceDefinition(

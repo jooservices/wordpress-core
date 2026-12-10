@@ -32,9 +32,15 @@ final readonly class TypeScriptTypes
         $members = JsonValue::map(is_array($schema) ? $schema : (array) $schema);
         $type = $members['type'] ?? null;
 
+        // A member of several types is each of them with the rest of its schema, so a list
+        // that may also be null keeps what it holds and an object that may also be a
+        // boolean keeps its shape. A bare type name for each would drop the items and the
+        // properties, and a caller could not use what was left after checking for null.
         if (is_array($type)) {
             return implode(' | ', array_map(
-                static fn (mixed $one): string => self::scalar(is_string($one) ? $one : ''),
+                static fn (mixed $one): string => is_string($one)
+                    ? self::of([...$members, 'type' => $one], $depth)
+                    : 'unknown',
                 $type,
             ));
         }
@@ -42,7 +48,10 @@ final readonly class TypeScriptTypes
         return match ($type) {
             'object' => self::object($members, $depth),
             'array' => self::list($members, $depth),
-            'string', 'integer', 'number', 'boolean', 'null' => self::scalar((string) $type),
+            'string' => 'string',
+            'integer', 'number' => 'number',
+            'boolean' => 'boolean',
+            'null' => 'null',
             // A schema that names no type constrains nothing about the kind of value,
             // which is exactly what unknown means in TypeScript.
             default => 'unknown',
@@ -112,17 +121,6 @@ final readonly class TypeScriptTypes
         // A member type written over several lines is parenthesised, so the brackets
         // belong to the list and not to the last member of the object inside it.
         return str_contains($written, "\n") ? '(' . $written . ')[]' : $written . '[]';
-    }
-
-    private static function scalar(string $type): string
-    {
-        return match ($type) {
-            'string' => 'string',
-            'integer', 'number' => 'number',
-            'boolean' => 'boolean',
-            'null' => 'null',
-            default => 'unknown',
-        };
     }
 
     /**
