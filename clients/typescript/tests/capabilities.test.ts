@@ -202,6 +202,26 @@ test('the registry can be read through the client it generated', async () => {
     assert.equal(output.title, 'capability.list output');
 });
 
+test('audit: the trail the previous calls left is readable and filterable', async () => {
+    // The calls above each wrote a row, so the trail is never empty here. The newest row
+    // is read first, and a filter on its request id must find exactly that row.
+    const page = await core.auditListV1({ pageSize: 5 });
+
+    assert.ok(page.items.length > 0, 'The trail holds nothing although calls were made.');
+    assert.ok(page.items.length <= 5);
+    const ids = page.items.map((row) => row.id);
+    assert.deepEqual(ids, [...ids].sort((a, b) => b - a), 'The page is not newest first.');
+
+    const newest = page.items[0];
+    assert.ok(newest !== undefined);
+    assert.equal(typeof newest.capability, 'string');
+    assert.equal(typeof newest.duration_ms, 'number');
+
+    const one = await core.auditListV1({ request_id: newest.request_id });
+    assert.ok(one.items.every((row) => row.request_id === newest.request_id));
+    assert.ok(one.items.some((row) => row.id === newest.id));
+});
+
 test('a refusal arrives as a CoreError carrying the problem document', async () => {
     // The flush switch is off on a shipped site, so this is the refusal a caller meets
     // and the client has to report it as the document Core answered.
@@ -216,6 +236,30 @@ test('a refusal arrives as a CoreError carrying the problem document', async () 
 
             return true;
         });
+});
+
+test('tokens: a listed token carries its scope and revocation and never the token', async () => {
+    const issued = await core.tokenIssueV1({ label: 'The listed one', capabilities: ['settings.get@v1'] });
+    const before = await core.tokenListV1({ pageSize: 100 });
+    const listed = before.items.find((row) => row.id === issued.id);
+
+    assert.ok(listed !== undefined, 'The token just issued is not listed.');
+    assert.equal(listed.label, 'The listed one');
+    assert.deepEqual(listed.capabilities, ['settings.get@v1']);
+    assert.equal(listed.revoked, false);
+    assert.equal(listed.revoked_at, null);
+    // The wire carries neither the token nor anything that could stand in for it.
+    assert.ok(!JSON.stringify(before).includes(issued.token), 'The list carried a token.');
+    assert.ok(!JSON.stringify(before).includes('token_hash'), 'The list carried a hash.');
+
+    await core.tokenRevokeV1({ id: issued.id });
+    const after = await core.tokenListV1({ pageSize: 100 });
+    const revoked = after.items.find((row) => row.id === issued.id);
+
+    // A revoked token stays on the screen, with the time it was taken back.
+    assert.ok(revoked !== undefined, 'A revoked token vanished from the list.');
+    assert.equal(revoked.revoked, true);
+    assert.equal(typeof revoked.revoked_at, 'string');
 });
 
 test('tokens: issue one, use it inside its scope, and revoke it', async () => {

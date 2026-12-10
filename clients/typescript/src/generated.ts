@@ -527,6 +527,30 @@ export type CapabilityListV1Output = {
     next: string | null;
 };
 
+/** The input of audit.list@v1. */
+export type AuditListV1Input = {
+    actor?: string;
+    capability?: string;
+    request_id?: string;
+    cursor?: string;
+    pageSize?: number;
+};
+
+/** What audit.list@v1 answers. */
+export type AuditListV1Output = {
+    items: ({
+        id: number;
+        actor: string;
+        capability: string;
+        result: string;
+        request_id: string;
+        duration_ms: number;
+        context: unknown;
+        created_at: string;
+    })[];
+    next: string | null;
+};
+
 /**
  * Every capability this Core registers, one method each.
  */
@@ -922,6 +946,18 @@ export class CoreClient {
         return this.transport.call<CapabilityListV1Output>({
             capability: 'capability.list@v1',
             path: '/joos/v1/capabilities/capability/list/v1',
+            method: 'GET',
+            query: true,
+            input,
+            request,
+        });
+    }
+
+    /** audit.list@v1 */
+    async auditListV1(input: AuditListV1Input, request: CoreRequest = {}): Promise<AuditListV1Output> {
+        return this.transport.call<AuditListV1Output>({
+            capability: 'audit.list@v1',
+            path: '/joos/v1/capabilities/audit/list/v1',
             method: 'GET',
             query: true,
             input,

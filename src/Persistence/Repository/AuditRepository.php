@@ -23,6 +23,18 @@ final class AuditRepository
     private const BY_REQUEST = 'SELECT id, actor, capability, result, request_id, duration_ms, context, created_at'
         . ' FROM %i WHERE request_id = %s ORDER BY id ASC';
 
+    /**
+     * One statement for every combination of position and filters. Each optional
+     * condition is switched off by an argument — a position of 0, since ids start at 1, or
+     * an empty text, which no row holds — so the text never changes and no caller's value
+     * ever becomes part of it. MySQL folds a condition on two constants before it plans,
+     * so an inactive one costs nothing and an active one still uses its index.
+     */
+    private const PAGE = 'SELECT id, actor, capability, result, request_id, duration_ms, context, created_at FROM %i'
+        . ' WHERE (%d = 0 OR id < %d) AND (%s = \'\' OR actor = %s)'
+        . ' AND (%s = \'\' OR capability = %s) AND (%s = \'\' OR request_id = %s)'
+        . ' ORDER BY id DESC LIMIT %d';
+
     private const DELETE_OLDER = 'DELETE FROM %i WHERE created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)'
         . ' ORDER BY id ASC LIMIT %d';
 
@@ -63,6 +75,39 @@ final class AuditRepository
             self::BY_CAPABILITY,
             [$this->database->table(CoreTables::AUDIT), $capability, max(1, $limit)],
         );
+    }
+
+    /**
+     * One page of the trail, newest first.
+     *
+     * The position is the id of the last row the previous page held, not an offset: ids
+     * only grow, so rows appended while someone walks the pages land above the walk and
+     * never shift the rows still to come. Each filter narrows the page on its own and
+     * together they narrow it further.
+     *
+     * @param array{actor?: string, capability?: string, request_id?: string} $filters
+     * @param int|null $beforeId return only rows with a smaller id than this; ids start at 1
+     * @return list<array<string, string|null>>
+     */
+    public function page(array $filters, ?int $beforeId, int $limit): array
+    {
+        $actor = $filters['actor'] ?? '';
+        $capability = $filters['capability'] ?? '';
+        $requestId = $filters['request_id'] ?? '';
+        $before = $beforeId ?? 0;
+
+        return $this->database->rows(self::PAGE, [
+            $this->database->table(CoreTables::AUDIT),
+            $before,
+            $before,
+            $actor,
+            $actor,
+            $capability,
+            $capability,
+            $requestId,
+            $requestId,
+            max(1, $limit),
+        ]);
     }
 
     /**

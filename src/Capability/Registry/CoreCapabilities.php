@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace JOOservices\Core\Capability\Registry;
 
+use JOOservices\Core\Audit\AuditCapabilities;
 use JOOservices\Core\Cache\CacheCapabilities;
 use JOOservices\Core\Tokens\TokenCapabilities;
 use JOOservices\Core\Capability\Contract\CapabilityContract;
@@ -46,6 +47,7 @@ final class CoreCapabilities
         ModuleCapabilities::class,
         StatusCapabilities::class,
         RegistryCapabilities::class,
+        AuditCapabilities::class,
     ];
 
     /**
