@@ -8,6 +8,7 @@ use JOOservices\Core\Cache\CacheCapabilities;
 use JOOservices\Core\Tokens\TokenCapabilities;
 use JOOservices\Core\Capability\Contract\CapabilityContract;
 use JOOservices\Core\Meta\MetaCapabilities;
+use JOOservices\Core\Registry\RegistryCapabilities;
 use JOOservices\Core\Roles\RolesCapabilities;
 use JOOservices\Core\Schedule\ScheduleCapabilities;
 use JOOservices\Core\Settings\SettingsCapabilities;
@@ -40,6 +41,7 @@ final class CoreCapabilities
         TransientCapabilities::class,
         CacheCapabilities::class,
         TokenCapabilities::class,
+        RegistryCapabilities::class,
     ];
 
     /**

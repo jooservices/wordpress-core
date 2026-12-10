@@ -44,6 +44,46 @@ final class SchemaLoader
             return $this->compiled[$path];
         }
 
+        $schema = $this->compile($this->decode($path, $file), $file, $this->retrievalUri($path));
+
+        if ($schema instanceof ExceptionSchema) {
+            throw new InvalidSchemaException(sprintf('Schema file "%s" is not a valid JSON Schema.', $file));
+        }
+
+        return $this->compiled[$path] = $schema;
+    }
+
+    public function validator(): Validator
+    {
+        return $this->validator;
+    }
+
+    /**
+     * The schema document itself, as it is on disk.
+     *
+     * A caller that describes a capability rather than validating against it needs the
+     * document, not a compiled schema: the registry read answers it and the generated
+     * contract embeds it. It is read through the same name resolution and the same
+     * decoding as load(), so what is described is what the validation stage judges by.
+     * A document that is a boolean schema is refused here, because what reads this
+     * describes an object's shape and `true` describes nothing a caller can fill in.
+     */
+    public function document(string $file): stdClass
+    {
+        $data = $this->decode($this->path($file), $file);
+
+        if (!$data instanceof stdClass) {
+            throw new InvalidSchemaException(sprintf('Schema file "%s" is not a JSON Schema object.', $file));
+        }
+
+        return $data;
+    }
+
+    /**
+     * The bytes of one schema file, read and decoded the one way.
+     */
+    private function decode(string $path, string $file): bool|stdClass
+    {
         $contents = @file_get_contents($path);
 
         if ($contents === false) {
@@ -62,18 +102,7 @@ final class SchemaLoader
             throw new InvalidSchemaException(sprintf('Schema file "%s" is not a JSON Schema document.', $file));
         }
 
-        $schema = $this->compile($data, $file, $this->retrievalUri($path));
-
-        if ($schema instanceof ExceptionSchema) {
-            throw new InvalidSchemaException(sprintf('Schema file "%s" is not a valid JSON Schema.', $file));
-        }
-
-        return $this->compiled[$path] = $schema;
-    }
-
-    public function validator(): Validator
-    {
-        return $this->validator;
+        return $data;
     }
 
     /**

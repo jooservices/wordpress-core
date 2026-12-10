@@ -148,6 +148,27 @@ test('cache: write, read and delete one entry of a group Core owns', async () =>
     assert.equal(deleted.key, entry.key);
 });
 
+test('the registry can be read through the client it generated', async () => {
+    // The client was generated from the contract; this read answers the contract from
+    // the running site. A method that exists here and a capability that is registered
+    // there are the same set, which is what the generated client is for.
+    const page = await core.capabilityListV1({ pageSize: 50 });
+
+    assert.ok(Array.isArray(page.items));
+    assert.ok(page.next === null || typeof page.next === 'string');
+
+    const self = page.items.find((entry) => entry.key === 'capability.list@v1');
+    assert.ok(self !== undefined, 'The registry read did not list itself.');
+    assert.equal(self.version, 1);
+    assert.equal(self.policy, 'manage_options');
+    assert.equal(self.side_effect, 'pure');
+    assert.equal(self.paginated, true);
+    assert.equal(self.exposure.rest, true);
+    // The schemas arrive as the documents they are on disk, not as a description of them.
+    assert.equal(typeof self.input_schema, 'object');
+    assert.equal(self.output_schema['title'], 'capability.list output');
+});
+
 test('a refusal arrives as a CoreError carrying the problem document', async () => {
     // The flush switch is off on a shipped site, so this is the refusal a caller meets
     // and the client has to report it as the document Core answered.
