@@ -121,12 +121,21 @@ final class SchemaValidation implements ValidationStage
     {
         $input = $context->input;
 
-        if ($context->capability->pagination === null || !is_array($input)) {
+        if (!is_array($input)) {
             return $input;
         }
 
-        unset($input['cursor'], $input['pageSize']);
+        if ($context->capability->pagination !== null) {
+            // The paging members belong to the transport and not to the capability:
+            // the paging stage reads them and no input schema declares them.
+            unset($input['cursor'], $input['pageSize']);
+        }
 
+        // A transport that carried no member at all hands over an empty array, and PHP
+        // cannot tell that from an empty list. Every input schema describes an object,
+        // so an empty input is an empty object — otherwise a capability that takes
+        // nothing, or a paginated read called with no query at all, would be refused
+        // for sending an array.
         return $input === [] ? new stdClass() : $input;
     }
 }

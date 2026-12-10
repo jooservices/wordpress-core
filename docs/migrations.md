@@ -75,6 +75,12 @@ where it is. There is no automatic rollback.
 activation hook; that single line belongs to the bootstrap change (JOOWP-85) and is not part of
 this one. Until then the Integration suite registers the hook with a probe in `mu-plugins`.
 
+## Reading the schema state without a shell
+
+`wp joos core doctor` prints it, and `status.get@v1` answers it over REST, over Abilities and over
+WP-CLI. Both read one reader, so neither can report a schema state the other contradicts; see
+[`status.md`](status.md).
+
 ## Tests
 
 ```bash

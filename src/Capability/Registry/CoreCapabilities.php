@@ -12,6 +12,7 @@ use JOOservices\Core\Modules\ModuleCapabilities;
 use JOOservices\Core\Roles\RolesCapabilities;
 use JOOservices\Core\Schedule\ScheduleCapabilities;
 use JOOservices\Core\Settings\SettingsCapabilities;
+use JOOservices\Core\Status\StatusCapabilities;
 use JOOservices\Core\Transients\TransientCapabilities;
 use Psr\Container\ContainerInterface;
 
@@ -42,6 +43,7 @@ final class CoreCapabilities
         CacheCapabilities::class,
         TokenCapabilities::class,
         ModuleCapabilities::class,
+        StatusCapabilities::class,
     ];
 
     /**

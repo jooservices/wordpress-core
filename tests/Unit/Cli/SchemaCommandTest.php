@@ -9,10 +9,10 @@ use JOOservices\Core\Cli\DoctorCommand;
 use JOOservices\Core\Cli\MigrateCommand;
 use JOOservices\Core\Persistence\Migration\MigrationRegistry;
 use JOOservices\Core\Persistence\Migration\MigrationRunner;
-use JOOservices\Core\Persistence\Migration\PendingMigrationReporter;
 use JOOservices\Core\Persistence\Migration\SchemaVersionStore;
 use JOOservices\Core\Tests\Unit\Persistence\Migration\FakeDatabase;
 use JOOservices\Core\Tests\Unit\Persistence\Migration\RecordingMigration;
+use JOOservices\Core\Tests\Unit\Status\StatusReaderFactory;
 use PHPUnit\Framework\TestCase;
 
 final class SchemaCommandTest extends TestCase
@@ -46,7 +46,7 @@ final class SchemaCommandTest extends TestCase
 
     public function testDoctorReportsEveryOwnerAndChangesNothing(): void
     {
-        $doctor = new DoctorCommand(new PendingMigrationReporter($this->runner, $this->registry));
+        $doctor = new DoctorCommand(StatusReaderFactory::of($this->runner, $this->registry, $this->database));
         $lines = $this->lines($doctor->execute()->lines());
 
         self::assertSame(
@@ -64,11 +64,13 @@ final class SchemaCommandTest extends TestCase
 
     public function testDoctorSaysWhenNoOwnerIsRegistered(): void
     {
-        $reporter = new PendingMigrationReporter($this->runner, new MigrationRegistry());
+        $doctor = new DoctorCommand(
+            StatusReaderFactory::of($this->runner, new MigrationRegistry(), $this->database),
+        );
 
         self::assertSame(
             [['warning', 'No schema owners are registered.']],
-            $this->lines((new DoctorCommand($reporter))->execute()->lines()),
+            $this->lines($doctor->execute()->lines()),
         );
     }
 
@@ -77,11 +79,11 @@ final class SchemaCommandTest extends TestCase
         $this->runner->run('portfolio', [$this->portfolioPending]);
         $registry = new MigrationRegistry();
         $registry->register('portfolio', [$this->portfolioPending]);
-        $reporter = new PendingMigrationReporter($this->runner, $registry);
+        $doctor = new DoctorCommand(StatusReaderFactory::of($this->runner, $registry, $this->database));
 
         self::assertSame(
             [['success', 'portfolio: up to date.']],
-            $this->lines((new DoctorCommand($reporter))->execute()->lines()),
+            $this->lines($doctor->execute()->lines()),
         );
         self::assertSame(1, $this->portfolioPending->runs);
     }
