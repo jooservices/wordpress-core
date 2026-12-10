@@ -48,7 +48,10 @@ final readonly class TypeScriptTypes
         return match ($type) {
             'object' => self::object($members, $depth),
             'array' => self::list($members, $depth),
-            'string', 'integer', 'number', 'boolean', 'null' => self::scalar((string) $type),
+            'string' => 'string',
+            'integer', 'number' => 'number',
+            'boolean' => 'boolean',
+            'null' => 'null',
             // A schema that names no type constrains nothing about the kind of value,
             // which is exactly what unknown means in TypeScript.
             default => 'unknown',
@@ -118,17 +121,6 @@ final readonly class TypeScriptTypes
         // A member type written over several lines is parenthesised, so the brackets
         // belong to the list and not to the last member of the object inside it.
         return str_contains($written, "\n") ? '(' . $written . ')[]' : $written . '[]';
-    }
-
-    private static function scalar(string $type): string
-    {
-        return match ($type) {
-            'string' => 'string',
-            'integer', 'number' => 'number',
-            'boolean' => 'boolean',
-            'null' => 'null',
-            default => 'unknown',
-        };
     }
 
     /**
