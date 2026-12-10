@@ -14,15 +14,20 @@ use JOOservices\Core\Capability\Contract\PolicyRequirement;
 use JOOservices\Core\Capability\Contract\SchemaReference;
 use JOOservices\Core\Capability\Contract\SideEffectClass;
 use JOOservices\Core\Capability\Contract\TransactionMode;
+use JOOservices\Core\Capability\Pagination\Pagination;
 use JOOservices\Core\Capability\Registry\CapabilityProvider;
 
 /**
- * The two token operations Core ships: issue one, and take it back.
+ * The token operations Core ships: issue one, take it back, and list what was handed out.
  *
- * Both require manage_options, because a token acts as an account and handing one out,
- * or taking one away, is an administrative act. Neither is exposed to the Abilities API:
- * an ability is a tool for an agent, and a tool that mints credentials is not one to put
- * in front of a model.
+ * Issuing and revoking require manage_options, because a token acts as an account and
+ * handing one out, or taking one away, is an administrative act. Listing requires only
+ * read, which every account holds: a caller has a right to see its own tokens, and the
+ * handler narrows the answer to them unless the caller may manage the site, because the
+ * policy stage runs before the handler and a contract that required manage_options
+ * would refuse the very caller this read is for. None is exposed to the Abilities API:
+ * an ability is a tool for an agent, and a tool that mints or enumerates credentials is
+ * not one to put in front of a model.
  */
 final class TokenCapabilities implements CapabilityProvider
 {
@@ -60,6 +65,18 @@ final class TokenCapabilities implements CapabilityProvider
                 // which is what makes a repeat safe.
                 IdempotencyRule::IDEMPOTENT,
                 $exposure,
+            ),
+            new CapabilityContract(
+                CapabilityKey::fromString('token.list@v1'),
+                new CapabilityHandlerReference(TokenListHandler::class),
+                new SchemaReference('schemas/tokens/list-input.json'),
+                new SchemaReference('schemas/tokens/list-output.json'),
+                new PolicyRequirement('read'),
+                SideEffectClass::PURE,
+                TransactionMode::NONE,
+                IdempotencyRule::IDEMPOTENT,
+                $exposure,
+                pagination: new Pagination(defaultSize: 20, maximumSize: 100),
             ),
         ];
     }
