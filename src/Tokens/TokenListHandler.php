@@ -58,17 +58,20 @@ final readonly class TokenListHandler implements CapabilityHandler
         $rows = $this->tokens->page($this->accountFor($actor), $request->afterRowId(), $request->limit + 1);
         $items = [];
 
-        foreach (array_slice($rows, 0, $request->limit) as $row) {
-            $items[] = self::item($row);
-        }
+        $last = 0;
 
-        $last = $items === [] ? null : $items[count($items) - 1]['id'];
+        foreach (array_slice($rows, 0, $request->limit) as $row) {
+            $answered = self::item($row);
+            $items[] = $answered;
+            $last = $answered['id'];
+        }
 
         return [
             PagedExecution::ITEMS => $items,
-            // The id of the last row answered, or null when the page already holds the
-            // rest. The paging layer turns that into the cursor.
-            PagedExecution::NEXT => count($rows) > $request->limit && $last !== null ? (string) $last : null,
+            // The id of the last row answered (the page is never empty when there is more
+            // to read, because its size is at least one), or null when the page already
+            // holds the rest. The paging layer turns that into the cursor.
+            PagedExecution::NEXT => count($rows) > $request->limit ? (string) $last : null,
         ];
     }
 
