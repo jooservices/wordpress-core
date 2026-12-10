@@ -9,9 +9,14 @@
 
 import { createReduxStore } from '@wordpress/data';
 import type {
+	AuditListV1Output,
 	CoreClient,
 	ModuleListV1Output,
 	StatusGetV1Output,
+	TokenIssueV1Input,
+	TokenIssueV1Output,
+	TokenListV1Output,
+	TokenRevokeV1Output,
 } from '@jooservices/core-client';
 import { describeProblem, type ProblemView } from './problem.ts';
 
@@ -21,14 +26,40 @@ export const STORE_NAME = 'joos/core-admin';
 /** The calls the application makes, so a test can hand in answers and refusals. */
 export type AdminApi = Pick<
 	CoreClient,
-	'statusGetV1' | 'capabilityEffectiveV1' | 'moduleListV1'
+	| 'statusGetV1'
+	| 'capabilityEffectiveV1'
+	| 'moduleListV1'
+	| 'auditListV1'
+	| 'tokenListV1'
+	| 'capabilityListV1'
+	| 'tokenIssueV1'
+	| 'tokenRevokeV1'
 >;
 
 /** One module as the lifecycle recorded it. */
 export type ModuleRow = ModuleListV1Output[ 'items' ][ number ];
 
-/** How many modules one request asks for: the most the capability answers. */
-const MODULE_PAGE = 100;
+/** One token as the list answers it, which never carries the token or its hash. */
+export type TokenRow = TokenListV1Output[ 'items' ][ number ];
+
+/** One row of the audit trail. */
+export type AuditRow = AuditListV1Output[ 'items' ][ number ];
+
+/** What narrows the trail: each member that holds something, and nothing else. */
+export interface AuditFilters {
+	readonly actor?: string;
+	readonly capability?: string;
+	readonly request_id?: string;
+}
+
+/** How many rows of a list one request asks for: the most those capabilities answer. */
+const LIST_PAGE = 100;
+
+/** How many audit rows one request asks for: a screenful, with more on request. */
+const AUDIT_PAGE = 50;
+
+/** How many capabilities one request asks for: the most that capability answers. */
+const CAPABILITY_PAGE = 50;
 
 /** Where one read stands. */
 export interface Loadable< T > {
@@ -40,13 +71,40 @@ export interface Loadable< T > {
 /** The policies the caller holds, each with where it comes from, as the site reported. */
 export type Effective = Readonly< Record< string, unknown > >;
 
+/**
+ * The audit trail as a screen shows it: the rows read so far for the filters in force,
+ * where the next page starts, and how the last request ended. The rows stay when a later
+ * page is refused, so what was read is not lost to what could not be.
+ */
+export interface AuditState {
+	readonly phase: 'idle' | 'loading' | 'ready' | 'failed';
+	readonly filters: AuditFilters;
+	readonly rows: readonly AuditRow[];
+	readonly next: string | null;
+	readonly problem: ProblemView | null;
+	/** Counts the searches, so an answer to an earlier one is known to be late. */
+	readonly generation: number;
+}
+
+/**
+ * How an action that changes something ended: what Core answered, or the problem it gave.
+ * It is returned and not stored, so a token value reaches the one caller that asked for it.
+ */
+export type Outcome< T > =
+	| { readonly ok: true; readonly data: T }
+	| { readonly ok: false; readonly problem: ProblemView };
+
 interface State {
 	readonly status: Loadable< StatusGetV1Output >;
 	readonly effective: Loadable< Effective >;
 	readonly modules: Loadable< readonly ModuleRow[] >;
+	readonly tokens: Loadable< readonly TokenRow[] >;
+	readonly capabilities: Loadable< readonly string[] >;
+	readonly audit: AuditState;
 }
 
-type Key = keyof State;
+/** The reads that are made once and kept, each under the name of its member of the state. */
+type Key = Exclude< keyof State, 'audit' >;
 
 type Action =
 	| { readonly type: 'LOADING'; readonly key: Key }
@@ -55,11 +113,42 @@ type Action =
 			readonly type: 'FAILED';
 			readonly key: Key;
 			readonly problem: ProblemView;
+	  }
+	| {
+			readonly type: 'AUDIT_SEARCHED';
+			readonly filters: AuditFilters;
+			readonly generation: number;
+	  }
+	| {
+			readonly type: 'AUDIT_PAGE';
+			readonly generation: number;
+			readonly rows: readonly AuditRow[];
+			readonly next: string | null;
+			readonly append: boolean;
+	  }
+	| {
+			readonly type: 'AUDIT_FAILED';
+			readonly generation: number;
+			readonly problem: ProblemView;
 	  };
 
 const idle = { phase: 'idle', data: null, problem: null } as const;
 
-const initial: State = { status: idle, effective: idle, modules: idle };
+const initial: State = {
+	status: idle,
+	effective: idle,
+	modules: idle,
+	tokens: idle,
+	capabilities: idle,
+	audit: {
+		phase: 'idle',
+		filters: {},
+		rows: [],
+		next: null,
+		problem: null,
+		generation: 0,
+	},
+};
 
 function reducer( state: State = initial, action: Action ): State {
 	switch ( action.type ) {
@@ -86,17 +175,61 @@ function reducer( state: State = initial, action: Action ): State {
 					problem: action.problem,
 				},
 			};
+		case 'AUDIT_SEARCHED':
+			return {
+				...state,
+				audit: {
+					phase: 'loading',
+					filters: action.filters,
+					rows: [],
+					next: null,
+					problem: null,
+					generation: action.generation,
+				},
+			};
+		case 'AUDIT_PAGE':
+			// An answer to a search that was replaced since is dropped: it would put the
+			// rows of one filter under the heading of another.
+			return action.generation !== state.audit.generation
+				? state
+				: {
+						...state,
+						audit: {
+							...state.audit,
+							phase: 'ready',
+							rows: action.append
+								? [ ...state.audit.rows, ...action.rows ]
+								: action.rows,
+							next: action.next,
+							problem: null,
+						},
+					};
+		case 'AUDIT_FAILED':
+			return action.generation !== state.audit.generation
+				? state
+				: {
+						...state,
+						audit: {
+							...state.audit,
+							phase: 'failed',
+							problem: action.problem,
+						},
+					};
 		default:
 			return state;
 	}
 }
 
+type Dispatch = ( action: Action ) => void;
+
 /**
  * Runs one read and records how it ended. The refusal is described here, once, from the
  * document the client threw, so no screen has to know what a failed call looks like.
+ *
+ * @param dispatch where to record it
+ * @param key      which read this is
+ * @param read     the call
  */
-type Dispatch = ( action: Action ) => void;
-
 async function load< T >(
 	dispatch: Dispatch,
 	key: Key,
@@ -116,37 +249,132 @@ async function load< T >(
 }
 
 /**
- * Every module the lifecycle recorded, read a page at a time with the cursor each page
- * answered. The screen lists them all, so it reads them all; a cursor is opaque and is
- * only ever handed back as it was given.
+ * Every item of a list, read a page at a time with the cursor each page answered. A screen
+ * that lists everything reads everything, and a cursor is opaque: it is only ever handed
+ * back as it was given.
  *
- * @param client the client to read through
+ * @param read one page, from the cursor the previous page answered or from the start
  */
-async function allModules(
-	client: Pick< AdminApi, 'moduleListV1' >
-): Promise< readonly ModuleRow[] > {
-	const modules: ModuleRow[] = [];
+async function everyPage< T >(
+	read: (
+		cursor: string | null
+	) => Promise< { items: readonly T[]; next: string | null } >
+): Promise< readonly T[] > {
+	const items: T[] = [];
 	let cursor: string | null = null;
 
 	do {
-		const page: ModuleListV1Output = await client.moduleListV1(
-			cursor === null
-				? { pageSize: MODULE_PAGE }
-				: { pageSize: MODULE_PAGE, cursor }
-		);
-		modules.push( ...page.items );
+		const page: { items: readonly T[]; next: string | null } =
+			await read( cursor );
+		items.push( ...page.items );
 		cursor = page.next;
 	} while ( cursor !== null );
 
-	return modules;
+	return items;
+}
+
+/**
+ * The members of a page request: the size, and the cursor once there is one.
+ * @param size
+ * @param cursor
+ */
+function pageOf( size: number, cursor: string | null ) {
+	return cursor === null ? { pageSize: size } : { pageSize: size, cursor };
+}
+
+/**
+ * The filters that hold something, trimmed. A member that is empty narrows nothing, and
+ * sending it would ask the capability to refuse it.
+ *
+ * @param given what the person typed
+ */
+function cleaned( given: AuditFilters ): AuditFilters {
+	const filters: { -readonly [ K in keyof AuditFilters ]: string } = {};
+
+	for ( const name of [ 'actor', 'capability', 'request_id' ] as const ) {
+		const value = given[ name ]?.trim() ?? '';
+
+		if ( value !== '' ) {
+			filters[ name ] = value;
+		}
+	}
+
+	return filters;
 }
 
 /**
  * The store, bound to one client.
  *
- * @param client the generated client, or anything that answers the two calls the shell makes
+ * @param client the generated client, or anything that answers the calls the application makes
  */
 export function createAdminStore( client: AdminApi ) {
+	/** The number of the latest search, so an answer to an earlier one is known to be late. */
+	let latest = 0;
+
+	/**
+	 * Reads one page of the trail and records how it ended. The filters and the number of
+	 * the search are handed in rather than read from the store when the answer arrives: by
+	 * then a newer search may have replaced them, and the request must be the one asked for.
+	 *
+	 * @param filters    the filters of the search this page belongs to
+	 * @param generation the number of that search
+	 * @param cursor     where the page starts, or null for the first
+	 */
+	const auditPage =
+		( filters: AuditFilters, generation: number, cursor: string | null ) =>
+		async ( { dispatch }: { dispatch: Dispatch } ) => {
+			try {
+				const answer = await client.auditListV1( {
+					...pageOf( AUDIT_PAGE, cursor ),
+					...filters,
+				} );
+				dispatch( {
+					type: 'AUDIT_PAGE',
+					generation,
+					rows: answer.items,
+					next: answer.next,
+					append: cursor !== null,
+				} );
+			} catch ( failure ) {
+				dispatch( {
+					type: 'AUDIT_FAILED',
+					generation,
+					problem: describeProblem( failure ),
+				} );
+			}
+		};
+
+	/**
+	 * Starts a new search of the trail. The rows of the last one are replaced, and an
+	 * answer still on its way to it is ignored when it arrives.
+	 *
+	 * @param given what the person typed
+	 */
+	const search =
+		( given: AuditFilters ) =>
+		async ( {
+			dispatch,
+		}: {
+			dispatch: ( action: unknown ) => Promise< void >;
+		} ) => {
+			const filters = cleaned( given );
+			const generation = ++latest;
+
+			await dispatch( { type: 'AUDIT_SEARCHED', filters, generation } );
+			await dispatch( auditPage( filters, generation, null ) );
+		};
+
+	/**
+	 * Reads the tokens again, after something changed them.
+	 * @param dispatch
+	 */
+	const reloadTokens = async ( dispatch: Dispatch ) =>
+		load( dispatch, 'tokens', async () =>
+			everyPage( ( cursor ) =>
+				client.tokenListV1( pageOf( LIST_PAGE, cursor ) )
+			)
+		);
+
 	return createReduxStore( STORE_NAME, {
 		reducer,
 		selectors: {
@@ -156,11 +384,87 @@ export function createAdminStore( client: AdminApi ) {
 				state.modules,
 			getEffective: ( state: State ): Loadable< Effective > =>
 				state.effective,
+			getTokens: ( state: State ): Loadable< readonly TokenRow[] > =>
+				state.tokens,
+			getCapabilityKeys: (
+				state: State
+			): Loadable< readonly string[] > => state.capabilities,
+			getAudit: ( state: State ): AuditState => state.audit,
 			// Until the answer is in, the caller may use nothing: a control offered too
 			// early is a request the site may refuse.
 			mayUse: ( state: State, policy: string ): boolean =>
 				state.effective.data !== null &&
 				Object.hasOwn( state.effective.data, policy ),
+		},
+		actions: {
+			searchAudit: search,
+			/** Reads the page after the last one, under the same filters. */
+			loadMoreAudit:
+				() =>
+				async ( {
+					dispatch,
+					select,
+				}: {
+					dispatch: ( action: unknown ) => Promise< void >;
+					select: { getAudit: () => AuditState };
+				} ) => {
+					const { next, filters, generation } = select.getAudit();
+
+					if ( next !== null ) {
+						await dispatch(
+							auditPage( filters, generation, next )
+						);
+					}
+				},
+			/**
+			 * Issues a token. What Core answered is returned and kept nowhere: it holds
+			 * the one time the value exists, and a store that kept it would show it again.
+			 *
+			 * @param input the label, the scope and the expiry
+			 */
+			issueToken:
+				( input: TokenIssueV1Input ) =>
+				async ( {
+					dispatch,
+				}: {
+					dispatch: Dispatch;
+				} ): Promise< Outcome< TokenIssueV1Output > > => {
+					try {
+						const data = await client.tokenIssueV1( input );
+						await reloadTokens( dispatch );
+
+						return { ok: true, data };
+					} catch ( failure ) {
+						return {
+							ok: false,
+							problem: describeProblem( failure ),
+						};
+					}
+				},
+			/**
+			 * Revokes a token, named by its identifier and never by itself.
+			 *
+			 * @param id what token.issue answered
+			 */
+			revokeToken:
+				( id: number ) =>
+				async ( {
+					dispatch,
+				}: {
+					dispatch: Dispatch;
+				} ): Promise< Outcome< TokenRevokeV1Output > > => {
+					try {
+						const data = await client.tokenRevokeV1( { id } );
+						await reloadTokens( dispatch );
+
+						return { ok: true, data };
+					} catch ( failure ) {
+						return {
+							ok: false,
+							problem: describeProblem( failure ),
+						};
+					}
+				},
 		},
 		resolvers: {
 			getStatus:
@@ -183,8 +487,43 @@ export function createAdminStore( client: AdminApi ) {
 				() =>
 				async ( { dispatch }: { dispatch: Dispatch } ) =>
 					load( dispatch, 'modules', async () =>
-						allModules( client )
+						everyPage( ( cursor ) =>
+							client.moduleListV1( pageOf( LIST_PAGE, cursor ) )
+						)
 					),
+			getTokens:
+				() =>
+				async ( { dispatch }: { dispatch: Dispatch } ) =>
+					reloadTokens( dispatch ),
+			getCapabilityKeys:
+				() =>
+				async ( { dispatch }: { dispatch: Dispatch } ) =>
+					load( dispatch, 'capabilities', async () =>
+						(
+							await everyPage( ( cursor ) =>
+								client.capabilityListV1(
+									pageOf( CAPABILITY_PAGE, cursor )
+								)
+							)
+						)
+							.map( ( capability ) => capability.key )
+							.sort()
+					),
+			// The first time a screen asks, the newest rows are loaded. A search that was
+			// made before then stands: the screen asked for its answer, not for another.
+			getAudit:
+				() =>
+				async ( {
+					dispatch,
+					select,
+				}: {
+					dispatch: ( action: unknown ) => Promise< void >;
+					select: { getAudit: () => AuditState };
+				} ) => {
+					if ( select.getAudit().phase === 'idle' ) {
+						await dispatch( search( {} ) );
+					}
+				},
 		},
 	} );
 }

@@ -50,7 +50,10 @@ final class ScreenPoliciesTest extends TestCase
 
     public function testTheRegistryHoldsTheScreensThatShip(): void
     {
-        self::assertSame(['overview', 'status', 'modules'], array_keys($this->screens()));
+        self::assertSame(
+            ['overview', 'status', 'modules', 'audit', 'tokens'],
+            array_keys($this->screens()),
+        );
     }
 
     /**
