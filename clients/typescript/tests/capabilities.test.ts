@@ -164,6 +164,20 @@ test('modules: the state the lifecycle recorded is readable', async () => {
     }
 });
 
+test('status: what Core would tell an operator about itself', async () => {
+    const status = await core.statusGetV1({});
+
+    assert.match(status.core.version, /^\d+\.\d+\.\d+$/);
+    assert.equal(status.php.minimum, '8.3.0');
+    assert.equal(status.php.supported, true);
+    assert.equal(status.wordpress.supported, true);
+    // The disposable site is migrated by the activation, so nothing is outstanding.
+    assert.equal(status.schema.up_to_date, true);
+    assert.deepEqual(status.schema.pending, []);
+    assert.equal(typeof status.container.compiled, 'boolean');
+    assert.equal(typeof status.modules.total, 'number');
+});
+
 test('the registry can be read through the client it generated', async () => {
     // The client was generated from the contract; this read answers the contract from
     // the running site. A method that exists here and a capability that is registered

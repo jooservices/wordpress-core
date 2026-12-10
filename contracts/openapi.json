@@ -2361,6 +2361,51 @@
                 ]
             }
         },
+        "/joos/v1/capabilities/status/get/v1": {
+            "get": {
+                "operationId": "status_get_v1",
+                "summary": "Invoke status.get@v1",
+                "responses": {
+                    "200": {
+                        "$ref": "#/components/responses/status_get_v1"
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error400"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error401"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error403"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error404"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error409"
+                    },
+                    "412": {
+                        "$ref": "#/components/responses/Error412"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error422"
+                    },
+                    "428": {
+                        "$ref": "#/components/responses/Error428"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error429"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/Error500"
+                    },
+                    "502": {
+                        "$ref": "#/components/responses/Error502"
+                    }
+                },
+                "parameters": []
+            }
+        },
         "/joos/v1/capabilities/capability/list/v1": {
             "get": {
                 "operationId": "capability_list_v1",
@@ -3795,6 +3840,165 @@
                                         "null"
                                     ],
                                     "description": "The cursor for the following page, or null when this page is the last one."
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "status_get_v1": {
+                "description": "Successful invocation of status.get@v1",
+                "content": {
+                    "application/json": {
+                        "schema": {
+                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                            "$id": "https://schemas.jooservices.com/core/schemas/status/get-output.json",
+                            "title": "status.get output",
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                                "core",
+                                "php",
+                                "wordpress",
+                                "schema",
+                                "container",
+                                "modules"
+                            ],
+                            "properties": {
+                                "core": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "version"
+                                    ],
+                                    "properties": {
+                                        "version": {
+                                            "type": "string",
+                                            "description": "The version the plugin header declares, which is the version WordPress reports."
+                                        }
+                                    }
+                                },
+                                "php": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "version",
+                                        "minimum",
+                                        "supported"
+                                    ],
+                                    "properties": {
+                                        "version": {
+                                            "type": "string",
+                                            "description": "The PHP this request is served by."
+                                        },
+                                        "minimum": {
+                                            "type": "string",
+                                            "description": "The floor the version guard enforces."
+                                        },
+                                        "supported": {
+                                            "type": "boolean",
+                                            "description": "Whether this PHP meets that floor."
+                                        }
+                                    }
+                                },
+                                "wordpress": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "version",
+                                        "minimum",
+                                        "supported"
+                                    ],
+                                    "properties": {
+                                        "version": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ],
+                                            "description": "The WordPress this request is served by, or null when it could not be read."
+                                        },
+                                        "minimum": {
+                                            "type": "string",
+                                            "description": "The floor the version guard enforces."
+                                        },
+                                        "supported": {
+                                            "type": "boolean",
+                                            "description": "Whether this WordPress meets that floor."
+                                        }
+                                    }
+                                },
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "up_to_date",
+                                        "pending"
+                                    ],
+                                    "properties": {
+                                        "up_to_date": {
+                                            "type": "boolean",
+                                            "description": "Whether every registered owner has applied every migration it declares."
+                                        },
+                                        "pending": {
+                                            "type": "array",
+                                            "description": "The owners with outstanding migrations, and which ones.",
+                                            "items": {
+                                                "type": "object",
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "owner",
+                                                    "ids"
+                                                ],
+                                                "properties": {
+                                                    "owner": {
+                                                        "type": "string",
+                                                        "description": "Who owns those migrations."
+                                                    },
+                                                    "ids": {
+                                                        "type": "array",
+                                                        "description": "The outstanding migration identifiers, in the order they apply.",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "container": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "compiled"
+                                    ],
+                                    "properties": {
+                                        "compiled": {
+                                            "type": "boolean",
+                                            "description": "Whether this request is served by the compiled container or by the runtime fallback."
+                                        }
+                                    }
+                                },
+                                "modules": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "total",
+                                        "states"
+                                    ],
+                                    "properties": {
+                                        "total": {
+                                            "type": "integer",
+                                            "description": "How many modules the lifecycle has recorded."
+                                        },
+                                        "states": {
+                                            "type": "object",
+                                            "description": "How many modules are in each state the lifecycle has recorded.",
+                                            "additionalProperties": {
+                                                "type": "integer"
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
