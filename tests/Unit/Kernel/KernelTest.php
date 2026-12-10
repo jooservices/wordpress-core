@@ -80,6 +80,9 @@ final class KernelTest extends TestCase
         self::assertSame([['daily', 'joos_core_retention_run']], $GLOBALS['joos_scheduled']);
         self::assertSame(
             [
+                // The admin application's page: its menu entry and the scripts of its screen.
+                'admin_menu',
+                'admin_enqueue_scripts',
                 'admin_notices',
                 'admin_notices',
                 'admin_notices',
@@ -113,6 +116,9 @@ final class KernelTest extends TestCase
         self::assertSame(self::expectedCommands(), array_column(WpCliProbe::$commands, 0));
         self::assertSame(
             [
+                // The admin application's page: its menu entry and the scripts of its screen.
+                'admin_menu',
+                'admin_enqueue_scripts',
                 'admin_notices',
                 'admin_notices',
                 'admin_notices',

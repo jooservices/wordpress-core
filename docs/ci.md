@@ -23,7 +23,7 @@ Runs on pull requests and pushes to `develop` and `main`, and on demand.
 | `lint` | PHPStan level max with the WordPress extension, then PHPCS PSR-12 (`make lint`), on PHP 8.3, 8.4 and 8.5 | none |
 | `security` | Gitleaks on source and the full git history, Semgrep with the `p/php` rules, `composer audit --locked`. Each runs even if an earlier one failed | none |
 | `test` | The Unit suite (`make test`) on PHP 8.3, 8.4 and 8.5 | none |
-| `assets` | Installs the pinned npm dependencies with `npm ci`, then `make assets-check` builds twice and fails when any emitted file differs between the two builds | none |
+| `assets` | Installs the pinned npm dependencies with `npm ci`, then `make assets-check` builds twice and fails when any emitted file differs between the two builds, then `make admin-ui-check` runs the admin application's type check, lint, tests at 100 percent per file and the bundle check | none |
 | `coverage` | Unit suite with Xdebug path coverage, then `tools/check-coverage.php` fails below 100 percent line or branch in any file (`make coverage-check`); uploads the Clover report | none |
 | `wordpress-matrix` | PHP 8.3, 8.4 and 8.5 crossed with WordPress 7.1.5, 7.0.9 and 6.9.12. Each cell builds the fixture, starts the disposable site, runs the Smoke suite (`make smoke`) and tears the site down even when the suite fails | none |
 | `sonarqube` | Scans with `sonar-project.properties` using the coverage report and waits for the Sonar quality gate | `SONAR_TOKEN`, `SONAR_HOST_URL` |

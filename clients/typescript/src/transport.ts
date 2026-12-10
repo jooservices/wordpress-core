@@ -69,8 +69,16 @@ export class CoreError extends Error {
     }
 }
 
-/** How a caller proves who it is. */
+/**
+ * How a caller proves who it is.
+ *
+ * A cookie is what a page of wp-admin already holds: the browser sends the session
+ * cookie, and WordPress asks for the nonce of that session in X-WP-Nonce so that another
+ * site cannot make the browser act for the user. It is the one kind that depends on the
+ * browser, which is why it is the only one that changes how the request is sent.
+ */
 export type CoreCredentials =
+    | { kind: 'cookie'; nonce: string }
     | { kind: 'token'; token: string }
     | { kind: 'applicationPassword'; user: string; password: string }
     | { kind: 'none' };
@@ -78,6 +86,13 @@ export type CoreCredentials =
 export interface CoreTransportOptions {
     /** Where the site answers, for example https://example.test */
     baseUrl: string;
+    /**
+     * The REST root exactly as WordPress reports it, for a caller that is told one rather
+     * than assuming it: https://example.test/wp-json/ with pretty permalinks, or
+     * https://example.test/?rest_route=/ without them. When it is given, baseUrl is not
+     * used to reach the REST API.
+     */
+    restUrl?: string;
     credentials?: CoreCredentials;
     /** The fetch to use. The global one by default, so a test can hand in its own. */
     fetch?: typeof fetch;
@@ -92,17 +107,23 @@ export interface CoreTransportOptions {
  */
 export class CoreTransport {
     private readonly baseUrl: string;
+    private readonly restUrl: string | undefined;
     private readonly credentials: CoreCredentials;
     private readonly send: typeof fetch;
 
     constructor(options: CoreTransportOptions) {
         this.baseUrl = options.baseUrl.replace(/\/+$/, '');
+        this.restUrl = options.restUrl?.replace(/\/+$/, '');
         this.credentials = options.credentials ?? { kind: 'none' };
-        this.send = options.fetch ?? globalThis.fetch;
+        // A fetch is called as a plain function, never as a method of this object. Kept as
+        // a property and called from there it has the transport as its receiver, and a
+        // browser refuses that with "Illegal invocation" while Node does not mind. The
+        // global one is read at the call, so a caller who replaces it is heard.
+        this.send = (input, init) => (options.fetch ?? globalThis.fetch)(input, init);
     }
 
     async call<TOutput>(call: CoreCall<TOutput>): Promise<TOutput> {
-        const url = new URL(this.baseUrl + '/wp-json' + call.path);
+        const url = new URL((this.restUrl ?? this.baseUrl + '/wp-json') + call.path);
         const headers: Record<string, string> = {
             Accept: 'application/json, application/problem+json',
             ...this.authorization(),
@@ -129,6 +150,12 @@ export class CoreTransport {
         // The members are added rather than set to undefined, because the option bag
         // rejects a key that is present and undefined when the types are exact.
         const options: RequestInit = { method: call.method, headers };
+
+        // The session cookie travels only when the browser is told to send it, and only
+        // to this origin: a token or a password is a header and needs no such permission.
+        if (this.credentials.kind === 'cookie') {
+            options.credentials = 'same-origin';
+        }
 
         if (!call.query) {
             options.body = JSON.stringify(call.input ?? {});
@@ -177,6 +204,10 @@ export class CoreTransport {
     }
 
     private authorization(): Record<string, string> {
+        if (this.credentials.kind === 'cookie') {
+            return { 'X-WP-Nonce': this.credentials.nonce };
+        }
+
         if (this.credentials.kind === 'token') {
             return { Authorization: 'Bearer ' + this.credentials.token };
         }

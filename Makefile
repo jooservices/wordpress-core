@@ -1,4 +1,4 @@
-.PHONY: error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 phase2 vendor-prefix vendor-prefix-check spike-prefixed-tree container-compile container-compile-check openapi openapi-validate openapi-drift openapi-parity openapi-check client client-check client-version client-suite client-consumer-smoke
+.PHONY: admin-ui-check error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 phase2 vendor-prefix vendor-prefix-check spike-prefixed-tree container-compile container-compile-check openapi openapi-validate openapi-drift openapi-parity openapi-check client client-check client-version client-suite client-consumer-smoke
 
 precheck: validate error-catalogue-check lint test openapi-check
 
@@ -29,7 +29,7 @@ test:
 
 # Uses the disposable WordPress. It runs against an existing site when one is up,
 # and otherwise starts one of its own and removes it again whatever the result.
-test-integration:
+test-integration: assets
 	tools/with-disposable-site vendor/bin/phpunit --testsuite Integration --no-coverage
 
 smoke:
@@ -56,11 +56,24 @@ test-coverage:
 coverage-check: test-coverage
 	php tools/check-coverage.php .phpunit.cache/coverage.xml
 
-assets:
+# The locked build tools are installed when they are missing or older than the lockfile,
+# so a fresh checkout and a worktree both build with one command.
+node_modules/.package-lock.json: package-lock.json
+	npm ci --no-audit --no-fund
+
+assets: node_modules/.package-lock.json
 	npm run build
 
 assets-check:
 	tools/check-reproducible
+
+# Everything that proves the admin application: its types, its lint, its tests at 100
+# percent per file, and that its bundle leaves WordPress's own JavaScript out.
+admin-ui-check: node_modules/.package-lock.json
+	npm run typecheck
+	npm run lint:js
+	npm run coverage:js
+	tools/check-admin-bundle
 
 # Prefixes the runtime dependencies under JOOservices\Core\Vendor, emits the plugin
 # entry re-pointed at the tree's standalone autoloader, and proves the acceptance
