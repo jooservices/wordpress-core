@@ -104,16 +104,14 @@ final class SchemaLoaderTest extends TestCase
         self::assertInstanceOf(ObjectSchema::class, $loader->load('closed-object.json'));
     }
 
-    public function testADocumentThatIsABooleanSchemaIsRefused(): void
+    public function testADocumentThatIsABooleanSchemaIsReturnedAsItIs(): void
     {
-        // "true" is a valid schema and describes nothing a caller could fill in, so a
-        // description asking for the document is told the file is not one.
+        // "true" is a valid schema and load() accepts it, so a description asking for the
+        // document is given it too. Refusing it would fail a whole page of a listing
+        // because one capability registered such a file.
         $loader = new SchemaLoader(self::BASE_URI, self::FIXTURES);
 
-        $this->expectException(InvalidSchemaException::class);
-        $this->expectExceptionMessage('true.json');
-
-        $loader->document('true.json');
+        self::assertTrue($loader->document('true.json'));
     }
 
     public function testADocumentThatIsNotJsonAtAllIsRefused(): void

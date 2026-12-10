@@ -65,18 +65,13 @@ final class SchemaLoader
      * document, not a compiled schema: the registry read answers it and the generated
      * contract embeds it. It is read through the same name resolution and the same
      * decoding as load(), so what is described is what the validation stage judges by.
-     * A document that is a boolean schema is refused here, because what reads this
-     * describes an object's shape and `true` describes nothing a caller can fill in.
+     * A boolean schema is a document too — `true` accepts everything, `false` nothing —
+     * and load() accepts it, so it is returned as it is: a description that refused it
+     * would fail a whole page of the listing because of one odd file.
      */
-    public function document(string $file): stdClass
+    public function document(string $file): bool|stdClass
     {
-        $data = $this->decode($this->path($file), $file);
-
-        if (!$data instanceof stdClass) {
-            throw new InvalidSchemaException(sprintf('Schema file "%s" is not a JSON Schema object.', $file));
-        }
-
-        return $data;
+        return $this->decode($this->path($file), $file);
     }
 
     /**

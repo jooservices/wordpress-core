@@ -499,8 +499,8 @@ export type CapabilityListV1Output = {
         paginated: boolean;
         conditional_write: boolean;
         rate_limited: boolean;
-        input_schema: Record<string, unknown>;
-        output_schema: Record<string, unknown>;
+        input_schema: unknown | boolean;
+        output_schema: unknown | boolean;
     })[];
     next: string | null;
 };

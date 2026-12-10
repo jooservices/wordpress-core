@@ -195,8 +195,11 @@ test('the registry can be read through the client it generated', async () => {
     assert.equal(self.paginated, true);
     assert.equal(self.exposure.rest, true);
     // The schemas arrive as the documents they are on disk, not as a description of them.
+    // A schema may also be the boolean true or false, so the member is narrowed first.
     assert.equal(typeof self.input_schema, 'object');
-    assert.equal(self.output_schema['title'], 'capability.list output');
+    const output = self.output_schema;
+    assert.ok(typeof output === 'object' && output !== null && 'title' in output);
+    assert.equal(output.title, 'capability.list output');
 });
 
 test('a refusal arrives as a CoreError carrying the problem document', async () => {

@@ -107,6 +107,32 @@ final class CapabilityListHandlerTest extends TestCase
         self::assertEquals($this->onDisk('schemas/settings/get-output.json'), $entry['output_schema'] ?? null);
     }
 
+    public function testAC2ACapabilityWhoseSchemaFileIsABooleanSchemaDoesNotFailThePage(): void
+    {
+        // "true" is a valid schema that load() accepts, and a registration never reads
+        // the file. A listing that threw on it would fail every page that held this
+        // capability and hide the others on that page with it.
+        $handler = $this->handler([
+            $this->contract(
+                'module.open@v1',
+                inputFile: 'tests/Unit/Capability/Schema/fixtures/true.json',
+                outputFile: 'tests/Unit/Capability/Schema/fixtures/true.json',
+            ),
+            $this->contract('settings.get@v1'),
+        ]);
+
+        $answer = $handler->handle([PagedExecution::AFTER => null, PagedExecution::LIMIT => 10]);
+
+        self::assertSame(['module.open@v1', 'settings.get@v1'], $this->keys($answer));
+        self::assertIsArray($answer);
+        $items = $answer[PagedExecution::ITEMS] ?? null;
+        self::assertIsArray($items);
+        $boolean = $items[0] ?? null;
+        self::assertIsArray($boolean);
+        self::assertTrue($boolean['input_schema'] ?? null);
+        self::assertTrue($boolean['output_schema'] ?? null);
+    }
+
     public function testAC4ThePageIsOrderedByKeyWhateverOrderTheAreasRegisteredIn(): void
     {
         // The registry answers in registration order, which depends on which areas and
@@ -245,12 +271,14 @@ final class CapabilityListHandlerTest extends TestCase
         ?Pagination $pagination = null,
         ?ConditionalWrite $conditionalWrite = null,
         ?RateLimit $rateLimit = null,
+        string $inputFile = 'schemas/settings/get-input.json',
+        string $outputFile = 'schemas/settings/get-output.json',
     ): CapabilityContract {
         return new CapabilityContract(
             CapabilityKey::fromString($key),
             new CapabilityHandlerReference(StaticCapabilityHandler::class),
-            new SchemaReference('schemas/settings/get-input.json'),
-            new SchemaReference('schemas/settings/get-output.json'),
+            new SchemaReference($inputFile),
+            new SchemaReference($outputFile),
             new PolicyRequirement('manage_options'),
             $sideEffect,
             TransactionMode::NONE,

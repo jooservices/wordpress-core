@@ -87,12 +87,12 @@
                         "description": "Whether Core limits how often one caller may run it."
                     },
                     "input_schema": {
-                        "type": "object",
-                        "description": "The JSON Schema document the validation stage judges the input by, as it is on disk."
+                        "type": ["object", "boolean"],
+                        "description": "The JSON Schema document the validation stage judges the input by, as it is on disk. A boolean schema is a document too: true accepts everything and false nothing."
                     },
                     "output_schema": {
-                        "type": "object",
-                        "description": "The JSON Schema document the answer is judged by, as it is on disk."
+                        "type": ["object", "boolean"],
+                        "description": "The JSON Schema document the answer is judged by, as it is on disk. A boolean schema is a document too: true accepts everything and false nothing."
                     }
                 }
             }
