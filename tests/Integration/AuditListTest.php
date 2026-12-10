@@ -46,6 +46,11 @@ final class AuditListTest extends TestCase
                 $active[] = JOOS_PLUGIN;
                 update_option('active_plugins', $active);
             }
+            // The trail is a Core table, and a site that was never activated has none: a
+            // dispatch then swallows the failed write by design, and the trail under test
+            // would be empty for a reason that has nothing to do with the capability.
+            require_once WP_PLUGIN_DIR . '/jooservices-core/vendor/autoload.php';
+            \JOOservices\Core\Adapter\WordPress\Activation::activate();
             $users = [];
             foreach (['administrator', 'subscriber'] as $role) {
                 $login = 'joos198-' . $role . '-' . $run;
@@ -110,6 +115,12 @@ final class AuditListTest extends TestCase
         // Every request below writes its own row, so the trail grows while it is walked
         // and the boundary has to hold: the walk starts at the newest row it saw and
         // must never meet one that arrived after it, nor miss or repeat one before.
+        // Enough rows for several pages, made by real calls rather than inserted.
+        for ($call = 0; $call < 6; ++$call) {
+            $made = $this->get('/wp-json/joos/v1/capabilities/settings/get/v1?key=blogname', self::$administrator);
+            self::assertSame(200, $made['status'], (string) json_encode($made['body']));
+        }
+
         $first = $this->page('pageSize=2', self::$administrator);
         $top = $this->ids($this->items($first))[0];
         $expected = Site::evaluate(
@@ -122,7 +133,7 @@ final class AuditListTest extends TestCase
             PHP,
         )['ids'];
         self::assertIsArray($expected);
-        self::assertGreaterThan(2, count($expected), 'There was not enough trail to walk.');
+        self::assertGreaterThan(6, count($expected), 'There was not enough trail to walk.');
 
         $seen = [];
         $query = 'pageSize=2';
