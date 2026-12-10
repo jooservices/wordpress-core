@@ -60,6 +60,9 @@ final class AssetManifestTest extends TestCase
             'dependencies that are not a list of text' => [
                 "<?php return array('dependencies' => array(1, 2), 'version' => 'abc');",
             ],
+            'dependencies named by key rather than listed' => [
+                "<?php return array('dependencies' => array('named' => 'wp-data'), 'version' => 'abc');",
+            ],
             'no version' => ["<?php return array('dependencies' => array('wp-data'));"],
             'a version that is empty' => ["<?php return array('dependencies' => array('wp-data'), 'version' => '');"],
         ];

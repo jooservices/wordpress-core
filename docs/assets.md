@@ -2,11 +2,11 @@
 
 `npm run build` (or `make assets`) emits `build/assets/index.js` and its `build/assets/index.asset.php` manifest from the admin application in `js/admin-ui/`. `make assets` installs the locked build tools first when they are missing or older than `package-lock.json`. `npm run start` watches the same entry point.
 
-The build imports the generated client as a package (`@jooservices/core-client`, linked from `clients/typescript`), so `npm run build` builds the client first (the `prebuild` script). The application therefore uses exactly what a consumer of the package would, not a second copy of it.
+The application imports the generated client as a package (`@jooservices/core-client`, linked from `clients/typescript`), so every script that needs it — `build`, `start`, `typecheck`, `test:js` and `coverage:js` — builds the client first (`npm run client`, run by their `pre` hooks), and a fresh checkout works with any of them. The application therefore uses exactly what a consumer of the package would, not a second copy of it.
 
 `@wordpress/scripts` uses `@wordpress/dependency-extraction-webpack-plugin` to leave WordPress package code out of the bundle and record the corresponding `wp-*` script handles and a content version in the adjacent `.asset.php` file. WordPress already enqueues these packages as `wp.*` globals, so bundling their source duplicates code. Core is MIT while the `@wordpress` packages are GPL-2.0-or-later; keeping those packages external also avoids shipping their GPL source in Core's JavaScript bundle. The same holds for React, which WordPress provides.
 
-Three checks keep that true, and `make admin-ui-check` runs them with the application's own tests:
+Three checks keep that true. `make assets-check` runs the first and `make admin-ui-check` runs the other two with the application's own tests:
 
 | Check | What it proves |
 |---|---|
