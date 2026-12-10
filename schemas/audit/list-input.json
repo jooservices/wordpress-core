@@ -1,0 +1,28 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/audit/list-input.json",
+    "title": "audit.list input",
+    "description": "Lists the audit trail, newest first, one page at a time. Each filter narrows the answer and together they narrow it further.",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "actor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "Only rows written for this caller, as the trail names it, such as user:7."
+        },
+        "capability": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 191,
+            "description": "Only rows of this versioned capability key, such as settings.set@v1."
+        },
+        "request_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only rows one request left, to follow it end to end."
+        }
+    }
+}

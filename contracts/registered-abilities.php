@@ -38,4 +38,5 @@ return [
     'module.list@v1',
     'status.get@v1',
     'capability.list@v1',
+    'audit.list@v1',
 ];

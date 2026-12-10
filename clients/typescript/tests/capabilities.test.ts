@@ -202,6 +202,26 @@ test('the registry can be read through the client it generated', async () => {
     assert.equal(output.title, 'capability.list output');
 });
 
+test('audit: the trail the previous calls left is readable and filterable', async () => {
+    // The calls above each wrote a row, so the trail is never empty here. The newest row
+    // is read first, and a filter on its request id must find exactly that row.
+    const page = await core.auditListV1({ pageSize: 5 });
+
+    assert.ok(page.items.length > 0, 'The trail holds nothing although calls were made.');
+    assert.ok(page.items.length <= 5);
+    const ids = page.items.map((row) => row.id);
+    assert.deepEqual(ids, [...ids].sort((a, b) => b - a), 'The page is not newest first.');
+
+    const newest = page.items[0];
+    assert.ok(newest !== undefined);
+    assert.equal(typeof newest.capability, 'string');
+    assert.equal(typeof newest.duration_ms, 'number');
+
+    const one = await core.auditListV1({ request_id: newest.request_id });
+    assert.ok(one.items.every((row) => row.request_id === newest.request_id));
+    assert.ok(one.items.some((row) => row.id === newest.id));
+});
+
 test('a refusal arrives as a CoreError carrying the problem document', async () => {
     // The flush switch is off on a shipped site, so this is the refusal a caller meets
     // and the client has to report it as the document Core answered.
