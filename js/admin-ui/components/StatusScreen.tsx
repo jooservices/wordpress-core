@@ -5,6 +5,23 @@ import { STORE_NAME, type Loadable } from '../store.ts';
 import { LoadedView } from './LoadedView.tsx';
 
 /**
+ * What to say about one runtime. A version that could not be read is not below the floor,
+ * it is unchecked: reporting it as a finding would claim what was not measured.
+ *
+ * @param version   the version the runtime reported, or null when it could not be read
+ * @param supported whether Core accepts it
+ */
+function verdict( version: string | null, supported: boolean ): string {
+	if ( version === null ) {
+		return __( 'Could not be checked', 'joos' );
+	}
+
+	return supported
+		? __( 'Supported', 'joos' )
+		: __( 'Below the minimum', 'joos' );
+}
+
+/**
  * One runtime, against the floor Core asks of it.
  * @param root0
  * @param root0.name
@@ -28,11 +45,7 @@ function Runtime( {
 			<th scope="row">{ name }</th>
 			<td>{ version ?? __( 'Unknown', 'joos' ) }</td>
 			<td>{ minimum }</td>
-			<td>
-				{ supported
-					? __( 'Supported', 'joos' )
-					: __( 'Below the minimum', 'joos' ) }
-			</td>
+			<td>{ verdict( version, supported ) }</td>
 		</tr>
 	);
 }

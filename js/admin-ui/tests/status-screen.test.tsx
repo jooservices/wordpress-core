@@ -35,7 +35,7 @@ describe( 'the status screen', () => {
 		] );
 	} );
 
-	test( 'says plainly when a runtime is below its floor or WordPress could not report a version', async () => {
+	test( 'says plainly when a runtime is below its floor, and says something else when its version could not be read', async () => {
 		drawn = await drawWithStore(
 			api( {
 				statusGetV1: async () => ( {
@@ -55,8 +55,29 @@ describe( 'the status screen', () => {
 			<StatusScreen />
 		);
 
-		expect( text() ).toContain( 'Below the minimum' );
-		expect( text() ).toContain( 'Unknown' );
+		const rows = [
+			...drawn.container.querySelectorAll(
+				'.joos-core-versions tbody tr'
+			),
+		].map( ( row ) =>
+			[ ...row.querySelectorAll( 'th, td' ) ].map(
+				( cell ) => cell.textContent
+			)
+		);
+		// A version below the floor is a finding. A version nobody could read is not the
+		// same finding: saying it is below the minimum would claim what was not measured.
+		expect( rows[ 1 ] ).toEqual( [
+			'PHP',
+			'8.2.0',
+			'8.3.0',
+			'Below the minimum',
+		] );
+		expect( rows[ 2 ] ).toEqual( [
+			'WordPress',
+			'Unknown',
+			'6.9.0',
+			'Could not be checked',
+		] );
 	} );
 
 	test( 'says the schema is up to date when nothing is pending', async () => {
