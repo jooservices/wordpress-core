@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Builds the admin application and fails when its bundle contains the source of a package
+# WordPress already provides, or when its manifest does not name wp-components and wp-data.
+set -euo pipefail
+
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$repo_root"
+
+mkdir -p .tmp
+stats="$(mktemp .tmp/admin-bundle-stats.XXXXXX)"
+trap 'rm -f -- "$stats"' EXIT
+
+# The bundle imports the generated client, so the client is built first, as npm run build does.
+npm run prebuild --silent
+npx wp-scripts build js/admin-ui/index.tsx --output-path=build/assets --json="$stats" > /dev/null
+node tools/check-admin-bundle.mjs "$stats" build/assets/index.asset.php

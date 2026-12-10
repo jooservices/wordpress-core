@@ -78,6 +78,13 @@ rewriteSourceTree($root . '/src', $output . '/src');
 // every call.
 copyDirectory($root . '/schemas', $output . '/schemas');
 
+// The admin application's bundle, when it was built. The admin page says so when it is
+// not there, so an artifact made without it still installs and runs; one made with it
+// shows the application.
+if (is_dir($root . '/build/assets')) {
+    copyDirectory($root . '/build/assets', $output . '/build/assets');
+}
+
 // The plugin entry is the repository's, with its autoloader path re-pointed at the
 // tree's standalone autoload.php. A step beside this tool owns that one-line rewrite
 // so it can assert what it found and fail loudly when the entry changes underneath it.

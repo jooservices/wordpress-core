@@ -61,6 +61,7 @@ final class WordPressKernelRegistrar implements KernelBootRegistrar
         $this->registerCoreMetaKeys();
         (new WordPressModuleBoot())->boot($container);
 
+        AdminApplication::registerOnSite();
         PendingMigrationNotice::registerOnSite();
         FailedModuleNotice::registerOnSite();
         FailedModuleSiteHealth::registerOnSite();

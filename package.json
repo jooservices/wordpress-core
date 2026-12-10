@@ -2,14 +2,29 @@
   "name": "jooservices-wordpress-core-assets",
   "private": true,
   "scripts": {
-    "build": "wp-scripts build js/index.js --output-path=build/assets",
-    "start": "wp-scripts start js/index.js --output-path=build/assets",
+    "prebuild": "npm ci --prefix clients/typescript --no-audit --no-fund && npm run build --prefix clients/typescript",
+    "build": "wp-scripts build js/admin-ui/index.tsx --output-path=build/assets",
+    "start": "wp-scripts start js/admin-ui/index.tsx --output-path=build/assets",
+    "typecheck": "tsc --project tsconfig.json",
+    "test:js": "wp-scripts test-unit-js",
     "lint:js": "wp-scripts lint-js js",
-    "lint:style": "wp-scripts lint-style --allow-empty-input"
+    "lint:style": "wp-scripts lint-style --allow-empty-input",
+    "coverage:js": "wp-scripts test-unit-js --coverage"
   },
   "devDependencies": {
+    "@jooservices/core-client": "file:clients/typescript",
+    "@types/node": "24.10.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "@wordpress/components": "45.1.0",
+    "@wordpress/data": "11.3.0",
     "@wordpress/element": "10.3.0",
     "@wordpress/i18n": "7.3.0",
-    "@wordpress/scripts": "37.3.0"
+    "@wordpress/scripts": "37.3.0",
+    "jsdom": "31.1.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
   }
 }

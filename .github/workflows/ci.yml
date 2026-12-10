@@ -177,6 +177,11 @@ jobs:
       - name: Build twice and compare every emitted file
         run: make assets-check
 
+      # The admin application: its types, its lint, its tests at 100 percent per file, and
+      # a check of the bundle itself, so a GPL package cannot slip into it unseen.
+      - name: Check the admin application
+        run: make admin-ui-check
+
   vendor-prefix:
     name: Vendor prefixing and installable plugin artifact
     runs-on: ubuntu-latest

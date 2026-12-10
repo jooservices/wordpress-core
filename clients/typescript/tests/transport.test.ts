@@ -75,3 +75,109 @@ test('a refusal reports what the answer carried as well as the problem document'
     assert.equal(meta.status, 403);
     assert.equal(meta.etag, '"the-state"');
 });
+
+/** A fetch that records what it was asked and answers an empty success. */
+function recording(): { fetch: typeof fetch; seen: { url: string; init: RequestInit }[] } {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const answer = async (url: string | URL | Request, init?: RequestInit): Promise<Response> => {
+        seen.push({ url: String(url), init: init ?? {} });
+
+        return new Response(JSON.stringify({ data: { key: 'blogname', value: 'x' } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+        });
+    };
+
+    return { fetch: answer as typeof fetch, seen };
+}
+
+test('a page of wp-admin proves who it is with the nonce and the cookie, never a header secret', async () => {
+    const { fetch, seen } = recording();
+    const transport = new CoreTransport({
+        baseUrl: 'http://127.0.0.1',
+        credentials: { kind: 'cookie', nonce: 'the-nonce' },
+        fetch,
+    });
+
+    await transport.call({ ...call, request: {} });
+
+    const headers = seen[0]?.init.headers as Record<string, string>;
+    assert.equal(headers['X-WP-Nonce'], 'the-nonce');
+    assert.equal(headers['Authorization'], undefined);
+    // The browser attaches the session cookie only when it is told to for this origin.
+    assert.equal(seen[0]?.init.credentials, 'same-origin');
+});
+
+test('the other credentials never ask the browser to send the session cookie', async () => {
+    for (const credentials of [
+        { kind: 'none' as const },
+        { kind: 'token' as const, token: 'a-token' },
+        { kind: 'applicationPassword' as const, user: 'u', password: 'p' },
+    ]) {
+        const { fetch, seen } = recording();
+        const transport = new CoreTransport({ baseUrl: 'http://127.0.0.1', credentials, fetch });
+
+        await transport.call({ ...call, request: {} });
+
+        assert.equal(seen[0]?.init.credentials, undefined, credentials.kind);
+        assert.equal((seen[0]?.init.headers as Record<string, string>)['X-WP-Nonce'], undefined);
+    }
+});
+
+test('a site with pretty permalinks is reached through its REST root', async () => {
+    const { fetch, seen } = recording();
+    const transport = new CoreTransport({
+        baseUrl: 'http://ignored.test',
+        restUrl: 'https://example.test/sub/wp-json/',
+        fetch,
+    });
+
+    await transport.call({ ...call, request: {} });
+
+    assert.equal(
+        seen[0]?.url,
+        'https://example.test/sub/wp-json/joos/v1/capabilities/settings/get/v1?key=blogname',
+    );
+});
+
+test('a site with plain permalinks is reached through rest_route and keeps its query', async () => {
+    const { fetch, seen } = recording();
+    const transport = new CoreTransport({
+        baseUrl: 'http://ignored.test',
+        restUrl: 'https://example.test/?rest_route=/',
+        fetch,
+    });
+
+    await transport.call({ ...call, request: {} });
+
+    const url = new URL(seen[0]?.url ?? '');
+    assert.equal(url.searchParams.get('rest_route'), '/joos/v1/capabilities/settings/get/v1');
+    assert.equal(url.searchParams.get('key'), 'blogname');
+    assert.equal(url.origin + url.pathname, 'https://example.test/');
+});
+
+test('the global fetch is called as itself, because a browser refuses it on any other object', async () => {
+    // A browser throws "Illegal invocation" when fetch is called as a method of another
+    // object, which is what storing it on the transport and calling it from there did.
+    // Node does not mind, so the receiver is read rather than waited on for a failure.
+    const original = globalThis.fetch;
+    let receiver: unknown = 'never called';
+    globalThis.fetch = function (this: unknown) {
+        receiver = this;
+
+        return Promise.resolve(
+            new Response(JSON.stringify({ data: {} }), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json' },
+            }),
+        );
+    } as typeof fetch;
+
+    try {
+        await new CoreTransport({ baseUrl: 'http://127.0.0.1' }).call({ ...call, request: {} });
+    } finally {
+        globalThis.fetch = original;
+    }
+
+    assert.ok(receiver === undefined || receiver === globalThis, `fetch was called on ${String(receiver)}`);
+});

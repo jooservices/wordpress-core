@@ -81,6 +81,13 @@ final class Site
             . "});\n",
         );
 
+        // The admin application's bundle is a build output, not a source file: it is
+        // there when make assets ran, and the page that loads it says so when it is not.
+        $bundle = is_dir($root . '/build/assets')
+            ? [['docker', 'exec', $id, 'mkdir', '-p', self::PLUGIN_DIR . '/build'],
+                ['docker', 'cp', $root . '/build/assets', $id . ':' . self::PLUGIN_DIR . '/build/assets']]
+            : [];
+
         try {
             self::must([
                 ['docker', 'exec', $id, 'rm', '-rf', self::PLUGIN_DIR],
@@ -92,6 +99,7 @@ final class Site
                 ['docker', 'cp', $root . '/src', $id . ':' . self::PLUGIN_DIR . '/src'],
                 ['docker', 'cp', $root . '/schemas', $id . ':' . self::PLUGIN_DIR . '/schemas'],
                 ['docker', 'cp', $root . '/vendor', $id . ':' . self::PLUGIN_DIR . '/vendor'],
+                ...$bundle,
                 ['docker', 'cp', $probe, $id . ':' . self::MU_PLUGIN],
                 ['docker', 'exec', $id, 'chmod', '-R', 'a+rX', self::PLUGIN_DIR, self::MU_PLUGIN],
             ]);
