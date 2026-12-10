@@ -74,3 +74,31 @@ export async function drawWithStore(
 		<RegistryProvider value={ registry }>{ ui }</RegistryProvider>
 	);
 }
+
+/**
+ * A client that answers like {@link api} and records the name of every call it receives,
+ * so a test can say which capabilities a screen asked of the site.
+ *
+ * @param overrides the calls this test answers differently
+ */
+export function recorded( overrides: Partial< AdminApi > = {} ): {
+	client: AdminApi;
+	calls: string[];
+} {
+	const calls: string[] = [];
+	const base = api( overrides );
+	const client = Object.fromEntries(
+		Object.entries( base ).map( ( [ name, call ] ) => [
+			name,
+			( ...args: unknown[] ) => {
+				calls.push( name );
+
+				return ( call as ( ...given: unknown[] ) => unknown )(
+					...args
+				);
+			},
+		] )
+	) as unknown as AdminApi;
+
+	return { client, calls };
+}

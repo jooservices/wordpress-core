@@ -42,7 +42,15 @@ describe( 'starting the application on a page', () => {
 			seen.push( { url, init } );
 			const body = url.includes( 'status/get' )
 				? { data: { core: { version: '0.1.0' } } }
-				: { data: { user: 7, capabilities: { read: 'role' } } };
+				: {
+						data: {
+							user: 7,
+							capabilities: {
+								read: 'role',
+								manage_options: 'role',
+							},
+						},
+					};
 
 			return new Response( JSON.stringify( body ), {
 				status: 200,
