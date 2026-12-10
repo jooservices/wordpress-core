@@ -1,3 +1,5 @@
+import { __, sprintf } from '@wordpress/i18n';
+
 /**
  * Whether the caller may run a capability, decided the way the server decides it, and why
  * not when they may not.
@@ -75,7 +77,10 @@ export function availability(
 		return {
 			available: false,
 			reason: 'joos.token.out_of_scope',
-			detail: 'The token in use was not issued for this capability.',
+			detail: __(
+				'The token in use was not issued for this capability.',
+				'joos'
+			),
 		};
 	}
 
@@ -86,7 +91,14 @@ export function availability(
 		: {
 				available: false,
 				reason: 'joos.forbidden',
-				detail: `Your account does not hold the right this needs: ${ policy }.`,
+				detail: sprintf(
+					/* translators: %s: the WordPress capability the operation requires. */
+					__(
+						'Your account does not hold the right this needs: %s.',
+						'joos'
+					),
+					policy
+				),
 			};
 }
 

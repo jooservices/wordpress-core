@@ -176,6 +176,12 @@ function user_can(int $user, string $capability): bool
         return false;
     }
 
+    // A super administrator holds every capability that is not refused, whatever the
+    // maps say: WordPress answers it before it reads any map.
+    if (is_super_admin($id)) {
+        return true;
+    }
+
     // WordPress's own has_cap applies user_has_cap before it answers, so a capability a
     // plugin added through the filter is one WordPress grants. The capability in question
     // travels in the arguments, as WordPress passes it, because a filter may grant one
@@ -189,6 +195,11 @@ function user_can(int $user, string $capability): bool
     );
 
     return (is_array($all) ? ($all[$capability] ?? false) : false) === true;
+}
+
+function is_super_admin(?int $user_id = null): bool
+{
+    return in_array($user_id, RolesState::$superAdmins, true);
 }
 
 function get_userdata(int $id): WP_User|false
