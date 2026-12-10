@@ -148,6 +148,22 @@ test('cache: write, read and delete one entry of a group Core owns', async () =>
     assert.equal(deleted.key, entry.key);
 });
 
+test('modules: the state the lifecycle recorded is readable', async () => {
+    // A site with no module installed answers an empty page rather than a refusal:
+    // nothing is wrong with an installation that has no module yet. The suite may be
+    // pointed at a site that already holds some, so the cursor is read as a cursor
+    // rather than assumed to be null.
+    const page = await core.moduleListV1({ pageSize: 10 });
+
+    assert.ok(Array.isArray(page.items));
+    assert.ok(page.next === null || typeof page.next === 'string');
+
+    for (const module of page.items) {
+        assert.equal(typeof module.module, 'string');
+        assert.equal(typeof module.state, 'string');
+    }
+});
+
 test('a refusal arrives as a CoreError carrying the problem document', async () => {
     // The flush switch is off on a shipped site, so this is the refusal a caller meets
     // and the client has to report it as the document Core answered.

@@ -1,0 +1,8 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://schemas.jooservices.com/core/schemas/modules/list-input.json",
+    "title": "module.list input",
+    "description": "Lists the modules this installation knows about, one page at a time.",
+    "type": "object",
+    "additionalProperties": false
+}
