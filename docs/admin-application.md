@@ -13,10 +13,30 @@ One page of wp-admin, **JOOcore**, carries a React application. It is the shell 
 | Overview | nothing | nothing | where every caller lands |
 | Status | `status.get@v1` | `manage_options` | Core, PHP and WordPress against their floors, the schema with every pending migration by name, whether the container was compiled, and the module counts by state |
 | Modules | `module.list@v1` | `activate_plugins` | every module with its version and state, and for a failed module the reason the lifecycle recorded |
+| Audit | `audit.list@v1` | `manage_options` | the trail newest first, filtered by actor, capability and request id (which combine), a page at a time with the cursor each page answered, and the recorded context of a row on request |
+| Tokens | `token.list@v1` | `read` | every token with its label, scope, last use, expiry and state; issuing one, which needs `manage_options`; revoking one, which asks for a confirmation that names it |
 
 A read is shown one way (`components/LoadedView.tsx`): a spinner while it is on its way, the problem document Core answered when it was refused, and the answer when it is in. A refused read therefore never draws an empty screen. The status is read once and shared by the heading and the Status screen, and the modules are read a page at a time with the cursor each page answered until the last, because the screen lists them all; a refusal on a later page discards what was read, since a list that stopped half way would look complete.
 
 Each screen names the capability it reads (`reads`) and the policy it needs (`requires`), and `tests/Unit/Adapter/WordPress/Admin/ScreenPoliciesTest.php` compares the policy with the one the contract of that capability declares. A screen cannot ask for a different right than the API behind it: the test was run against a deliberate mismatch and fails on it.
+
+### Tokens: a value is shown once, and nowhere else
+
+Issuing a token shows its value in a notice that says it will not be shown again, with a button to dismiss it; the value is held in the screen's own state and returned to the form that asked, never put in the store, so no later read can show it. The scope is chosen from the capabilities this installation registered (`capability.list@v1`), and the form is only drawn for a caller who may issue, as the list is for any caller who may read: a caller without `manage_options` sees the list and none of the controls.
+
+A real-browser run found a place the value outlived its notice. WordPress keeps what a notice announces to a screen reader in a live region on the page, and the notice announced its own text, token included, so the value stayed in the page after the notice was dismissed. The notice now announces a sentence and never the value, `tokens-screen.test.tsx` fails on the old behaviour, and a scan of every element of the page after dismissal finds the value nowhere.
+
+The path the ticket describes, run in a browser on a disposable site: a token issued from the screen was used against the API (200), the value was gone from the whole page once dismissed, revoking it asked for a confirmation reading "Revoke the token “…” (#5)?", the row then read `Revoked` with its time, and the same token was refused (401). The refused call is the first row of the audit screen (`unresolved`, `joos.unauthenticated`), and filtering by its request id leaves exactly that row.
+
+![A token has just been issued: its value in a notice that says it will not be shown again](evidence/admin-tokens-issued.png)
+
+![The confirmation names the token](evidence/admin-tokens-revoke-confirmation.png)
+
+![The audit screen, filtered by request id](evidence/admin-audit-screen.png)
+
+### Searching the trail
+
+`searchAudit` replaces the rows for a new set of filters and `loadMoreAudit` appends the page after the last one. Every request carries the filters and the number of its own search, not the latest, and an answer or a refusal to a search that was replaced since is dropped, so a slow earlier answer can never put its rows under another filter's heading. A refusal on a later page keeps the rows already read above the problem.
 
 ![The status screen, with one migration rolled back and one module failed](evidence/admin-status-screen.png)
 

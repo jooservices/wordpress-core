@@ -24,6 +24,15 @@ export const healthy: StatusGetV1Output = {
 	modules: { total: 0, states: {} },
 };
 
+/** What issuing a token answers: the one time its value is shown. */
+export const issued = {
+	id: 9,
+	token: 'a'.repeat( 64 ),
+	label: 'Build bot',
+	capabilities: [ 'settings.get@v1' ],
+	expires_at: null,
+};
+
 /**
  * A client that answers every call the application makes, with answers a test overrides
  * one at a time.
@@ -38,6 +47,11 @@ export function api( overrides: Partial< AdminApi > = {} ): AdminApi {
 			capabilities: { read: 'role', manage_options: 'role' },
 		} ),
 		moduleListV1: async () => ( { items: [], next: null } ),
+		auditListV1: async () => ( { items: [], next: null } ),
+		tokenListV1: async () => ( { items: [], next: null } ),
+		capabilityListV1: async () => ( { items: [], next: null } ),
+		tokenIssueV1: async () => issued,
+		tokenRevokeV1: async ( { id } ) => ( { id, revoked: true } ),
 		...overrides,
 	};
 }

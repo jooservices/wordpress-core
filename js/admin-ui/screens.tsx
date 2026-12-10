@@ -1,7 +1,9 @@
 import { __ } from '@wordpress/i18n';
 import type { ReactNode } from 'react';
+import { AuditScreen } from './components/AuditScreen.tsx';
 import { ModulesScreen } from './components/ModulesScreen.tsx';
 import { StatusScreen } from './components/StatusScreen.tsx';
+import { TokensScreen } from './components/TokensScreen.tsx';
 import type { Screen } from './router.ts';
 
 /**
@@ -23,8 +25,7 @@ export interface AppScreen extends Screen {
 
 /**
  * The screens of the application. The first needs nothing and is where every caller
- * lands. The audit, tokens and runner screens are added here, each by its own ticket, with
- * the policy their data needs.
+ * lands. The runner screen is added here by its own ticket, with the policy its data needs.
  */
 export const SCREENS: readonly AppScreen[] = [
 	{
@@ -54,5 +55,19 @@ export const SCREENS: readonly AppScreen[] = [
 		requires: 'activate_plugins',
 		reads: 'module.list@v1',
 		render: () => <ModulesScreen />,
+	},
+	{
+		id: 'audit',
+		title: __( 'Audit', 'joos' ),
+		requires: 'manage_options',
+		reads: 'audit.list@v1',
+		render: () => <AuditScreen />,
+	},
+	{
+		id: 'tokens',
+		title: __( 'Tokens', 'joos' ),
+		requires: 'read',
+		reads: 'token.list@v1',
+		render: () => <TokensScreen />,
 	},
 ];

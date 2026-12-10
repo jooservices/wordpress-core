@@ -46,3 +46,38 @@ export async function settle(): Promise< void > {
 		} );
 	}
 }
+
+/**
+ * Types into a field the way a person does, so a controlled input hears it: the value is
+ * set through the element's own setter and an input event is dispatched, which is what
+ * React listens for.
+ *
+ * @param field the input to type into
+ * @param text  what to type
+ */
+export async function type(
+	field: HTMLInputElement,
+	text: string
+): Promise< void > {
+	const setter = Object.getOwnPropertyDescriptor(
+		HTMLInputElement.prototype,
+		'value'
+	)?.set;
+
+	await act( async () => {
+		setter?.call( field, text );
+		field.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+	} );
+}
+
+/**
+ * Clicks an element and lets what the click started settle.
+ *
+ * @param element what to click
+ */
+export async function click( element: Element | null ): Promise< void > {
+	await act( async () => {
+		( element as HTMLElement | null )?.click();
+	} );
+	await settle();
+}

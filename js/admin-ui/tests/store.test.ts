@@ -9,29 +9,9 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { createRegistry } from '@wordpress/data';
-import { CoreError, type CoreProblem } from '@jooservices/core-client';
+import { CoreError } from '@jooservices/core-client';
 import { createAdminStore, type AdminApi } from '../store.ts';
-
-const forbidden: CoreProblem = {
-	type: 'urn:joos:problem:forbidden',
-	title: 'Forbidden',
-	status: 403,
-	detail: 'The caller may not run this capability.',
-	instance: '/joos/v1/capabilities/status/get/v1',
-	code: 'joos.forbidden',
-};
-
-function api( overrides: Partial< AdminApi > = {} ): AdminApi {
-	return {
-		statusGetV1: async () => ( { core: { version: '0.1.0' } } ) as never,
-		capabilityEffectiveV1: async () => ( {
-			user: 7,
-			capabilities: { read: 'role', manage_options: 'role' },
-		} ),
-		moduleListV1: async () => ( { items: [], next: null } ),
-		...overrides,
-	};
-}
+import { api, forbidden } from './support.tsx';
 
 function open( client: AdminApi ) {
 	const registry = createRegistry();
