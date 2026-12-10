@@ -61,8 +61,8 @@ final class AdminApplicationTest extends TestCase
 
         self::assertCount(1, AdminProbe::$menuPages);
         $page = AdminProbe::$menuPages[0];
-        self::assertSame('JOOS Core', $page['title']);
-        self::assertSame('JOOS Core', $page['menu']);
+        self::assertSame('JOOcore', $page['title']);
+        self::assertSame('JOOcore', $page['menu']);
         // WordPress hides the entry from a caller without this right and refuses the page
         // to one who types its address, which is the refusal the page itself never has to
         // write.

@@ -162,7 +162,7 @@ describe( 'the shell', () => {
 		);
 
 		expect( drawn.container.querySelector( 'h1' )?.textContent ).toBe(
-			'JOOS Core'
+			'JOOcore'
 		);
 		expect( drawn.container.textContent ).toContain( 'Overview body' );
 	} );

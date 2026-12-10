@@ -64,8 +64,8 @@ final class AdminApplication
         // The suffix WordPress answers is what admin_enqueue_scripts is given on this
         // page and no other, which is how the bundle stays off every other screen.
         $this->hook = add_menu_page(
-            'JOOS Core',
-            'JOOS Core',
+            'JOOcore',
+            'JOOcore',
             self::CAPABILITY,
             self::SLUG,
             [$this, 'render'],

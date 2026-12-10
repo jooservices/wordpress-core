@@ -1,6 +1,8 @@
 # The admin application
 
-One page of wp-admin, **JOOS Core**, carries a React application. It is the shell every screen lands in: the menu, the page, the mount, the data layer and the build. The modules, status, audit, tokens and runner screens are their own tickets and are added to one list, `js/admin-ui/screens.tsx`.
+One page of wp-admin, **JOOcore**, carries a React application. It is the shell every screen lands in: the menu, the page, the mount, the data layer and the build. The modules, status, audit, tokens and runner screens are their own tickets and are added to one list, `js/admin-ui/screens.tsx`.
+
+**Naming.** The product is called **JOOservices Core** in full text and **JOOcore** wherever a short name is needed: the menu entry, the page title, the heading and the navigation label of the application. The plugin's own name in its header stays the full one.
 
 ![The administrator's view of the page](evidence/admin-shell-administrator.png)
 
@@ -28,7 +30,7 @@ A `@wordpress/data` store (`js/admin-ui/store.ts`) holds what the application kn
 
 ## What the browser run found
 
-Opening the page in a real browser, as the first run after the unit and integration suites were green, found a defect none of them could: the transport called `fetch` as a method of itself, which Node accepts and a browser refuses with "Illegal invocation". The page showed "Core could not be reached". It is fixed in `clients/typescript/src/transport.ts` and `clients/typescript/tests/transport.test.ts` reads the receiver so Node can now see it. The run after the fix: HTTP 200 on the page, the menu entry present, the application mounted with `JOOS Core 0.1.0` and the Overview screen, two answered requests (`status.get@v1` and `capability.effective@v1`, both 200), and no console error or warning. As an editor: HTTP 403, no menu entry, no application.
+Opening the page in a real browser, as the first run after the unit and integration suites were green, found a defect none of them could: the transport called `fetch` as a method of itself, which Node accepts and a browser refuses with "Illegal invocation". The page showed "Core could not be reached". It is fixed in `clients/typescript/src/transport.ts` and `clients/typescript/tests/transport.test.ts` reads the receiver so Node can now see it. The run after the fix: HTTP 200 on the page, the menu entry present, the application mounted with `JOOcore 0.1.0` and the Overview screen, two answered requests (`status.get@v1` and `capability.effective@v1`, both 200), and no console error or warning. As an editor: HTTP 403, no menu entry, no application.
 
 ## Not covered here
 

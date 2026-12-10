@@ -86,7 +86,7 @@ final class AdminApplicationTest extends TestCase
             $dashboard['body'],
             'The menu entry is not on the dashboard.',
         );
-        self::assertStringContainsString('JOOS Core', $dashboard['body']);
+        self::assertStringContainsString('JOOcore', $dashboard['body']);
 
         $page = $this->get(self::PAGE, $session);
         self::assertSame(200, $page['status'], substr($page['body'], 0, 500));

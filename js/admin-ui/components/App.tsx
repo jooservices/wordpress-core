@@ -59,7 +59,7 @@ export function App( {
 	return (
 		<div className="joos-core-admin">
 			<h1>
-				{ __( 'JOOS Core', 'joos' ) }
+				{ __( 'JOOcore', 'joos' ) }
 				{ version.phase === 'ready' && (
 					<small className="joos-core-admin__version">
 						{ ' ' }
@@ -67,7 +67,7 @@ export function App( {
 					</small>
 				) }
 			</h1>
-			<nav aria-label={ __( 'JOOS Core screens', 'joos' ) }>
+			<nav aria-label={ __( 'JOOcore screens', 'joos' ) }>
 				<ul className="joos-core-admin__nav">
 					{ offered.map( ( screen ) => (
 						<li key={ screen.id }>
