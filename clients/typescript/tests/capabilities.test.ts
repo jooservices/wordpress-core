@@ -148,6 +148,22 @@ test('cache: write, read and delete one entry of a group Core owns', async () =>
     assert.equal(deleted.key, entry.key);
 });
 
+test('modules: the state the lifecycle recorded is readable', async () => {
+    // A site with no module installed answers an empty page rather than a refusal:
+    // nothing is wrong with an installation that has no module yet. The suite may be
+    // pointed at a site that already holds some, so the cursor is read as a cursor
+    // rather than assumed to be null.
+    const page = await core.moduleListV1({ pageSize: 10 });
+
+    assert.ok(Array.isArray(page.items));
+    assert.ok(page.next === null || typeof page.next === 'string');
+
+    for (const module of page.items) {
+        assert.equal(typeof module.module, 'string');
+        assert.equal(typeof module.state, 'string');
+    }
+});
+
 test('the registry can be read through the client it generated', async () => {
     // The client was generated from the contract; this read answers the contract from
     // the running site. A method that exists here and a capability that is registered

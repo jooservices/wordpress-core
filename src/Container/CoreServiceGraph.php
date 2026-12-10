@@ -57,6 +57,7 @@ use JOOservices\Core\Persistence\Database;
 use JOOservices\Core\Persistence\Repository\AuditRepository;
 use JOOservices\Core\Persistence\Repository\IdempotencyRepository;
 use JOOservices\Core\Persistence\Repository\JobRepository;
+use JOOservices\Core\Modules\ModuleListHandler;
 use JOOservices\Core\Persistence\Repository\ModuleStateRepository;
 use JOOservices\Core\Identity\RequestEnvironment;
 use JOOservices\Core\Identity\TokenAuthenticator;
@@ -382,6 +383,11 @@ final class CoreServiceGraph
                         new ServiceReference(SettingsWriter::class),
                         new ServiceReference(Redactor::class),
                     ],
+                ),
+                new ServiceDefinition(
+                    ModuleListHandler::class,
+                    ModuleListHandler::class,
+                    [new ServiceReference(ModuleStateRepository::class)],
                 ),
                 new ServiceDefinition(
                     ContractDescription::class,
