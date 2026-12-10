@@ -6,11 +6,12 @@ import { resolveScreen, visibleScreens } from '../router.ts';
 import { SCREENS, type AppScreen } from '../screens.tsx';
 import { STORE_NAME } from '../store.ts';
 import type { Effective, Loadable } from '../store.ts';
+import type { StatusGetV1Output } from '@jooservices/core-client';
 import { ProblemNotice } from './ProblemNotice.tsx';
 
 /** What the shell reads from the store, in one place so a screen never selects twice. */
 interface Selected {
-	readonly version: Loadable< string >;
+	readonly status: Loadable< StatusGetV1Output >;
 	readonly effective: Loadable< Effective >;
 	readonly mayUse: ( policy: string ) => boolean;
 }
@@ -31,15 +32,15 @@ export function App( {
 	screens?: readonly AppScreen[];
 } ) {
 	const address = useAddress();
-	const { version, effective, mayUse } = useSelect( ( select ): Selected => {
+	const { status, effective, mayUse } = useSelect( ( select ): Selected => {
 		const store = select( STORE_NAME ) as unknown as {
-			getCoreVersion: () => Loadable< string >;
+			getStatus: () => Loadable< StatusGetV1Output >;
 			getEffective: () => Loadable< Effective >;
 			mayUse: ( policy: string ) => boolean;
 		};
 
 		return {
-			version: store.getCoreVersion(),
+			status: store.getStatus(),
 			effective: store.getEffective(),
 			mayUse: ( policy ) => store.mayUse( policy ),
 		};
@@ -60,10 +61,10 @@ export function App( {
 		<div className="joos-core-admin">
 			<h1>
 				{ __( 'JOOcore', 'joos' ) }
-				{ version.phase === 'ready' && (
+				{ status.data !== null && (
 					<small className="joos-core-admin__version">
 						{ ' ' }
-						{ version.data }
+						{ status.data.core.version }
 					</small>
 				) }
 			</h1>

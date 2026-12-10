@@ -8,17 +8,27 @@
  */
 
 import { createReduxStore } from '@wordpress/data';
-import type { CoreClient } from '@jooservices/core-client';
+import type {
+	CoreClient,
+	ModuleListV1Output,
+	StatusGetV1Output,
+} from '@jooservices/core-client';
 import { describeProblem, type ProblemView } from './problem.ts';
 
 /** The name the store is registered under. */
 export const STORE_NAME = 'joos/core-admin';
 
-/** The two calls the shell makes, so a test can hand in answers and refusals. */
+/** The calls the application makes, so a test can hand in answers and refusals. */
 export type AdminApi = Pick<
 	CoreClient,
-	'statusGetV1' | 'capabilityEffectiveV1'
+	'statusGetV1' | 'capabilityEffectiveV1' | 'moduleListV1'
 >;
+
+/** One module as the lifecycle recorded it. */
+export type ModuleRow = ModuleListV1Output[ 'items' ][ number ];
+
+/** How many modules one request asks for: the most the capability answers. */
+const MODULE_PAGE = 100;
 
 /** Where one read stands. */
 export interface Loadable< T > {
@@ -31,8 +41,9 @@ export interface Loadable< T > {
 export type Effective = Readonly< Record< string, unknown > >;
 
 interface State {
-	readonly version: Loadable< string >;
+	readonly status: Loadable< StatusGetV1Output >;
 	readonly effective: Loadable< Effective >;
+	readonly modules: Loadable< readonly ModuleRow[] >;
 }
 
 type Key = keyof State;
@@ -48,7 +59,7 @@ type Action =
 
 const idle = { phase: 'idle', data: null, problem: null } as const;
 
-const initial: State = { version: idle, effective: idle };
+const initial: State = { status: idle, effective: idle, modules: idle };
 
 function reducer( state: State = initial, action: Action ): State {
 	switch ( action.type ) {
@@ -105,6 +116,32 @@ async function load< T >(
 }
 
 /**
+ * Every module the lifecycle recorded, read a page at a time with the cursor each page
+ * answered. The screen lists them all, so it reads them all; a cursor is opaque and is
+ * only ever handed back as it was given.
+ *
+ * @param client the client to read through
+ */
+async function allModules(
+	client: Pick< AdminApi, 'moduleListV1' >
+): Promise< readonly ModuleRow[] > {
+	const modules: ModuleRow[] = [];
+	let cursor: string | null = null;
+
+	do {
+		const page: ModuleListV1Output = await client.moduleListV1(
+			cursor === null
+				? { pageSize: MODULE_PAGE }
+				: { pageSize: MODULE_PAGE, cursor }
+		);
+		modules.push( ...page.items );
+		cursor = page.next;
+	} while ( cursor !== null );
+
+	return modules;
+}
+
+/**
  * The store, bound to one client.
  *
  * @param client the generated client, or anything that answers the two calls the shell makes
@@ -113,8 +150,10 @@ export function createAdminStore( client: AdminApi ) {
 	return createReduxStore( STORE_NAME, {
 		reducer,
 		selectors: {
-			getCoreVersion: ( state: State ): Loadable< string > =>
-				state.version,
+			getStatus: ( state: State ): Loadable< StatusGetV1Output > =>
+				state.status,
+			getModules: ( state: State ): Loadable< readonly ModuleRow[] > =>
+				state.modules,
 			getEffective: ( state: State ): Loadable< Effective > =>
 				state.effective,
 			// Until the answer is in, the caller may use nothing: a control offered too
@@ -124,14 +163,11 @@ export function createAdminStore( client: AdminApi ) {
 				Object.hasOwn( state.effective.data, policy ),
 		},
 		resolvers: {
-			getCoreVersion:
+			getStatus:
 				() =>
 				async ( { dispatch }: { dispatch: Dispatch } ) =>
-					load(
-						dispatch,
-						'version',
-						async () =>
-							( await client.statusGetV1( {} ) ).core.version
+					load( dispatch, 'status', async () =>
+						client.statusGetV1( {} )
 					),
 			getEffective:
 				() =>
@@ -142,6 +178,12 @@ export function createAdminStore( client: AdminApi ) {
 						async () =>
 							( await client.capabilityEffectiveV1( {} ) )
 								.capabilities
+					),
+			getModules:
+				() =>
+				async ( { dispatch }: { dispatch: Dispatch } ) =>
+					load( dispatch, 'modules', async () =>
+						allModules( client )
 					),
 		},
 	} );

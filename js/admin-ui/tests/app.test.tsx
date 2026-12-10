@@ -2,52 +2,36 @@
 
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { RegistryProvider, createRegistry } from '@wordpress/data';
-import { CoreError, type CoreProblem } from '@jooservices/core-client';
+import { CoreError } from '@jooservices/core-client';
 import { App } from '../components/App.tsx';
 import type { AppScreen } from '../screens.tsx';
 import { createAdminStore, type AdminApi } from '../store.ts';
 import { draw, settle, type Drawn } from './render.tsx';
-
-const forbidden: CoreProblem = {
-	type: 'urn:joos:problem:forbidden',
-	title: 'Forbidden',
-	status: 403,
-	detail: 'The caller may not run this capability.',
-	instance: '/joos/v1/capabilities/capability/effective/v1',
-	code: 'joos.forbidden',
-};
+import { api, forbidden } from './support.tsx';
 
 const screens: readonly AppScreen[] = [
 	{
 		id: 'overview',
 		title: 'Overview',
 		requires: null,
+		reads: null,
 		render: () => <p>Overview body</p>,
 	},
 	{
 		id: 'audit',
 		title: 'Audit',
 		requires: 'manage_options',
+		reads: 'audit.list@v1',
 		render: () => <p>Audit body</p>,
 	},
 	{
 		id: 'tokens',
 		title: 'Tokens',
 		requires: 'promote_users',
+		reads: 'token.list@v1',
 		render: () => <p>Tokens body</p>,
 	},
 ];
-
-function api( overrides: Partial< AdminApi > = {} ): AdminApi {
-	return {
-		statusGetV1: async () => ( { core: { version: '0.1.0' } } ) as never,
-		capabilityEffectiveV1: async () => ( {
-			user: 7,
-			capabilities: { read: 'role', manage_options: 'role' },
-		} ),
-		...overrides,
-	};
-}
 
 async function open(
 	client: AdminApi,

@@ -6,6 +6,24 @@ One page of wp-admin, **JOOcore**, carries a React application. It is the shell 
 
 ![The administrator's view of the page](evidence/admin-shell-administrator.png)
 
+## The screens
+
+| Screen | Reads | Needs | What it shows |
+|---|---|---|---|
+| Overview | nothing | nothing | where every caller lands |
+| Status | `status.get@v1` | `manage_options` | Core, PHP and WordPress against their floors, the schema with every pending migration by name, whether the container was compiled, and the module counts by state |
+| Modules | `module.list@v1` | `activate_plugins` | every module with its version and state, and for a failed module the reason the lifecycle recorded |
+
+A read is shown one way (`components/LoadedView.tsx`): a spinner while it is on its way, the problem document Core answered when it was refused, and the answer when it is in. A refused read therefore never draws an empty screen. The status is read once and shared by the heading and the Status screen, and the modules are read a page at a time with the cursor each page answered until the last, because the screen lists them all; a refusal on a later page discards what was read, since a list that stopped half way would look complete.
+
+Each screen names the capability it reads (`reads`) and the policy it needs (`requires`), and `tests/Unit/Adapter/WordPress/Admin/ScreenPoliciesTest.php` compares the policy with the one the contract of that capability declares. A screen cannot ask for a different right than the API behind it: the test was run against a deliberate mismatch and fails on it.
+
+![The status screen, with one migration rolled back and one module failed](evidence/admin-status-screen.png)
+
+![The modules screen](evidence/admin-modules-screen.png)
+
+Run on a disposable site with one module forced to fail and the last migration rolled back, both screens in a real browser showed what the two operations answered over REST: `billing` failed with its recorded reason and `orders` active, and `2026120801_module_state_message` pending under `core`, with no console error or warning.
+
 ## Who sees it
 
 The menu asks for `manage_options`. WordPress hides the entry from a caller without that right and answers the page, for one who types its address, with its own "not allowed to access this page" (403). Core writes no refusal of its own, so there is none to fall out of step. `tests/Integration/AdminApplicationTest.php` proves both with real logins: an administrator sees the entry and the page loads, an editor sees neither and is refused.

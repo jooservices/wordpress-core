@@ -28,6 +28,7 @@ function api( overrides: Partial< AdminApi > = {} ): AdminApi {
 			user: 7,
 			capabilities: { read: 'role', manage_options: 'role' },
 		} ),
+		moduleListV1: async () => ( { items: [], next: null } ),
 		...overrides,
 	};
 }
@@ -51,18 +52,18 @@ test( 'nothing is asked of the site until a screen asks for it', () => {
 		} )
 	);
 
-	assert.equal( registry.select( store ).getCoreVersion().phase, 'idle' );
+	assert.equal( registry.select( store ).getStatus().phase, 'idle' );
 	assert.equal( calls, 0 );
 } );
 
-test( 'the version Core reports is loaded through the client and kept', async () => {
+test( 'what Core reports about itself is loaded through the client and kept', async () => {
 	const { registry, store } = open( api() );
 
-	const version = await registry.resolveSelect( store ).getCoreVersion();
+	const status = await registry.resolveSelect( store ).getStatus();
 
-	assert.equal( version.phase, 'ready' );
-	assert.equal( version.data, '0.1.0' );
-	assert.equal( version.problem, null );
+	assert.equal( status.phase, 'ready' );
+	assert.equal( status.data?.core.version, '0.1.0' );
+	assert.equal( status.problem, null );
 } );
 
 test( 'what the caller may do is kept as the policies the site reported', async () => {
@@ -96,12 +97,12 @@ test( 'a refusal is kept as the problem Core answered, and nothing is loaded', a
 		} )
 	);
 
-	const version = await registry.resolveSelect( store ).getCoreVersion();
+	const status = await registry.resolveSelect( store ).getStatus();
 
-	assert.equal( version.phase, 'failed' );
-	assert.equal( version.data, null );
-	assert.equal( version.problem?.code, 'joos.forbidden' );
-	assert.equal( version.problem?.requestId, 'req-3' );
+	assert.equal( status.phase, 'failed' );
+	assert.equal( status.data, null );
+	assert.equal( status.problem?.code, 'joos.forbidden' );
+	assert.equal( status.problem?.requestId, 'req-3' );
 } );
 
 test( 'a failure of one read does not take the other with it', async () => {
@@ -114,11 +115,11 @@ test( 'a failure of one read does not take the other with it', async () => {
 	);
 
 	const effective = await registry.resolveSelect( store ).getEffective();
-	const version = await registry.resolveSelect( store ).getCoreVersion();
+	const status = await registry.resolveSelect( store ).getStatus();
 
 	assert.equal( effective.phase, 'failed' );
 	assert.equal( effective.problem?.code, 'unreachable' );
-	assert.equal( version.phase, 'ready' );
+	assert.equal( status.phase, 'ready' );
 	assert.equal( registry.select( store ).mayUse( 'read' ), false );
 } );
 
@@ -138,4 +139,97 @@ test( 'a read is made once however many screens ask for it', async () => {
 	registry.select( store ).getEffective();
 
 	assert.equal( calls, 1 );
+} );
+
+const row = (
+	module: string,
+	state = 'active',
+	message: string | null = null
+) => ( {
+	module,
+	state,
+	version: '1.0.0',
+	message,
+	updated_at: '2026-12-10 09:00:00',
+} );
+
+test( 'every module is read, a page at a time, with the cursor each page answered', async () => {
+	const asked: unknown[] = [];
+	const pages = [
+		{ items: [ row( 'alpha' ), row( 'beta' ) ], next: 'cursor-1' },
+		{ items: [ row( 'gamma', 'failed', 'No manifest.' ) ], next: null },
+	];
+	const { registry, store } = open(
+		api( {
+			moduleListV1: async ( input ) => {
+				asked.push( input );
+
+				return pages[ asked.length - 1 ] as never;
+			},
+		} )
+	);
+
+	const modules = await registry.resolveSelect( store ).getModules();
+
+	assert.equal( modules.phase, 'ready' );
+	assert.deepEqual(
+		modules.data?.map( ( one ) => one.module ),
+		[ 'alpha', 'beta', 'gamma' ]
+	);
+	assert.equal( modules.data?.[ 2 ]?.message, 'No manifest.' );
+	// The first page names no cursor and the second hands back the one it was given.
+	assert.deepEqual( asked, [
+		{ pageSize: 100 },
+		{ pageSize: 100, cursor: 'cursor-1' },
+	] );
+} );
+
+test( 'a site with no module reads as an empty list and not as a failure', async () => {
+	const { registry, store } = open( api() );
+
+	const modules = await registry.resolveSelect( store ).getModules();
+
+	assert.equal( modules.phase, 'ready' );
+	assert.deepEqual( modules.data, [] );
+} );
+
+test( 'a refused module read is kept as the problem Core answered', async () => {
+	const { registry, store } = open(
+		api( {
+			moduleListV1: async () => {
+				throw new CoreError( forbidden, 403, 'req-9' );
+			},
+		} )
+	);
+
+	const modules = await registry.resolveSelect( store ).getModules();
+
+	assert.equal( modules.phase, 'failed' );
+	assert.equal( modules.data, null );
+	assert.equal( modules.problem?.code, 'joos.forbidden' );
+	assert.equal( modules.problem?.requestId, 'req-9' );
+} );
+
+test( 'a refusal that arrives on a later page discards the pages already read', async () => {
+	// A list that stopped half way would look complete and hide the modules after the
+	// refusal, so what was read is dropped rather than shown as if it were everything.
+	let calls = 0;
+	const { registry, store } = open(
+		api( {
+			moduleListV1: async () => {
+				calls += 1;
+
+				if ( calls === 2 ) {
+					throw new CoreError( forbidden, 403, null );
+				}
+
+				return { items: [ row( 'alpha' ) ], next: 'cursor-1' } as never;
+			},
+		} )
+	);
+
+	const modules = await registry.resolveSelect( store ).getModules();
+
+	assert.equal( modules.phase, 'failed' );
+	assert.equal( modules.data, null );
 } );
