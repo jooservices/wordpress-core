@@ -16,6 +16,7 @@ const registered = [
 			additionalProperties: false,
 		},
 	},
+	{ key: 'anything.do@v1', input_schema: true },
 	{
 		key: 'status.get@v1',
 		input_schema: { type: 'object', additionalProperties: false },
@@ -42,7 +43,12 @@ describe( 'the runner screen', () => {
 			( one ) => one.value
 		);
 
-		expect( options ).toEqual( [ '', 'settings.set@v1', 'status.get@v1' ] );
+		expect( options ).toEqual( [
+			'',
+			'anything.do@v1',
+			'settings.set@v1',
+			'status.get@v1',
+		] );
 		expect( drawn.container.textContent ).not.toContain( 'Payload' );
 	} );
 
@@ -68,6 +74,22 @@ describe( 'the runner screen', () => {
 		expect( page.querySelector( 'pre' )?.textContent ).toBe(
 			JSON.stringify( { key: 'blogname', value: 'Site' }, null, 2 )
 		);
+	} );
+
+	test( 'keeps an explicit null in the preview', async () => {
+		drawn = await drawWithStore( withCapabilities(), <RunnerScreen /> );
+		const page = drawn.container;
+
+		await choose(
+			page.querySelector( 'select' ) as HTMLSelectElement,
+			'anything.do@v1'
+		);
+		await type(
+			page.querySelector( 'textarea' ) as HTMLTextAreaElement,
+			'null'
+		);
+
+		expect( page.querySelector( 'pre' )?.textContent ).toBe( 'null' );
 	} );
 
 	test( 'starts a form with nothing typed when another capability is chosen', async () => {

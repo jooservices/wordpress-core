@@ -108,6 +108,21 @@ function membersOf( keywords: Keywords ): readonly Member[] {
 }
 
 /**
+ * Whether a branch of anyOf constrains nothing but which members are required.
+ *
+ * @param branch one entry of an anyOf
+ */
+function onlyRequires( branch: unknown ): boolean {
+	return (
+		branch !== null &&
+		typeof branch === 'object' &&
+		Object.keys( branch ).every( ( key ) =>
+			[ 'required', 'title', 'description' ].includes( key )
+		)
+	);
+}
+
+/**
  * What to draw for a schema.
  *
  * @param schema the schema of a value
@@ -118,6 +133,15 @@ export function classify( schema: Schema ): Field {
 	}
 
 	if ( Array.isArray( schema.anyOf ) && schema.anyOf.length > 0 ) {
+		// A branch that only says which members must be present is no alternative to
+		// draw: the object is the same object whichever branch holds. Those schemas are
+		// drawn from the rest of the schema, and the branches are for the validator.
+		if ( schema.anyOf.every( onlyRequires ) ) {
+			const { anyOf: _branches, ...rest } = schema;
+
+			return classify( rest );
+		}
+
 		return {
 			kind: 'variant',
 			alternatives: schema.anyOf.map( schemaOf ),

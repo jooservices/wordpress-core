@@ -97,11 +97,18 @@ export function VariantField( {
 					onChange( undefined );
 				} }
 			/>
+			{ /* Keyed by the alternative, so the controls of one do not carry what was typed
+			   into them over to another. A null alternative is a choice already made, so
+			   it is held and not offered as one more thing to set. */ }
 			<SchemaField
+				key={ chosen }
 				name={ name }
 				schema={ alternatives[ chosen ] as Schema }
 				value={ value }
-				required={ required }
+				required={
+					required ||
+					classify( alternatives[ chosen ] as Schema ).kind === 'null'
+				}
 				onChange={ onChange }
 			/>
 		</fieldset>

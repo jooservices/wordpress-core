@@ -27,8 +27,11 @@ function parse( text: string, integer: boolean ): Parsed {
 
 	const pattern = integer ? /^-?\d+$/ : /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
 
-	return pattern.test( trimmed )
-		? { value: Number( trimmed ), error: null }
+	const number = Number( trimmed );
+
+	// A text of 309 digits matches the pattern and is Infinity, which cannot be sent.
+	return pattern.test( trimmed ) && Number.isFinite( number )
+		? { value: number, error: null }
 		: {
 				value: undefined,
 				error: integer
@@ -97,11 +100,31 @@ function NumberField( {
  * @param props.required
  */
 function NullField( { name, value, onChange, required }: FieldProps ) {
+	// A required null is the only value there is, so it is held from the start. An optional
+	// one is held only when the person says so: mounting must not put a member into the
+	// payload that nobody chose.
 	useEffect( () => {
-		if ( value !== null ) {
+		if ( required && value !== null ) {
 			onChange( null );
 		}
-	}, [ value, onChange ] );
+	}, [ required, value, onChange ] );
+
+	if ( ! required ) {
+		return (
+			<SelectControl
+				__nextHasNoMarginBottom
+				label={ labelOf( name, required ) }
+				value={ value === null ? 'null' : '' }
+				options={ [
+					{ label: __( 'Not set', 'joos' ), value: '' },
+					{ label: 'null', value: 'null' },
+				] }
+				onChange={ ( chosen: string ) =>
+					onChange( chosen === 'null' ? null : undefined )
+				}
+			/>
+		);
+	}
 
 	return (
 		<p className="joos-core-null">

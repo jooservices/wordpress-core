@@ -4,6 +4,23 @@ import { __ } from '@wordpress/i18n';
 import { descriptionOf, type FieldProps } from './SchemaField.tsx';
 
 /**
+ * Whether every number in a parsed value is one JSON can carry. `1e309` parses to
+ * Infinity, which serialises as null, so the payload would say something the person did
+ * not write.
+ *
+ * @param value a parsed JSON value
+ */
+function finite( value: unknown ): boolean {
+	if ( typeof value === 'number' ) {
+		return Number.isFinite( value );
+	}
+
+	return value !== null && typeof value === 'object'
+		? Object.values( value ).every( finite )
+		: true;
+}
+
+/**
  * A member the schema does not constrain: any JSON value, written as JSON. Empty is no
  * value, text that is not JSON is no value either and says why, and what parses is the
  * value, whatever its type.
@@ -44,13 +61,33 @@ export function JsonField( {
 					return;
 				}
 
-				try {
-					onChange( JSON.parse( typed ) );
-					setError( null );
-				} catch {
-					setError( __( 'This is not valid JSON.', 'joos' ) );
+				const fail = ( message: string ) => {
+					setError( message );
 					onChange( undefined );
+				};
+				let parsed: unknown;
+
+				try {
+					parsed = JSON.parse( typed );
+				} catch {
+					fail( __( 'This is not valid JSON.', 'joos' ) );
+
+					return;
 				}
+
+				if ( ! finite( parsed ) ) {
+					fail(
+						__(
+							'A number in this JSON is too large to send.',
+							'joos'
+						)
+					);
+
+					return;
+				}
+
+				setError( null );
+				onChange( parsed );
 			} }
 		/>
 	);

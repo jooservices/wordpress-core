@@ -23,7 +23,8 @@ const nextId = () => ++lastId;
 function objectOf(
 	rows: readonly Row[]
 ): Record< string, unknown > | undefined {
-	const object: Record< string, unknown > = {};
+	// No prototype, so a key such as constructor or __proto__ is an ordinary key.
+	const object: Record< string, unknown > = Object.create( null );
 
 	for ( const row of rows ) {
 		if (

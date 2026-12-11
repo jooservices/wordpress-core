@@ -17,6 +17,7 @@ import { SchemaField } from './form/SchemaField.tsx';
  */
 function CapabilityForm( { capability }: { capability: CapabilityRow } ) {
 	const [ value, setValue ] = useState< unknown >( undefined );
+	const sent = payloadOf( value );
 
 	return (
 		<>
@@ -29,7 +30,7 @@ function CapabilityForm( { capability }: { capability: CapabilityRow } ) {
 			/>
 			<h3>{ __( 'Payload', 'joos' ) }</h3>
 			<pre className="joos-core-payload">
-				{ JSON.stringify( payloadOf( value ) ?? {}, null, 2 ) }
+				{ JSON.stringify( sent === undefined ? {} : sent, null, 2 ) }
 			</pre>
 		</>
 	);

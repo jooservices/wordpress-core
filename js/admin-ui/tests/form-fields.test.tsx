@@ -451,3 +451,103 @@ describe( 'descriptions and edge cases', () => {
 		expect( payload( page ) ).toBeNull();
 	} );
 } );
+
+describe( 'what the review of the form found', () => {
+	test( 'a JSON number too large to send is refused with a reason, and a finite edit clears it', async () => {
+		const page = await show( true );
+		const area = page.querySelector( 'textarea' ) as HTMLTextAreaElement;
+
+		await type( area, '{"n":[1e309]}' );
+		expect( page.textContent ).toContain( 'too large to send' );
+		expect( payload( page ) ).toBeNull();
+		await type( area, '{"n":[1e308]}' );
+		expect( page.textContent ).not.toContain( 'too large to send' );
+		expect( payload( page ) ).toEqual( { n: [ 1e308 ] } );
+	} );
+
+	test( 'a number of 309 digits is refused', async () => {
+		const page = await show( { type: 'integer' } );
+
+		await type( input( page ), '9'.repeat( 309 ) );
+		expect( page.textContent ).toContain( 'Enter a whole number.' );
+		expect( payload( page ) ).toBeNull();
+	} );
+
+	test( 'a map keeps keys named like the properties of every object', async () => {
+		const page = await show(
+			{ type: 'object', additionalProperties: { type: 'boolean' } },
+			undefined,
+			false
+		);
+
+		for ( const [ at, key ] of [
+			'constructor',
+			'toString',
+			'__proto__',
+		].entries() ) {
+			await click( button( page, 'Add entry' ) );
+			await type( input( page, at ), key );
+			await choose( select( page, at ), 'true' );
+		}
+
+		const sent = payload( page ) as Record< string, unknown >;
+
+		expect( Object.keys( sent ) ).toEqual( [
+			'constructor',
+			'toString',
+			'__proto__',
+		] );
+		expect( page.textContent ).not.toContain( 'already used' );
+	} );
+
+	test( 'an optional null member is absent until it is chosen', async () => {
+		const page = await show( {
+			type: 'object',
+			properties: { gone: { type: 'null' } },
+		} );
+
+		expect( payload( page ) ).toBeNull();
+		await choose( select( page ), 'null' );
+		expect( payload( page ) ).toEqual( { gone: null } );
+		await choose( select( page ), '' );
+		expect( payload( page ) ).toEqual( {} );
+	} );
+
+	test( 'a required null member is held from the start', async () => {
+		const page = await show( {
+			type: 'object',
+			properties: { gone: { type: 'null' } },
+			required: [ 'gone' ],
+		} );
+
+		expect( payload( page ) ).toEqual( { gone: null } );
+	} );
+
+	test( 'switching the alternative empties the controls of the one left', async () => {
+		const page = await show( { anyOf: [ true, { enum: [ 1 ] }, true ] } );
+		const area = () =>
+			page.querySelector( 'textarea' ) as HTMLTextAreaElement | null;
+
+		await type( area() as HTMLTextAreaElement, '{"a":1}' );
+		await choose( select( page ), '2' );
+		expect( area()?.value ).toBe( '' );
+		expect( payload( page ) ).toBeNull();
+	} );
+
+	test( 'an anyOf that only says what is required draws the object, not alternatives', async () => {
+		const page = await show( {
+			type: 'object',
+			properties: {
+				slug: { type: 'string' },
+				name: { type: 'string' },
+			},
+			required: [ 'slug' ],
+			anyOf: [ { required: [ 'name' ] }, { required: [ 'slug' ] } ],
+		} );
+
+		expect( page.textContent ).toContain( 'slug *' );
+		expect( page.querySelectorAll( 'select' ) ).toHaveLength( 0 );
+		await type( input( page, 0 ), 'editor' );
+		expect( payload( page ) ).toEqual( { slug: 'editor' } );
+	} );
+} );
