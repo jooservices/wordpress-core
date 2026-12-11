@@ -26,6 +26,7 @@ final class WordPressCapabilitiesTest extends TestCase
         RolesState::$ownCapabilities = [3 => ['manage_options' => true]];
         RolesState::$capabilityFilter = null;
         RolesState::$denied = [];
+        RolesState::$superAdmins = [];
     }
 
     public function testARoleHoldsWhatItsMapGrants(): void
@@ -145,6 +146,66 @@ final class WordPressCapabilitiesTest extends TestCase
 
         self::assertSame('filter', $effective['publish_posts'] ?? null);
         self::assertSame('role', $effective['edit_posts'] ?? null);
+    }
+
+    public function testASuperAdministratorWithNoRoleHereStillHoldsWhatTheSiteDefinesAndWordPressGrants(): void
+    {
+        // On a network a super administrator may hold no role on this site at all, and
+        // WordPress still grants it manage_options: has_cap answers it before any map is
+        // read. A list built from the maps would leave out every right it has, and a screen
+        // that asked this list would hide everything from the person who may do everything.
+        RolesState::$roles['administrator'] = [
+            'name' => 'Administrator',
+            'capabilities' => ['manage_options' => true, 'activate_plugins' => true],
+        ];
+        RolesState::$members[9] = [];
+        RolesState::$superAdmins = [9];
+
+        $effective = (new WordPressCapabilities())->effectiveFor(9);
+
+        self::assertSame('filter', $effective['manage_options'] ?? null);
+        self::assertSame('filter', $effective['activate_plugins'] ?? null);
+        self::assertSame('filter', $effective['edit_posts'] ?? null);
+    }
+
+    public function testASuperAdministratorIsStillRefusedWhatWordPressItselfDenies(): void
+    {
+        RolesState::$members[9] = [];
+        RolesState::$superAdmins = [9];
+        RolesState::$denied = ['edit_posts'];
+
+        $effective = (new WordPressCapabilities())->effectiveFor(9);
+
+        self::assertArrayNotHasKey('edit_posts', $effective ?? []);
+    }
+
+    public function testASuperAdministratorOfASiteThatDefinesNoCapabilityHoldsNoneToReport(): void
+    {
+        // Nothing is invented for a super administrator: the names asked about are the
+        // ones the site defines, so a site that defines none, or a role that grants none,
+        // yields nothing to ask about.
+        RolesState::$roles = ['empty' => ['name' => 'Empty', 'capabilities' => []]];
+        RolesState::$members[9] = [];
+        RolesState::$superAdmins = [9];
+        $effective = (new WordPressCapabilities())->effectiveFor(9);
+
+        self::assertSame([], $effective);
+
+        RolesState::$wpRoles = null;
+        RolesState::$roles = [];
+        self::assertSame([], (new WordPressCapabilities())->effectiveFor(9));
+    }
+
+    public function testAUserWhoIsNotASuperAdministratorGainsNothingFromRolesTheyDoNotHold(): void
+    {
+        RolesState::$roles['administrator'] = [
+            'name' => 'Administrator',
+            'capabilities' => ['manage_options' => true],
+        ];
+
+        $effective = (new WordPressCapabilities())->effectiveFor(4);
+
+        self::assertArrayNotHasKey('manage_options', $effective ?? []);
     }
 
     public function testACapabilityAFilterTookAwayIsNotAnswered(): void

@@ -16,16 +16,11 @@ import {
 import { LoadedView } from './LoadedView.tsx';
 import { ProblemNotice } from './ProblemNotice.tsx';
 import { TokenIssueForm } from './TokenIssueForm.tsx';
+import { useAvailability } from './useAvailability.ts';
 
 /** The action of the store this screen uses to take a token back. */
 interface RevokeActions {
 	revokeToken: ( id: number ) => Promise< Outcome< TokenRevokeV1Output > >;
-}
-
-/** What the screen reads from the store: the tokens, and whether the caller may change them. */
-interface Selected {
-	readonly tokens: Loadable< readonly TokenRow[] >;
-	readonly mayManage: boolean;
 }
 
 /**
@@ -33,28 +28,26 @@ interface Selected {
  * state, newest first. A token is issued here, and its value is shown once, in a notice
  * that says so, and never again; it is taken back with a confirmation that names it.
  *
- * The right to issue and to revoke is the one the operations ask for. A caller without it
- * sees the list, which every account may read for its own tokens, and none of the controls.
+ * The right to issue and to revoke is the one each operation asks for, and a control for an
+ * operation the caller may not run is not drawn. A caller without them sees the list, which
+ * every account may read for its own tokens, and none of the controls.
  */
 export function TokensScreen() {
 	const [ issued, setIssued ] = useState< TokenIssueV1Output | null >( null );
 	const [ confirming, setConfirming ] = useState< TokenRow | null >( null );
 	const [ failure, setFailure ] = useState< ProblemView | null >( null );
-	const { tokens, mayManage } = useSelect( ( select ): Selected => {
-		const store = select( STORE_NAME ) as unknown as {
-			getTokens: () => Loadable< readonly TokenRow[] >;
-			getEffective: () => Loadable< unknown >;
-			mayUse: ( policy: string ) => boolean;
-		};
-
-		// The rights are read first so that the answer is there when the screen is drawn.
-		store.getEffective();
-
-		return {
-			tokens: store.getTokens(),
-			mayManage: store.mayUse( 'manage_options' ),
-		};
-	}, [] );
+	const tokens = useSelect(
+		( select ) =>
+			(
+				select( STORE_NAME ) as unknown as {
+					getTokens: () => Loadable< readonly TokenRow[] >;
+				}
+			 ).getTokens(),
+		[]
+	);
+	const { can } = useAvailability();
+	const mayIssue = can( 'token.issue@v1' ).available;
+	const mayRevoke = can( 'token.revoke@v1' ).available;
 	const { revokeToken } = useDispatch(
 		STORE_NAME
 	) as unknown as RevokeActions;
@@ -99,7 +92,7 @@ export function TokensScreen() {
 				</Notice>
 			) }
 
-			{ mayManage && <TokenIssueForm onIssued={ setIssued } /> }
+			{ mayIssue && <TokenIssueForm onIssued={ setIssued } /> }
 
 			{ failure !== null && <ProblemNotice problem={ failure } /> }
 
@@ -148,7 +141,7 @@ export function TokensScreen() {
 												: __( 'Active', 'joos' ) }
 										</td>
 										<td>
-											{ mayManage && ! row.revoked && (
+											{ mayRevoke && ! row.revoked && (
 												<Button
 													variant="secondary"
 													isDestructive

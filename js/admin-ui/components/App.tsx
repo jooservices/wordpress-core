@@ -2,12 +2,20 @@ import { useEffect, useState } from '@wordpress/element';
 import { Card, CardBody, CardHeader, Spinner } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
+import { policyOf } from '../availability.ts';
 import { resolveScreen, visibleScreens } from '../router.ts';
 import { SCREENS, type AppScreen } from '../screens.tsx';
 import { STORE_NAME } from '../store.ts';
 import type { Effective, Loadable } from '../store.ts';
 import type { StatusGetV1Output } from '@jooservices/core-client';
 import { ProblemNotice } from './ProblemNotice.tsx';
+
+/** A read that was never made, for the version of a caller who may not read it. */
+const NOT_READ: Loadable< StatusGetV1Output > = {
+	phase: 'idle',
+	data: null,
+	problem: null,
+};
 
 /** What the shell reads from the store, in one place so a screen never selects twice. */
 interface Selected {
@@ -39,9 +47,15 @@ export function App( {
 			mayUse: ( policy: string ) => boolean;
 		};
 
+		const rights = store.getEffective();
+
 		return {
-			status: store.getStatus(),
-			effective: store.getEffective(),
+			// The version is shown beside the title, and it is read only for a caller who
+			// may read the status: asking for it would be a request the site refuses.
+			status: store.mayUse( policyOf( 'status.get@v1' ) )
+				? store.getStatus()
+				: NOT_READ,
+			effective: rights,
 			mayUse: ( policy ) => store.mayUse( policy ),
 		};
 	}, [] );

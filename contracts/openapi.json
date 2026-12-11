@@ -3106,7 +3106,7 @@
                                             "filter"
                                         ]
                                     },
-                                    "description": "Capability name to where it comes from: a role, a grant on the user itself, or a filter."
+                                    "description": "Capability name to where it comes from: a role, a grant on the user itself, or neither of those, which is a filter or the blanket right of a network super administrator."
                                 }
                             }
                         }

@@ -25,6 +25,15 @@ final class RolesState
 
     public static ?\WP_Roles $wpRoles = null;
 
+    /**
+     * The ids of the super administrators of a multisite network. WordPress grants them
+     * every capability it does not refuse itself, through has_cap and not through any
+     * map, which is why no map of theirs names what they may do.
+     *
+     * @var list<int>
+     */
+    public static array $superAdmins = [];
+
     /** A stand-in for a plugin hooking user_has_cap, or null when none does. */
     public static ?\Closure $capabilityFilter = null;
 

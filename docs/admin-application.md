@@ -18,7 +18,7 @@ One page of wp-admin, **JOOcore**, carries a React application. It is the shell 
 
 A read is shown one way (`components/LoadedView.tsx`): a spinner while it is on its way, the problem document Core answered when it was refused, and the answer when it is in. A refused read therefore never draws an empty screen. The status is read once and shared by the heading and the Status screen, and the modules are read a page at a time with the cursor each page answered until the last, because the screen lists them all; a refusal on a later page discards what was read, since a list that stopped half way would look complete.
 
-Each screen names the capability it reads (`reads`) and the policy it needs (`requires`), and `tests/Unit/Adapter/WordPress/Admin/ScreenPoliciesTest.php` compares the policy with the one the contract of that capability declares. A screen cannot ask for a different right than the API behind it: the test was run against a deliberate mismatch and fails on it.
+Each screen names the capability it reads, and the policy it needs is that capability's from the list described under *What a caller is offered*. A screen cannot ask for a different right than the API behind it: the comparison with the contracts was run against a deliberate mismatch and fails on it.
 
 ### Tokens: a value is shown once, and nowhere else
 
@@ -43,6 +43,25 @@ The path the ticket describes, run in a browser on a disposable site: a token is
 ![The modules screen](evidence/admin-modules-screen.png)
 
 Run on a disposable site with one module forced to fail and the last migration rolled back, both screens in a real browser showed what the two operations answered over REST: `billing` failed with its recorded reason and `orders` active, and `2026120801_module_state_message` pending under `core`, with no console error or warning.
+
+## What a caller is offered
+
+The application keeps one list of the policy each capability it uses asks for (`js/admin-ui/availability.ts`), and `tests/Unit/Adapter/WordPress/Admin/CapabilityPoliciesTest.php` compares it with the contracts (it fails when one policy is changed). A screen derives the right it needs from the capability it reads, so the screens and the controls all rest on that one comparison.
+
+| What | Rule |
+|---|---|
+| A screen | not in the navigation, and not opened by typing its address, when the caller may not run the capability it reads |
+| A control | not drawn when the caller may not run its capability: the issue form needs `token.issue@v1` and a revoke button `token.revoke@v1` |
+| A read | not made: the heading's version is read only by a caller who may read the status, so a caller is never shown a refusal for something the page asked without being asked to |
+| What is missing | listed on the Overview as unavailable to you, each with the code the server would answer and a sentence |
+
+A scoped token is asked about first, as the server asks: a capability outside its scope is `joos.token.out_of_scope` whatever the account behind it may do, and a capability inside it is still refused when the account lacks the right, since a token narrows access and never widens it. The application itself authenticates with the session cookie, which carries no scope, so no path in the interface produces a scoped caller today; the model takes the scope as a parameter and is tested for it at that level (`tests/availability.test.ts`).
+
+A subscriber cannot reach the page at all, so the application's own line of defence is tested directly: `permissions.test.tsx` opens every screen by its address as a caller who holds only `read` and reads back what the site was asked for, which is the rights and the caller's own tokens and nothing else.
+
+In a real browser, as a user who holds `manage_options` but not `activate_plugins`: the navigation has no Modules, `#/modules` falls back to the Overview, the Overview lists `module.list@v1` as unavailable (`joos.forbidden`, "Your account does not hold the right this needs: activate_plugins."), no request to `module/list` was made, and there was no console error. As an administrator the list is absent and every screen opens.
+
+![A user who may manage options but not activate plugins](evidence/admin-permissions-limited-user.png)
 
 ## Who sees it
 

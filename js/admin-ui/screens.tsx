@@ -1,7 +1,9 @@
 import { __ } from '@wordpress/i18n';
 import type { ReactNode } from 'react';
+import { policyOf, type CapabilityKey } from './availability.ts';
 import { AuditScreen } from './components/AuditScreen.tsx';
 import { ModulesScreen } from './components/ModulesScreen.tsx';
+import { OverviewScreen } from './components/OverviewScreen.tsx';
 import { StatusScreen } from './components/StatusScreen.tsx';
 import { TokensScreen } from './components/TokensScreen.tsx';
 import type { Screen } from './router.ts';
@@ -16,58 +18,55 @@ import type { Screen } from './router.ts';
 export interface AppScreen extends Screen {
 	/**
 	 * The capability whose answer the screen shows, or null when it shows none. The policy
-	 * in `requires` is that capability's, and a test of the PHP side compares the two, so
-	 * a screen can never ask for a different right than the API it reads.
+	 * a screen needs is that capability's, taken from the one list the application keeps and
+	 * a test of the PHP side compares with the contracts, so a screen can never ask for a
+	 * different right than the API it reads.
 	 */
-	readonly reads: string | null;
+	readonly reads: CapabilityKey | null;
 	readonly render: () => ReactNode;
 }
 
 /**
+ * One screen, with the right it needs derived from the capability it reads.
+ *
+ * @param id     the path segment that addresses it
+ * @param title  its name in the navigation
+ * @param reads  the capability whose answer it shows, or null when it shows none
+ * @param render what it draws
+ */
+function screen(
+	id: string,
+	title: string,
+	reads: CapabilityKey | null,
+	render: () => ReactNode
+): AppScreen {
+	return {
+		id,
+		title,
+		requires: reads === null ? null : policyOf( reads ),
+		reads,
+		render,
+	};
+}
+
+/**
  * The screens of the application. The first needs nothing and is where every caller
- * lands. The runner screen is added here by its own ticket, with the policy its data needs.
+ * lands. The runner screen is added here by its own ticket.
  */
 export const SCREENS: readonly AppScreen[] = [
-	{
-		id: 'overview',
-		title: __( 'Overview', 'joos' ),
-		requires: null,
-		reads: null,
-		render: () => (
-			<p>
-				{ __(
-					'JOOservices Core is running. Choose a screen to look closer.',
-					'joos'
-				) }
-			</p>
-		),
-	},
-	{
-		id: 'status',
-		title: __( 'Status', 'joos' ),
-		requires: 'manage_options',
-		reads: 'status.get@v1',
-		render: () => <StatusScreen />,
-	},
-	{
-		id: 'modules',
-		title: __( 'Modules', 'joos' ),
-		requires: 'activate_plugins',
-		reads: 'module.list@v1',
-		render: () => <ModulesScreen />,
-	},
-	{
-		id: 'audit',
-		title: __( 'Audit', 'joos' ),
-		requires: 'manage_options',
-		reads: 'audit.list@v1',
-		render: () => <AuditScreen />,
-	},
-	{
-		id: 'tokens',
-		title: __( 'Tokens', 'joos' ),
-		requires: 'read',
-		reads: 'token.list@v1',
-		render: () => <TokensScreen />,
-	},
+	screen( 'overview', __( 'Overview', 'joos' ), null, () => (
+		<OverviewScreen />
+	) ),
+	screen( 'status', __( 'Status', 'joos' ), 'status.get@v1', () => (
+		<StatusScreen />
+	) ),
+	screen( 'modules', __( 'Modules', 'joos' ), 'module.list@v1', () => (
+		<ModulesScreen />
+	) ),
+	screen( 'audit', __( 'Audit', 'joos' ), 'audit.list@v1', () => (
+		<AuditScreen />
+	) ),
+	screen( 'tokens', __( 'Tokens', 'joos' ), 'token.list@v1', () => (
+		<TokensScreen />
+	) ),
 ];
