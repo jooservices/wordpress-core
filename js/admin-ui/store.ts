@@ -10,6 +10,7 @@
 import { createReduxStore } from '@wordpress/data';
 import type {
 	AuditListV1Output,
+	CapabilityListV1Output,
 	CoreClient,
 	ModuleListV1Output,
 	StatusGetV1Output,
@@ -44,6 +45,9 @@ export type TokenRow = TokenListV1Output[ 'items' ][ number ];
 
 /** One row of the audit trail. */
 export type AuditRow = AuditListV1Output[ 'items' ][ number ];
+
+/** One registered capability as the list answers it, with the schema of its input. */
+export type CapabilityRow = CapabilityListV1Output[ 'items' ][ number ];
 
 /** What narrows the trail: each member that holds something, and nothing else. */
 export interface AuditFilters {
@@ -99,7 +103,7 @@ interface State {
 	readonly effective: Loadable< Effective >;
 	readonly modules: Loadable< readonly ModuleRow[] >;
 	readonly tokens: Loadable< readonly TokenRow[] >;
-	readonly capabilities: Loadable< readonly string[] >;
+	readonly capabilities: Loadable< readonly CapabilityRow[] >;
 	readonly audit: AuditState;
 }
 
@@ -386,9 +390,9 @@ export function createAdminStore( client: AdminApi ) {
 				state.effective,
 			getTokens: ( state: State ): Loadable< readonly TokenRow[] > =>
 				state.tokens,
-			getCapabilityKeys: (
+			getCapabilities: (
 				state: State
-			): Loadable< readonly string[] > => state.capabilities,
+			): Loadable< readonly CapabilityRow[] > => state.capabilities,
 			getAudit: ( state: State ): AuditState => state.audit,
 			// Until the answer is in, the caller may use nothing: a control offered too
 			// early is a request the site may refuse.
@@ -495,19 +499,17 @@ export function createAdminStore( client: AdminApi ) {
 				() =>
 				async ( { dispatch }: { dispatch: Dispatch } ) =>
 					reloadTokens( dispatch ),
-			getCapabilityKeys:
+			getCapabilities:
 				() =>
 				async ( { dispatch }: { dispatch: Dispatch } ) =>
 					load( dispatch, 'capabilities', async () =>
-						(
-							await everyPage( ( cursor ) =>
+						[
+							...( await everyPage( ( cursor ) =>
 								client.capabilityListV1(
 									pageOf( CAPABILITY_PAGE, cursor )
 								)
-							)
-						)
-							.map( ( capability ) => capability.key )
-							.sort()
+							) ),
+						].sort( ( a, b ) => ( a.key < b.key ? -1 : 1 ) )
 					),
 			// The first time a screen asks, the newest rows are loaded. A search that was
 			// made before then stands: the screen asked for its answer, not for another.

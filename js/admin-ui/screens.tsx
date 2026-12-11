@@ -4,6 +4,7 @@ import { policyOf, type CapabilityKey } from './availability.ts';
 import { AuditScreen } from './components/AuditScreen.tsx';
 import { ModulesScreen } from './components/ModulesScreen.tsx';
 import { OverviewScreen } from './components/OverviewScreen.tsx';
+import { RunnerScreen } from './components/RunnerScreen.tsx';
 import { StatusScreen } from './components/StatusScreen.tsx';
 import { TokensScreen } from './components/TokensScreen.tsx';
 import type { Screen } from './router.ts';
@@ -51,7 +52,7 @@ function screen(
 
 /**
  * The screens of the application. The first needs nothing and is where every caller
- * lands. The runner screen is added here by its own ticket.
+ * lands.
  */
 export const SCREENS: readonly AppScreen[] = [
 	screen( 'overview', __( 'Overview', 'joos' ), null, () => (
@@ -68,5 +69,8 @@ export const SCREENS: readonly AppScreen[] = [
 	) ),
 	screen( 'tokens', __( 'Tokens', 'joos' ), 'token.list@v1', () => (
 		<TokensScreen />
+	) ),
+	screen( 'runner', __( 'Runner', 'joos' ), 'capability.list@v1', () => (
+		<RunnerScreen />
 	) ),
 ];

@@ -56,11 +56,11 @@ export async function settle(): Promise< void > {
  * @param text  what to type
  */
 export async function type(
-	field: HTMLInputElement,
+	field: HTMLInputElement | HTMLTextAreaElement,
 	text: string
 ): Promise< void > {
 	const setter = Object.getOwnPropertyDescriptor(
-		HTMLInputElement.prototype,
+		Object.getPrototypeOf( field ),
 		'value'
 	)?.set;
 
@@ -80,4 +80,25 @@ export async function click( element: Element | null ): Promise< void > {
 		( element as HTMLElement | null )?.click();
 	} );
 	await settle();
+}
+
+/**
+ * Picks an option of a select the way a person does, so a controlled select hears it.
+ *
+ * @param field  the select
+ * @param option the value of the option to pick
+ */
+export async function choose(
+	field: HTMLSelectElement,
+	option: string
+): Promise< void > {
+	const setter = Object.getOwnPropertyDescriptor(
+		HTMLSelectElement.prototype,
+		'value'
+	)?.set;
+
+	await act( async () => {
+		setter?.call( field, option );
+		field.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+	} );
 }

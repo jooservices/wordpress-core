@@ -15,6 +15,7 @@ One page of wp-admin, **JOOcore**, carries a React application. It is the shell 
 | Modules | `module.list@v1` | `activate_plugins` | every module with its version and state, and for a failed module the reason the lifecycle recorded |
 | Audit | `audit.list@v1` | `manage_options` | the trail newest first, filtered by actor, capability and request id (which combine), a page at a time with the cursor each page answered, and the recorded context of a row on request |
 | Tokens | `token.list@v1` | `read` | every token with its label, scope, last use, expiry and state; issuing one, which needs `manage_options`; revoking one, which asks for a confirmation that names it |
+| Runner | `capability.list@v1` | `manage_options` | a picker of every registered capability, the form of the one chosen drawn from its `input_schema`, and the payload that form holds, as the request would carry it. Nothing is sent from this screen yet |
 
 A read is shown one way (`components/LoadedView.tsx`): a spinner while it is on its way, the problem document Core answered when it was refused, and the answer when it is in. A refused read therefore never draws an empty screen. The status is read once and shared by the heading and the Status screen, and the modules are read a page at a time with the cursor each page answered until the last, because the screen lists them all; a refusal on a later page discards what was read, since a list that stopped half way would look complete.
 
@@ -43,6 +44,26 @@ The path the ticket describes, run in a browser on a disposable site: a token is
 ![The modules screen](evidence/admin-modules-screen.png)
 
 Run on a disposable site with one module forced to fail and the last migration rolled back, both screens in a real browser showed what the two operations answered over REST: `billing` failed with its recorded reason and `orders` active, and `2026120801_module_state_message` pending under `core`, with no console error or warning.
+
+## The form drawn from a schema
+
+The Runner draws no hand-written form: `js/admin-ui/form/schema.ts` classifies a capability's input schema into a field kind, and `components/form/` draws one field per kind. A new capability therefore needs no screen of its own.
+
+| Schema | Field |
+|---|---|
+| `type: string`, with `maxLength` | text |
+| `integer`, `number` | text that must parse, with "Enter a whole number." / "Enter a number." beside it when it does not |
+| `boolean` | not set, yes or no |
+| `enum` | the options, told apart by position so a number and its string stay different |
+| `type: object` with properties, or `additionalProperties: false` | a group with a field per member; required members are marked and an unset member is left out of the payload |
+| `type: object` with `additionalProperties` open | a map: rows of a key and a value, an empty key skipped and a repeated key flagged |
+| `type: array` | items that can be added, moved up or down, and removed, within `minItems` and `maxItems`; an item nobody filled in is sent as `null` |
+| `anyOf`, or a `type` list | a choice of alternative, then the field of the one chosen; changing it empties the value |
+| `true`, or a schema with no type | JSON, which says when it cannot be read |
+
+An optional member nobody filled in is absent from the payload, never `null` or an empty string, because sending what the person did not enter would say something they did not. A required one that was emptied is sent as the empty list or object. The schemas of `settings.set`, `meta.set` and `schedule.create` are exercised in `form-fields.test.tsx`, and the page was driven in a real browser against all 35 registered capabilities, choosing four of them: no console error or warning.
+
+![The Runner with settings.set chosen: a key, a JSON value and the payload they make](evidence/admin-runner-form.png)
 
 ## What a caller is offered
 
