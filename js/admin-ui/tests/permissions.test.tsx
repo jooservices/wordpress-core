@@ -60,6 +60,7 @@ describe( 'what the application offers a caller', () => {
 			'Modules',
 			'Audit',
 			'Tokens',
+			'Runner',
 		] );
 		expect( text() ).not.toContain( 'Unavailable to you' );
 	} );
@@ -79,6 +80,7 @@ describe( 'what the application offers a caller', () => {
 			'Status',
 			'Audit',
 			'Tokens',
+			'Runner',
 		] );
 		const items = [
 			...drawn.container.querySelectorAll( '.joos-core-unavailable li' ),

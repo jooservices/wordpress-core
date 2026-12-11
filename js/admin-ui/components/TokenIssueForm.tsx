@@ -7,7 +7,12 @@ import type {
 	TokenIssueV1Output,
 } from '@jooservices/core-client';
 import type { ProblemView } from '../problem.ts';
-import { STORE_NAME, type Loadable, type Outcome } from '../store.ts';
+import {
+	STORE_NAME,
+	type CapabilityRow,
+	type Loadable,
+	type Outcome,
+} from '../store.ts';
 import { LoadedView } from './LoadedView.tsx';
 import { ProblemNotice } from './ProblemNotice.tsx';
 
@@ -50,9 +55,9 @@ export function TokenIssueForm( {
 		( select ) =>
 			(
 				select( STORE_NAME ) as unknown as {
-					getCapabilityKeys: () => Loadable< readonly string[] >;
+					getCapabilities: () => Loadable< readonly CapabilityRow[] >;
 				}
-			 ).getCapabilityKeys(),
+			 ).getCapabilities(),
 		[]
 	);
 	const { issueToken } = useDispatch( STORE_NAME ) as unknown as IssueActions;
@@ -108,7 +113,7 @@ export function TokenIssueForm( {
 						<legend>
 							{ __( 'What the token may run', 'joos' ) }
 						</legend>
-						{ available.map( ( key ) => (
+						{ available.map( ( { key } ) => (
 							<CheckboxControl
 								__nextHasNoMarginBottom
 								key={ key }

@@ -13,13 +13,14 @@ describe( 'the screens the application ships', () => {
 		drawn = null;
 	} );
 
-	test( 'are the overview every caller lands on, then status, modules, audit and tokens', () => {
+	test( 'are the overview every caller lands on, then status, modules, audit, tokens and the runner', () => {
 		expect( SCREENS.map( ( screen ) => screen.id ) ).toEqual( [
 			'overview',
 			'status',
 			'modules',
 			'audit',
 			'tokens',
+			'runner',
 		] );
 		// The first needs nothing, because it is where a caller with no other right lands.
 		expect( SCREENS[ 0 ]?.requires ).toBeNull();
@@ -38,6 +39,7 @@ describe( 'the screens the application ships', () => {
 			[ 'modules', 'activate_plugins', 'module.list@v1' ],
 			[ 'audit', 'manage_options', 'audit.list@v1' ],
 			[ 'tokens', 'read', 'token.list@v1' ],
+			[ 'runner', 'manage_options', 'capability.list@v1' ],
 		] );
 	} );
 
@@ -47,6 +49,7 @@ describe( 'the screens the application ships', () => {
 		[ 'modules', 'No module is installed.' ],
 		[ 'audit', 'No row matches.' ],
 		[ 'tokens', 'No token has been issued.' ],
+		[ 'runner', 'Capability' ],
 	] )( 'the %s screen draws what it is for', async ( id, text ) => {
 		const screen = SCREENS.find( ( one ) => one.id === id );
 

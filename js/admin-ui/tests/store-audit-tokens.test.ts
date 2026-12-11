@@ -82,7 +82,7 @@ describe( 'the tokens read', () => {
 } );
 
 describe( 'the capabilities a token may be scoped to', () => {
-	test( 'are the keys of every registered capability, in key order', async () => {
+	test( 'are every registered capability, in key order', async () => {
 		const { registry, store } = open(
 			api( {
 				capabilityListV1: async () =>
@@ -96,10 +96,13 @@ describe( 'the capabilities a token may be scoped to', () => {
 			} )
 		);
 
-		const keys = await registry.resolveSelect( store ).getCapabilityKeys();
+		const keys = await registry.resolveSelect( store ).getCapabilities();
 
 		expect( keys.phase ).toBe( 'ready' );
-		expect( keys.data ).toEqual( [ 'audit.list@v1', 'settings.get@v1' ] );
+		expect( keys.data?.map( ( one ) => one.key ) ).toEqual( [
+			'audit.list@v1',
+			'settings.get@v1',
+		] );
 	} );
 
 	test( 'are read a page at a time up to the last', async () => {
@@ -118,9 +121,12 @@ describe( 'the capabilities a token may be scoped to', () => {
 			} )
 		);
 
-		const keys = await registry.resolveSelect( store ).getCapabilityKeys();
+		const keys = await registry.resolveSelect( store ).getCapabilities();
 
-		expect( keys.data ).toEqual( [ 'a.get@v1', 'b.get@v1' ] );
+		expect( keys.data?.map( ( one ) => one.key ) ).toEqual( [
+			'a.get@v1',
+			'b.get@v1',
+		] );
 		expect( asked ).toEqual( [
 			{ pageSize: 50 },
 			{ pageSize: 50, cursor: 'c1' },
