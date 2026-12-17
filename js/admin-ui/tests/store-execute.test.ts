@@ -274,6 +274,98 @@ describe( 'what the screens hold while a write refreshes it', () => {
 		} );
 	} );
 
+	test( 'an answer that arrives after a newer read began does not replace what that one found', async () => {
+		const finish: Array< ( items: unknown[] ) => void > = [];
+		const { registry, store } = registryWith(
+			api( {
+				execute: async () => ( {} ),
+				tokenListV1: () =>
+					new Promise( ( resolve ) => {
+						finish.push( ( items ) =>
+							resolve( { items, next: null } as never )
+						);
+					} ),
+			} )
+		);
+		const run = () =>
+			(
+				registry.dispatch( store ) as unknown as {
+					execute: ( call: unknown ) => Promise< unknown >;
+				}
+			 ).execute( { key: 'token.issue@v1', input: {}, write: true } );
+
+		const first = run();
+		await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+		const second = run();
+		await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+
+		// The later read answers first, then the earlier one arrives.
+		finish[ 1 ]?.( [ { id: 2 } ] );
+		await second;
+		finish[ 0 ]?.( [ { id: 1 } ] );
+		await first;
+
+		expect( registry.select( store ).getTokens().data ).toEqual( [
+			{ id: 2 },
+		] );
+	} );
+
+	test.each( [ 'answers', 'is refused' ] )(
+		'the first read of the tokens, when a newer one began before it %s, does not replace what the newer read found',
+		async ( outcome ) => {
+			const pending: Array< {
+				resolve: ( items: unknown[] ) => void;
+				reject: ( failure: unknown ) => void;
+			} > = [];
+			const { registry, store } = registryWith(
+				api( {
+					execute: async () => ( {} ),
+					tokenListV1: () =>
+						new Promise( ( resolve, reject ) => {
+							pending.push( {
+								resolve: ( items ) =>
+									resolve( {
+										items,
+										next: null,
+									} as never ),
+								reject,
+							} );
+						} ),
+				} )
+			);
+
+			// The screen asks for the tokens, and while that waits a write refreshes them.
+			registry.select( store ).getTokens();
+			await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+			const write = (
+				registry.dispatch( store ) as unknown as {
+					execute: ( call: unknown ) => Promise< unknown >;
+				}
+			 ).execute( { key: 'token.issue@v1', input: {}, write: true } );
+			await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+
+			pending[ 1 ]?.resolve( [ { id: 2 } ] );
+			await write;
+
+			if ( outcome === 'answers' ) {
+				pending[ 0 ]?.resolve( [ { id: 1 } ] );
+			} else {
+				pending[ 0 ]?.reject(
+					new CoreError( forbidden, 403, 'req-1' )
+				);
+			}
+
+			await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+
+			expect( registry.select( store ).getTokens().data ).toEqual( [
+				{ id: 2 },
+			] );
+			expect( registry.select( store ).getTokens().phase ).toBe(
+				'ready'
+			);
+		}
+	);
+
 	test( 'a refresh that fails leaves what was held', async () => {
 		let fail = false;
 		const { registry, store } = registryWith(

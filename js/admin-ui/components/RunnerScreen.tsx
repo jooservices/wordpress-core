@@ -168,12 +168,25 @@ function CapabilityForm( {
 		setConfirming( null );
 		setRunning( true );
 
+		// The two phases are different requests, and the server holds a key to the input it
+		// first saw, so the dry run is sent under a key of its own: the person's key with a
+		// suffix, stable for a retry of the dry run and never the key of the real call.
+		const key =
+			dryRun && idempotencyKey !== ''
+				? `${ idempotencyKey }:dry-run`
+				: idempotencyKey;
+		// A dry run in progress is not approval of anything: what an earlier one said does
+		// not stand while a new one is asked, whatever the new one says.
+		if ( dryRun ) {
+			setDryRunFor( null );
+		}
+
 		const sent = await sendIfAcceptable( judge, sending( dryRun ), () =>
 			execute( {
 				key: capability.key,
 				input: sending( dryRun ),
 				ifMatch,
-				idempotencyKey,
+				idempotencyKey: key,
 				write: risk.write,
 			} )
 		);
@@ -186,13 +199,14 @@ function CapabilityForm( {
 				form: formText,
 				dryRun,
 				ifMatch,
-				idempotencyKey,
+				idempotencyKey: key,
 			} );
-			// A dry run that was refused, or that never got an answer, is no reason to offer
-			// the real call: what it would do is not known.
-			setDryRunFor(
-				dryRun && sent.answer.outcome.ok ? formText : dryRunFor
-			);
+			// Only a dry run that was answered approves the real call, and only for the form
+			// it was made for.
+			if ( dryRun && sent.answer.outcome.ok ) {
+				setDryRunFor( formText );
+			}
+
 			onExecuted( sent.answer );
 		}
 	};
@@ -315,7 +329,7 @@ function CapabilityForm( {
 					{ __( 'Execute…', 'joos' ) }
 				</Button>
 			) }
-			{ confirmOpen && (
+			{ confirmOpen && availability.available && (
 				<ConfirmCall
 					capability={ capability.key }
 					payload={ JSON.stringify( sending( false ), null, 2 ) }

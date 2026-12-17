@@ -1,3 +1,4 @@
+import { useEffect, useRef } from '@wordpress/element';
 import { Button } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 
@@ -5,6 +6,10 @@ import { __, sprintf } from '@wordpress/i18n';
  * The question asked before a write is made: which capability, with what payload, and what
  * it will change. The payload shown is the one that will be sent, as the request carries
  * it, so what is confirmed is what happens.
+ *
+ * Focus moves into the question when it opens, so a keyboard or a screen reader lands on it
+ * and not on the button that opened it, and goes back to what had it when the question
+ * closes, so the person is not left at the top of the page.
  *
  * @param props
  * @param props.capability the key of the capability about to run
@@ -29,6 +34,16 @@ export function ConfirmCall( {
 	onConfirm: () => void;
 	onCancel: () => void;
 } ) {
+	const section = useRef< HTMLElement >( null );
+
+	useEffect( () => {
+		const own = section.current as HTMLElement;
+		const before = own.ownerDocument.activeElement as HTMLElement;
+		own.focus();
+
+		return () => before.focus();
+	}, [] );
+
 	const heading = sprintf(
 		/* translators: %s: the key of a capability. */
 		__( 'Run %s?', 'joos' ),
@@ -37,6 +52,8 @@ export function ConfirmCall( {
 
 	return (
 		<section
+			ref={ section }
+			tabIndex={ -1 }
 			className="joos-core-confirm"
 			role="alertdialog"
 			aria-label={ heading }
