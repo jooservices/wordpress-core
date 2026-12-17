@@ -289,6 +289,30 @@ async function load< T >(
 }
 
 /**
+ * Reads again something a screen already holds, without taking it away while it is read.
+ * `load` marks a read as loading, which is right for the first read and wrong for this one:
+ * the shell shows a spinner in place of the application while the caller's rights load, so
+ * reading them again that way would remove the screen the person is working in. What is
+ * held stays until the answer replaces it, and an answer that does not come leaves it as it
+ * was.
+ *
+ * @param dispatch where to record it
+ * @param key      which read this is
+ * @param read     the call
+ */
+async function refresh< T >(
+	dispatch: Dispatch,
+	key: Key,
+	read: () => Promise< T >
+): Promise< void > {
+	try {
+		dispatch( { type: 'LOADED', key, data: await read() } );
+	} catch {
+		// The screens keep what they held; the result of the call that asked is not theirs.
+	}
+}
+
+/**
  * Every item of a list, read a page at a time with the cursor each page answered. A screen
  * that lists everything reads everything, and a cursor is opaque: it is only ever handed
  * back as it was given.
@@ -524,12 +548,18 @@ export function createAdminStore( client: AdminApi ) {
 					}
 
 					// A write may have changed what the tokens screen and the caller's rights
-					// hold, which were read once and kept. They are read again, and a read
-					// that fails is recorded where it belongs and does not touch the result.
+					// hold, which were read once and kept. They are read again behind the screen,
+					// and a read that fails leaves what was held and does not touch the result.
 					if ( call.write && outcome.ok ) {
 						await Promise.all( [
-							reloadTokens( dispatch ),
-							load(
+							refresh( dispatch, 'tokens', () =>
+								everyPage( ( cursor ) =>
+									client.tokenListV1(
+										pageOf( LIST_PAGE, cursor )
+									)
+								)
+							),
+							refresh(
 								dispatch,
 								'effective',
 								async () =>

@@ -1,6 +1,7 @@
 import { useSelect } from '@wordpress/data';
 import {
 	availability,
+	availabilityFor,
 	unavailable,
 	type Availability,
 	type CapabilityKey,
@@ -12,6 +13,8 @@ import { STORE_NAME } from '../store.ts';
 export interface Rights {
 	/** Whether, and if not why, the caller may run a capability. */
 	readonly can: ( key: CapabilityKey ) => Availability;
+	/** The same for any capability whose contract declares its policy. */
+	readonly canRun: ( key: string, policy: string ) => Availability;
 	/** Every capability the application uses that the caller may not run. */
 	readonly unavailable: readonly UnavailableCapability[];
 }
@@ -38,6 +41,7 @@ export function useAvailability(): Rights {
 
 	return {
 		can: ( key ) => availability( key, mayUse, null ),
+		canRun: ( key, policy ) => availabilityFor( key, policy, mayUse, null ),
 		unavailable: unavailable( mayUse, null ),
 	};
 }

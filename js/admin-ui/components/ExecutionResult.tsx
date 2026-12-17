@@ -10,6 +10,7 @@ import { ProblemNotice } from './ProblemNotice.tsx';
  *
  * @param props
  * @param props.execution           what the call came to
+ * @param props.title
  * @param props.sent                the headers that rode beside the input, shown so the answer is
  *                                  read against what was asked
  * @param props.sent.ifMatch
@@ -17,14 +18,16 @@ import { ProblemNotice } from './ProblemNotice.tsx';
  */
 export function ExecutionResult( {
 	execution,
+	title,
 	sent,
 }: {
 	execution: Execution;
+	title: string;
 	sent: { ifMatch: string; idempotencyKey: string };
 } ) {
 	return (
 		<section className="joos-core-result">
-			<h3>{ __( 'Result', 'joos' ) }</h3>
+			<h3>{ title }</h3>
 			<dl aria-live="polite">
 				<dt>{ __( 'Status', 'joos' ) }</dt>
 				<dd className="joos-core-result__status">
