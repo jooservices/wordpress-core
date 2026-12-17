@@ -197,4 +197,36 @@ describe( 'the runner screen', () => {
 			)
 		).toEqual( [ '/a', '/b' ] );
 	} );
+
+	test( 'says so when the payload could not be checked, and does not call it accepted', async () => {
+		drawn = await drawWithStore(
+			api( {
+				capabilityListV1: async () =>
+					( {
+						items: [
+							{
+								key: 'odd.schema@v1',
+								paginated: false,
+								input_schema: { type: 'not-a-type' },
+							},
+						],
+						next: null,
+					} ) as never,
+			} ),
+			<RunnerScreen />
+		);
+		const page = drawn.container;
+
+		await choose(
+			page.querySelector( 'select' ) as HTMLSelectElement,
+			'odd.schema@v1'
+		);
+
+		expect( page.textContent ).toContain(
+			'This page could not check the payload.'
+		);
+		expect( page.textContent ).not.toContain(
+			'Core would accept this payload.'
+		);
+	} );
 } );

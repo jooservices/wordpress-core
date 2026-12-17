@@ -15,24 +15,24 @@ const judge = compileJudge(
 describe( 'the bridge between a form and the server', () => {
 	test( 'a payload the validator accepts is acceptable', () => {
 		expect( verdictOf( judge, { slug: 'editor' } ) ).toEqual( {
-			acceptable: true,
+			kind: 'accepted',
 		} );
 	} );
 
 	test( 'a payload it refuses is not, and says where', () => {
 		const verdict = verdictOf( judge, { slug: '' } );
 
-		expect( verdict.acceptable ).toBe( false );
+		expect( verdict.kind ).toBe( 'refused' );
 		expect(
-			verdict.acceptable
-				? []
-				: verdict.violations.map( ( v ) => v.pointer )
+			verdict.kind === 'refused'
+				? verdict.violations.map( ( v ) => v.pointer )
+				: []
 		).toEqual( [ '/slug' ] );
 	} );
 
-	test( 'with no validator there is no verdict against a payload: the server decides', () => {
+	test( 'with no validator the payload is unchecked, which is not accepted', () => {
 		expect( verdictOf( null, { anything: 1 } ) ).toEqual( {
-			acceptable: true,
+			kind: 'unchecked',
 		} );
 	} );
 

@@ -39,10 +39,13 @@ function token( name: string ): string {
 
 /**
  * A value as the server sees it after decoding the request body. PHP reads a JSON object
- * as an array, so an empty object and an empty list arrive as the same empty array, and
- * the schema library then judges it as a list. The browser takes the same view of every
- * empty object, so it refuses and accepts what the server does, including that an empty
- * object satisfies a list and not an object.
+ * as an array, and an array whose keys are 0, 1, 2 and so on is a list, so the schema
+ * library judges such an object as a list. The empty object is the first case of that, and
+ * an object whose keys are "0" to "n-1" is the rest. The browser takes the same view, so
+ * it refuses and accepts what the server does, including that such an object satisfies a
+ * list and not an object. A script object enumerates integer keys in ascending order
+ * whatever order they were written in, so `{"1":…,"0":…}`, which PHP keeps as an object, is
+ * read as a list here: the one case the browser cannot tell apart.
  *
  * @param value a decoded JSON value
  */
@@ -57,8 +60,10 @@ function asDecoded( value: unknown ): unknown {
 
 	const entries = Object.entries( value );
 
-	return entries.length === 0
-		? []
+	return entries.every(
+		( [ name ], position ) => name === String( position )
+	)
+		? entries.map( ( [ , member ] ) => asDecoded( member ) )
 		: Object.fromEntries(
 				entries.map( ( [ name, member ] ) => [
 					name,

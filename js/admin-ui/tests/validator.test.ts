@@ -82,6 +82,11 @@ describe( 'the browser validator', () => {
 		expect( pointers( list, { args: {} } ) ).toEqual( [] );
 		expect( pointers( list, { map: {} } ) ).toEqual( [ '/map' ] );
 		expect( pointers( { type: 'object' }, [] ) ).toEqual( [] );
+		expect(
+			pointers( { type: 'object' }, { '0': 'a', '1': 'b' } )
+		).toEqual( [ '' ] );
+		expect( pointers( list, { args: { '0': 'a' } } ) ).toEqual( [] );
+		expect( pointers( list, { map: { '1': 'a' } } ) ).toEqual( [] );
 		expect( pointers( { type: 'array' }, { a: { b: [ {} ] } } ) ).toEqual( [
 			'',
 		] );

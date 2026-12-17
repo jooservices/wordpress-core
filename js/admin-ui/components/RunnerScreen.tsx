@@ -42,9 +42,7 @@ function CapabilityForm( { capability }: { capability: CapabilityRow } ) {
 			<pre className="joos-core-payload">
 				{ JSON.stringify( payload, null, 2 ) }
 			</pre>
-			<ViolationList
-				violations={ verdict.acceptable ? [] : verdict.violations }
-			/>
+			<ViolationList verdict={ verdict } />
 		</>
 	);
 }

@@ -1,6 +1,6 @@
 /**
- * The line between a form and the server: a payload goes through it, and only one the
- * validator accepts is sent.
+ * The line between a form and the server: a payload goes through it, and one the
+ * validator refuses is not sent.
  *
  * A refusal here is the server's own refusal, reached without the round trip, at the same
  * pointers. When the validator could not be built there is no verdict to give, and the
@@ -10,10 +10,15 @@
 
 import type { Judge, Violation } from './validator.ts';
 
-/** Whether a payload may be sent, and when it may not, where it is refused. */
+/**
+ * What the validator says of a payload: that the server would accept it, that it would
+ * refuse it and where, or nothing at all because no validator could be built. The last is
+ * not the first: a payload nobody checked is not one the server was found to accept.
+ */
 export type Verdict =
-	| { readonly acceptable: true }
-	| { readonly acceptable: false; readonly violations: readonly Violation[] };
+	| { readonly kind: 'accepted' }
+	| { readonly kind: 'refused'; readonly violations: readonly Violation[] }
+	| { readonly kind: 'unchecked' };
 
 /** What came of asking to send: the answer, or the places the payload was refused. */
 export type Sent< T > =
@@ -27,15 +32,19 @@ export type Sent< T > =
  * @param payload what the form holds
  */
 export function verdictOf( judge: Judge | null, payload: unknown ): Verdict {
-	const violations = judge === null ? [] : judge( payload );
+	if ( judge === null ) {
+		return { kind: 'unchecked' };
+	}
+
+	const violations = judge( payload );
 
 	return violations.length === 0
-		? { acceptable: true }
-		: { acceptable: false, violations };
+		? { kind: 'accepted' }
+		: { kind: 'refused', violations };
 }
 
 /**
- * Sends a payload only when the validator accepts it.
+ * Sends a payload unless the validator refuses it.
  *
  * @param judge   the compiled schema of the capability, or null when none could be built
  * @param payload what the form holds
@@ -48,7 +57,7 @@ export async function sendIfAcceptable< T >(
 ): Promise< Sent< T > > {
 	const verdict = verdictOf( judge, payload );
 
-	if ( ! verdict.acceptable ) {
+	if ( verdict.kind === 'refused' ) {
 		return { sent: false, violations: verdict.violations };
 	}
 

@@ -1,26 +1,35 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
-import type { Violation } from '../validation/validator.ts';
+import type { Verdict } from '../validation/bridge.ts';
 
 /**
- * Where a payload would be refused, each place by the pointer the server reports for it,
- * so a message here means what the same message from the server means. Nothing is drawn
- * for a payload that is acceptable.
+ * What the validator says of the payload: where Core would refuse it, each place by the
+ * pointer Core reports for it so a message here means what the same message from the
+ * server means, or that Core would accept it, or that this page could not check it.
  *
  * @param props
- * @param props.violations the refused places
+ * @param props.verdict what the validator said
  */
-export function ViolationList( {
-	violations,
-}: {
-	violations: readonly Violation[];
-} ) {
-	if ( violations.length === 0 ) {
+export function ViolationList( { verdict }: { verdict: Verdict } ) {
+	if ( verdict.kind === 'unchecked' ) {
+		return (
+			<p className="joos-core-unchecked">
+				{ __(
+					'This page could not check the payload. Core will when it is sent.',
+					'joos'
+				) }
+			</p>
+		);
+	}
+
+	if ( verdict.kind === 'accepted' ) {
 		return (
 			<p className="joos-core-acceptable">
 				{ __( 'Core would accept this payload.', 'joos' ) }
 			</p>
 		);
 	}
+
+	const { violations } = verdict;
 
 	return (
 		<div className="joos-core-violations" role="status">

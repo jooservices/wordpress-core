@@ -381,7 +381,8 @@ final class ValidationParity
     {
         $variants = [
             null, true, false, '', ' ', 'a', "a\n", "\n", 0, 1, -1, 1.5, 1.0, [], new stdClass(), ['x'],
-            (object) ['x' => 1], str_repeat('a', 300),
+            (object) ['x' => 1], (object) ['0' => 'a'], (object) ['0' => 'a', '1' => 'b'],
+            str_repeat('a', 300),
         ];
 
         if (!$node instanceof stdClass) {

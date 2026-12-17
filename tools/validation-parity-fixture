@@ -48,7 +48,11 @@ if (in_array('--write', $argv, true)) {
         exit(1);
     }
 
-    file_put_contents($target, $json);
+    if (file_put_contents($target, $json) === false) {
+        fwrite(STDERR, "validation-parity-fixture: cannot write the fixture.\n");
+        exit(1);
+    }
+
     $cases = array_sum(array_map(static fn (array $entry): int => count($entry['cases']), $fixture));
     printf("validation-parity-fixture: wrote %s (%d capabilities, %d cases)\n", $target, count($fixture), $cases);
     exit(0);
