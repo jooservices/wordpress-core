@@ -546,4 +546,88 @@ describe( 'executing from the runner', () => {
 
 		expect( document.querySelector( '.joos-core-audit-row' ) ).toBeNull();
 	} );
+
+	test( 'generates an idempotency key where crypto.randomUUID does not exist, with the two fields of a version 4 UUID', async () => {
+		const original = globalThis.crypto.randomUUID;
+		Object.defineProperty( globalThis.crypto, 'randomUUID', {
+			value: undefined,
+			configurable: true,
+		} );
+
+		try {
+			drawn = await drawWithStore(
+				client( [], async () => ( {} ) ),
+				<RunnerScreen />
+			);
+			const page = drawn.container;
+
+			await choose(
+				page.querySelector( 'select' ) as HTMLSelectElement,
+				'settings.set@v1'
+			);
+			await click( button( page, 'Generate a key' ) );
+			const generated = (
+				page.querySelectorAll(
+					'.joos-core-request-headers input'
+				)[ 1 ] as HTMLInputElement
+			 ).value;
+
+			expect( generated ).toMatch(
+				/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+			);
+		} finally {
+			Object.defineProperty( globalThis.crypto, 'randomUUID', {
+				value: original,
+				configurable: true,
+			} );
+		}
+	} );
+
+	test( 'a call that reports no validator keeps the one a later call reported, whichever finishes last', async () => {
+		let releaseSlow: () => void = () => undefined;
+		const runs: Run[] = [];
+		drawn = await drawWithStore(
+			client( runs, async ( one ) => {
+				if ( one.key === 'settings.set@v1' ) {
+					await new Promise< void >( ( resolve ) => {
+						releaseSlow = resolve;
+					} );
+
+					return { stored: true };
+				}
+
+				return read( one.request );
+			} ),
+			<RunnerScreen />
+		);
+		const page = drawn.container;
+		const picker = page.querySelector( 'select' ) as HTMLSelectElement;
+
+		// A write starts first, with no validator held yet, and does not finish.
+		await choose( picker, 'settings.set@v1' );
+		await type(
+			page.querySelector( 'input' ) as HTMLInputElement,
+			'blogname'
+		);
+		await click( run( page ) );
+
+		// A read starts and finishes while it waits, and reports a validator.
+		await choose( picker, 'settings.get@v1' );
+		await type(
+			page.querySelector( 'input' ) as HTMLInputElement,
+			'blogname'
+		);
+		await click( run( page ) );
+		expect( text( page, '.joos-core-result__etag' ) ).toBe( '"rev-3"' );
+
+		// The write finishes now, reporting none. The validator the read reported stays.
+		releaseSlow();
+		await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
+		await choose( picker, 'settings.set@v1' );
+
+		expect( page.querySelector( '.joos-core-no-validator' ) ).toBeNull();
+		expect(
+			button( page, 'Use the validator of the last call' )
+		).toBeDefined();
+	} );
 } );

@@ -45,7 +45,10 @@ final readonly class TypeScriptClientGenerator
             throw new InvalidArgumentException('An OpenAPI document with no operation generates no client.');
         }
 
-        return $this->header() . "\n" . $this->types($operations) . "\n" . $this->client($operations);
+        return $this->header()
+            . "\n" . $this->types($operations)
+            . "\n" . $this->client($operations)
+            . "\n" . $this->methodMap($operations);
     }
 
     /**
@@ -169,6 +172,35 @@ final readonly class TypeScriptClientGenerator
             . "    constructor(private readonly transport: CoreTransport) {}\n\n"
             . implode("\n\n", $methods)
             . "\n}\n";
+    }
+
+    /**
+     * The method that runs each capability, by its exact key.
+     *
+     * A method name is the key with its punctuation folded away, so two keys that differ
+     * only in it share a name, and a caller that holds a key cannot recover the method
+     * from it without risking the wrong capability. The map is the one place that says
+     * which method belongs to which key, and a caller refuses a key it does not list.
+     *
+     * @param list<array{capability: string, path: string, method: string, name: string,
+     *     input: array<string, mixed>|bool, output: array<string, mixed>|bool, query: bool}> $operations
+     */
+    private function methodMap(array $operations): string
+    {
+        $entries = array_map(
+            static fn (array $operation): string => sprintf(
+                "    '%s': '%s',",
+                $operation['capability'],
+                self::methodName($operation['name']),
+            ),
+            $operations,
+        );
+
+        return "/**\n * The method that runs each capability, by its exact key. A key cannot be recovered"
+            . " from a method name,\n * because the name is the key with its punctuation folded away.\n */\n"
+            . "export const CAPABILITY_METHODS = {\n"
+            . implode("\n", $entries)
+            . "\n} as const satisfies Record<string, keyof CoreClient>;\n";
     }
 
     /**

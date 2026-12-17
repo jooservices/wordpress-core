@@ -977,3 +977,44 @@ export class CoreClient {
         });
     }
 }
+
+/**
+ * The method that runs each capability, by its exact key. A key cannot be recovered from a method name,
+ * because the name is the key with its punctuation folded away.
+ */
+export const CAPABILITY_METHODS = {
+    'settings.get@v1': 'settingsGetV1',
+    'settings.set@v1': 'settingsSetV1',
+    'settings.list@v1': 'settingsListV1',
+    'settings.delete@v1': 'settingsDeleteV1',
+    'role.create@v1': 'roleCreateV1',
+    'role.get@v1': 'roleGetV1',
+    'role.update@v1': 'roleUpdateV1',
+    'role.delete@v1': 'roleDeleteV1',
+    'capability.grant@v1': 'capabilityGrantV1',
+    'capability.revoke@v1': 'capabilityRevokeV1',
+    'capability.effective@v1': 'capabilityEffectiveV1',
+    'meta.get@v1': 'metaGetV1',
+    'meta.set@v1': 'metaSetV1',
+    'meta.list@v1': 'metaListV1',
+    'meta.delete@v1': 'metaDeleteV1',
+    'schedule.list@v1': 'scheduleListV1',
+    'schedule.get@v1': 'scheduleGetV1',
+    'schedule.create@v1': 'scheduleCreateV1',
+    'schedule.update@v1': 'scheduleUpdateV1',
+    'schedule.delete@v1': 'scheduleDeleteV1',
+    'transient.get@v1': 'transientGetV1',
+    'transient.set@v1': 'transientSetV1',
+    'transient.delete@v1': 'transientDeleteV1',
+    'cache.get@v1': 'cacheGetV1',
+    'cache.set@v1': 'cacheSetV1',
+    'cache.delete@v1': 'cacheDeleteV1',
+    'cache.flush@v1': 'cacheFlushV1',
+    'token.issue@v1': 'tokenIssueV1',
+    'token.revoke@v1': 'tokenRevokeV1',
+    'token.list@v1': 'tokenListV1',
+    'module.list@v1': 'moduleListV1',
+    'status.get@v1': 'statusGetV1',
+    'capability.list@v1': 'capabilityListV1',
+    'audit.list@v1': 'auditListV1',
+} as const satisfies Record<string, keyof CoreClient>;

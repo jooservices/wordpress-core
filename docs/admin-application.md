@@ -89,7 +89,7 @@ A run in a real browser against a disposable site entered `role.create` with the
 
 ## Executing from the Runner
 
-The Runner runs the capability it drew the form for, through the generated client and through nothing else. `execute.ts` finds the client's method by the name the generator gave it (`settings.get@v1` is `settingsGetV1`), so the path, the method and whether the input travels in the query are the generator's decisions and the Runner never works out a route of its own; a test requires every registered capability to have the method its key names. A payload goes through `sendIfAcceptable`, so the browser validator's refusal is shown and nothing is sent.
+The Runner runs the capability it drew the form for, through the generated client and through nothing else. `execute.ts` finds the client's method in `CAPABILITY_METHODS`, the exact key-to-method map the generator writes beside the client, so the path, the method and whether the input travels in the query are the generator's decisions and the Runner never works out a route of its own. The method is never rebuilt from the key, because a method name folds the key's punctuation away and a module's `settings_get@v1` would otherwise run Core's `settings.get@v1`; a key the map does not list is refused and nothing is sent. A test requires the map to list exactly the registered capabilities. A payload goes through `sendIfAcceptable`, so the browser validator's refusal is shown and nothing is sent.
 
 What a call came to is shown the same way whatever it was:
 
@@ -102,7 +102,9 @@ What a call came to is shown the same way whatever it was:
 | Answer | the data, or the problem document with its code and each field error |
 | Audit row | `audit.list@v1` asked for that request id; the id is compared, so another request's row is never shown as this call's, and a call that left no row says so |
 
-**If-Match and Idempotency-Key.** Both are headers of the call, typed or generated, and the result lists what was sent beside what came back, so an answer is read against what was asked. The validator a call reported is kept, and a later write can be made against it with one click; a write made with an older validator is answered `409 joos.conflict`, which is shown as it came.
+**If-Match and Idempotency-Key.** Both are headers of the call, typed or generated (a generated key falls back to `crypto.getRandomValues` where `randomUUID` is unavailable, as on a site served over plain HTTP), and the result lists what was sent beside what came back, so an answer is read against what was asked. The validator a call reported is kept, and a later write can be made against it with one click; a call that reports no validator leaves the held one as it is, whichever call finishes last, and a write made with an older validator is answered `409 joos.conflict`, which is shown as it came.
+
+A write that succeeded makes the screens read again what they hold: the tokens list and the caller's rights, so a token issued or revoked here is not shown stale on the Tokens screen. A failed refresh is recorded where it belongs and does not touch the result of the call.
 
 **Field errors against the controls.** What the browser refuses (once a call has been tried) and what Core refuses are both shown under the control their pointer names. Each field knows its own pointer from where it sits (`/tags/1`, `/extra/flag`, with `~` and `/` escaped as RFC 6901 says), and a choice between alternatives shows what is wrong once. What Core refused stays against the controls only while the form holds the payload it refused; changing the form removes it, because those messages are about something else.
 

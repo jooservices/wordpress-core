@@ -26,7 +26,29 @@ import { compileJudge } from '../validation/validator.ts';
  * the same one never share it.
  */
 function newIdempotencyKey(): string {
-	return globalThis.crypto.randomUUID();
+	const { crypto } = globalThis;
+
+	// randomUUID exists only in a secure context, and the application also runs on a site
+	// served over plain HTTP, where getRandomValues is still there and just as strong.
+	if ( typeof crypto.randomUUID === 'function' ) {
+		return crypto.randomUUID();
+	}
+
+	const bytes = crypto.getRandomValues( new Uint8Array( 16 ) );
+	// Version 4, variant 10: the two fields a UUID fixes, the rest is random.
+	bytes[ 6 ] = ( ( bytes[ 6 ] as number ) % 16 ) + 0x40;
+	bytes[ 8 ] = ( ( bytes[ 8 ] as number ) % 64 ) + 0x80;
+	const hex = [ ...bytes ].map( ( byte ) =>
+		byte.toString( 16 ).padStart( 2, '0' )
+	);
+
+	return [
+		hex.slice( 0, 4 ).join( '' ),
+		hex.slice( 4, 6 ).join( '' ),
+		hex.slice( 6, 8 ).join( '' ),
+		hex.slice( 8, 10 ).join( '' ),
+		hex.slice( 10 ).join( '' ),
+	].join( '-' );
 }
 
 /**
@@ -121,6 +143,7 @@ function CapabilityForm( {
 				input: payload,
 				ifMatch,
 				idempotencyKey,
+				write: capability.side_effect !== 'pure',
 			} )
 		);
 
@@ -250,7 +273,9 @@ export function RunnerScreen() {
 								capability={ one }
 								etag={ etag }
 								onExecuted={ ( execution ) =>
-									setEtag( execution.etag ?? etag )
+									setEtag(
+										( held ) => execution.etag ?? held
+									)
 								}
 							/>
 						) ) }

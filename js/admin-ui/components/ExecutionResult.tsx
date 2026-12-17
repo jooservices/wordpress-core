@@ -23,9 +23,9 @@ export function ExecutionResult( {
 	sent: { ifMatch: string; idempotencyKey: string };
 } ) {
 	return (
-		<section className="joos-core-result" aria-live="polite">
+		<section className="joos-core-result">
 			<h3>{ __( 'Result', 'joos' ) }</h3>
-			<dl>
+			<dl aria-live="polite">
 				<dt>{ __( 'Status', 'joos' ) }</dt>
 				<dd className="joos-core-result__status">
 					{ execution.status ?? __( 'No answer', 'joos' ) }

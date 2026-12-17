@@ -63,6 +63,11 @@ export interface ExecuteRequest {
 	readonly ifMatch?: string;
 	/** The key that makes a retry of the write recognisable. */
 	readonly idempotencyKey?: string;
+	/**
+	 * Whether the capability changes something. What it changed may be what a screen holds,
+	 * so a write that succeeded makes the screens read it again.
+	 */
+	readonly write?: boolean;
 }
 
 /**
@@ -485,7 +490,12 @@ export function createAdminStore( client: AdminApi ) {
 			 * @param call the capability, its input and the headers that ride beside it
 			 */
 			execute:
-				( call: ExecuteRequest ) => async (): Promise< Execution > => {
+				( call: ExecuteRequest ) =>
+				async ( {
+					dispatch,
+				}: {
+					dispatch: Dispatch;
+				} ): Promise< Execution > => {
 					const meta: CoreResponseMeta = {};
 					const request: CoreRequest = {
 						meta,
@@ -511,6 +521,22 @@ export function createAdminStore( client: AdminApi ) {
 							ok: false,
 							problem: describeProblem( failure ),
 						};
+					}
+
+					// A write may have changed what the tokens screen and the caller's rights
+					// hold, which were read once and kept. They are read again, and a read
+					// that fails is recorded where it belongs and does not touch the result.
+					if ( call.write && outcome.ok ) {
+						await Promise.all( [
+							reloadTokens( dispatch ),
+							load(
+								dispatch,
+								'effective',
+								async () =>
+									( await client.capabilityEffectiveV1( {} ) )
+										.capabilities
+							),
+						] );
 					}
 
 					return {

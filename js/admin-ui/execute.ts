@@ -3,12 +3,17 @@
  *
  * The client has one method per capability and nothing that takes a key, because the
  * path, the method and whether the input travels in the query are decisions the generator
- * took once from the contract. Calling the method by its name keeps those decisions in one
- * place: the Runner never works out a route of its own, so it cannot name one that Core
- * does not register.
+ * took once from the contract. The method of a key is read from the exact map the
+ * generator writes beside the client, never rebuilt from the key: a method name folds the
+ * key's punctuation away, so a module's `settings_get@v1` would otherwise run Core's
+ * `settings.get@v1`. A key the map does not list is refused, and nothing is sent.
  */
 
-import type { CoreClient, CoreRequest } from '@jooservices/core-client';
+import {
+	CAPABILITY_METHODS,
+	type CoreClient,
+	type CoreRequest,
+} from '@jooservices/core-client';
 
 /** Runs the capability a key names with an input, and answers what it answered. */
 export type Execute = (
@@ -18,40 +23,22 @@ export type Execute = (
 ) => Promise< unknown >;
 
 /**
- * The name the generator gives the method of a capability: `settings.get@v1` is
- * `settingsGetV1`.
- *
- * @param key a capability key
- */
-export function methodNameOf( key: string ): string {
-	const [ first = '', ...rest ] = key.split( /[.@_-]/ );
-
-	return (
-		first +
-		rest
-			.map( ( word ) => word.charAt( 0 ).toUpperCase() + word.slice( 1 ) )
-			.join( '' )
-	);
-}
-
-/**
- * Builds the function that runs a capability by its key on a client. A key the client has
- * no method for is a refusal to run, not a request to somewhere else.
+ * Builds the function that runs a capability by its key on a client.
  *
  * @param client the generated client
  */
 export function executeWith( client: CoreClient ): Execute {
 	return ( key, input, request ) => {
-		const method = ( client as unknown as Record< string, unknown > )[
-			methodNameOf( key )
-		];
+		const method = Object.hasOwn( CAPABILITY_METHODS, key )
+			? CAPABILITY_METHODS[ key as keyof typeof CAPABILITY_METHODS ]
+			: null;
 
-		if ( typeof method !== 'function' ) {
+		if ( method === null ) {
 			return Promise.reject(
 				new Error( `This client has no capability ${ key }.` )
 			);
 		}
 
-		return method.call( client, input, request ) as Promise< unknown >;
+		return client[ method ]( input as never, request );
 	};
 }

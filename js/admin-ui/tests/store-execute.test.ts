@@ -149,6 +149,91 @@ describe( 'running a capability', () => {
 	} );
 } );
 
+describe( 'what a write makes the screens read again', () => {
+	const calls = () => {
+		const asked: string[] = [];
+		const client = api( {
+			execute: async () => ( {} ),
+			tokenListV1: async () => {
+				asked.push( 'tokens' );
+
+				return { items: [], next: null };
+			},
+			capabilityEffectiveV1: async () => {
+				asked.push( 'effective' );
+
+				return { user: 7, capabilities: { read: 'role' } };
+			},
+		} );
+
+		return { asked, client };
+	};
+
+	test( 'a write that succeeded reads the tokens and the rights again', async () => {
+		const { asked, client } = calls();
+
+		await open( client ).execute( {
+			key: 'token.revoke@v1',
+			input: {},
+			write: true,
+		} );
+
+		expect( asked.sort() ).toEqual( [ 'effective', 'tokens' ] );
+	} );
+
+	test( 'a read, and a write that was refused, read nothing again', async () => {
+		const { asked, client } = calls();
+		const refusing = {
+			...client,
+			execute: async () => {
+				throw new CoreError( forbidden, 403, 'req-1' );
+			},
+		};
+
+		await open( client ).execute( {
+			key: 'status.get@v1',
+			input: {},
+			write: false,
+		} );
+		await open( refusing ).execute( {
+			key: 'token.issue@v1',
+			input: {},
+			write: true,
+		} );
+
+		expect( asked ).toEqual( [] );
+	} );
+
+	test( 'a read that fails afterwards leaves the result of the call as it was', async () => {
+		const client = api( {
+			execute: async ( _key, _input, request ) => {
+				Object.assign( request.meta ?? {}, {
+					status: 200,
+					requestId: 'req-3',
+				} );
+
+				return { revoked: true };
+			},
+			tokenListV1: async () => {
+				throw new CoreError( forbidden, 403, 'req-2' );
+			},
+		} );
+
+		const result = await open( client ).execute( {
+			key: 'token.revoke@v1',
+			input: {},
+			write: true,
+		} );
+
+		expect( result.status ).toBe( 200 );
+		expect( result.requestId ).toBe( 'req-3' );
+		expect( result.outcome ).toEqual( {
+			ok: true,
+			answer: { revoked: true },
+		} );
+	} );
+} );
+
 describe( 'the audit row of a call', () => {
 	const row = ( requestId: string ) => ( {
 		id: 1,
