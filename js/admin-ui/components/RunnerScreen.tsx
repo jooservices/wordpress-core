@@ -1,4 +1,4 @@
-import { useState } from '@wordpress/element';
+import { useMemo, useState } from '@wordpress/element';
 import { useSelect } from '@wordpress/data';
 import { SelectControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
@@ -6,6 +6,9 @@ import { payloadOf } from '../form/schema.ts';
 import { STORE_NAME, type CapabilityRow, type Loadable } from '../store.ts';
 import { LoadedView } from './LoadedView.tsx';
 import { SchemaField } from './form/SchemaField.tsx';
+import { ViolationList } from './ViolationList.tsx';
+import { verdictOf } from '../validation/bridge.ts';
+import { compileJudge } from '../validation/validator.ts';
 
 /**
  * The form of one capability, and the payload it would send. The form is made from the
@@ -17,7 +20,14 @@ import { SchemaField } from './form/SchemaField.tsx';
  */
 function CapabilityForm( { capability }: { capability: CapabilityRow } ) {
 	const [ value, setValue ] = useState< unknown >( undefined );
-	const sent = payloadOf( value );
+	// An explicit null is a payload; only a form nobody touched is the empty object.
+	const entered = payloadOf( value );
+	const payload = entered === undefined ? {} : entered;
+	const judge = useMemo(
+		() => compileJudge( capability.input_schema, capability.paginated ),
+		[ capability ]
+	);
+	const verdict = verdictOf( judge, payload );
 
 	return (
 		<>
@@ -30,8 +40,9 @@ function CapabilityForm( { capability }: { capability: CapabilityRow } ) {
 			/>
 			<h3>{ __( 'Payload', 'joos' ) }</h3>
 			<pre className="joos-core-payload">
-				{ JSON.stringify( sent === undefined ? {} : sent, null, 2 ) }
+				{ JSON.stringify( payload, null, 2 ) }
 			</pre>
+			<ViolationList verdict={ verdict } />
 		</>
 	);
 }

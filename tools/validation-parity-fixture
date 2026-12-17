@@ -1,0 +1,66 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Build the fixture that the browser validator is proved against.
+ *
+ * Usage: php tools/validation-parity-fixture [--write]
+ *
+ * Asks the production SchemaValidation stage about a corpus of payloads for every
+ * registered capability and prints what it said. With --write the answer replaces
+ * js/admin-ui/tests/fixtures/validation-parity.json; without it the file is only
+ * compared, and the tool exits 1 when the fixture is not what the server says now.
+ */
+
+declare(strict_types=1);
+
+use JOOservices\Core\Tests\Support\ValidationParity;
+
+require __DIR__ . '/openapi-lib.php';
+
+$root = openapi_root();
+$autoload = openapi_autoload();
+
+if (!is_file($autoload)) {
+    fwrite(STDERR, "validation-parity-fixture: the dependencies are not installed; run `composer install` first.\n");
+    exit(1);
+}
+
+require $autoload;
+
+$target = $root . '/js/admin-ui/tests/fixtures/validation-parity.json';
+
+try {
+    $contracts = openapi_contracts($root . '/contracts/registry.php');
+    $fixture = (new ValidationParity($root, OPENAPI_SCHEMA_BASE_URI))->build($contracts);
+    $json = json_encode(
+        $fixture,
+        JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+    ) . "\n";
+} catch (Throwable $exception) {
+    fwrite(STDERR, 'validation-parity-fixture: ' . $exception->getMessage() . "\n");
+    exit(1);
+}
+
+if (in_array('--write', $argv, true)) {
+    if (!is_dir(dirname($target)) && !mkdir(dirname($target), 0777, true)) {
+        fwrite(STDERR, "validation-parity-fixture: cannot create the fixture directory.\n");
+        exit(1);
+    }
+
+    if (file_put_contents($target, $json) === false) {
+        fwrite(STDERR, "validation-parity-fixture: cannot write the fixture.\n");
+        exit(1);
+    }
+
+    $cases = array_sum(array_map(static fn (array $entry): int => count($entry['cases']), $fixture));
+    printf("validation-parity-fixture: wrote %s (%d capabilities, %d cases)\n", $target, count($fixture), $cases);
+    exit(0);
+}
+
+if (!is_file($target) || file_get_contents($target) !== $json) {
+    fwrite(STDERR, "validation-parity-fixture: the fixture is not what the server answers; run make validation-parity.\n");
+    exit(1);
+}
+
+echo "validation-parity-fixture: the fixture is what the server answers.\n";
