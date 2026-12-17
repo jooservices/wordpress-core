@@ -269,22 +269,61 @@ type Dispatch = ( action: Action ) => void;
  * @param dispatch where to record it
  * @param key      which read this is
  * @param read     the call
+ * @param current  whether this is still the latest read of the key, so an answer that
+ *                 arrives after a newer one began does not replace what that one found
  */
 async function load< T >(
 	dispatch: Dispatch,
 	key: Key,
-	read: () => Promise< T >
+	read: () => Promise< T >,
+	current: () => boolean = () => true
 ): Promise< void > {
 	dispatch( { type: 'LOADING', key } );
 
 	try {
-		dispatch( { type: 'LOADED', key, data: await read() } );
+		const data = await read();
+
+		if ( current() ) {
+			dispatch( { type: 'LOADED', key, data } );
+		}
 	} catch ( failure ) {
-		dispatch( {
-			type: 'FAILED',
-			key,
-			problem: describeProblem( failure ),
-		} );
+		if ( current() ) {
+			dispatch( {
+				type: 'FAILED',
+				key,
+				problem: describeProblem( failure ),
+			} );
+		}
+	}
+}
+
+/**
+ * Reads again something a screen already holds, without taking it away while it is read.
+ * `load` marks a read as loading, which is right for the first read and wrong for this one:
+ * the shell shows a spinner in place of the application while the caller's rights load, so
+ * reading them again that way would remove the screen the person is working in. What is
+ * held stays until the answer replaces it, and an answer that does not come leaves it as it
+ * was.
+ *
+ * @param dispatch where to record it
+ * @param key      which read this is
+ * @param read     the call
+ * @param current  whether this is still the latest read of the key
+ */
+async function refresh< T >(
+	dispatch: Dispatch,
+	key: Key,
+	read: () => Promise< T >,
+	current: () => boolean
+): Promise< void > {
+	try {
+		const data = await read();
+
+		if ( current() ) {
+			dispatch( { type: 'LOADED', key, data } );
+		}
+	} catch {
+		// The screens keep what they held; the result of the call that asked is not theirs.
 	}
 }
 
@@ -404,15 +443,29 @@ export function createAdminStore( client: AdminApi ) {
 			await dispatch( auditPage( filters, generation, null ) );
 		};
 
+	// Which read of a key began last. Reads of the same key can be in flight together, and
+	// the answer of one that began earlier must not replace what a later one found.
+	const began: Partial< Record< Key, number > > = {};
+	const begin = ( key: Key ) => {
+		const mine = ( began[ key ] ?? 0 ) + 1;
+		began[ key ] = mine;
+
+		return () => began[ key ] === mine;
+	};
+
 	/**
 	 * Reads the tokens again, after something changed them.
 	 * @param dispatch
 	 */
 	const reloadTokens = async ( dispatch: Dispatch ) =>
-		load( dispatch, 'tokens', async () =>
-			everyPage( ( cursor ) =>
-				client.tokenListV1( pageOf( LIST_PAGE, cursor ) )
-			)
+		load(
+			dispatch,
+			'tokens',
+			async () =>
+				everyPage( ( cursor ) =>
+					client.tokenListV1( pageOf( LIST_PAGE, cursor ) )
+				),
+			begin( 'tokens' )
 		);
 
 	return createReduxStore( STORE_NAME, {
@@ -524,17 +577,28 @@ export function createAdminStore( client: AdminApi ) {
 					}
 
 					// A write may have changed what the tokens screen and the caller's rights
-					// hold, which were read once and kept. They are read again, and a read
-					// that fails is recorded where it belongs and does not touch the result.
+					// hold, which were read once and kept. They are read again behind the screen,
+					// and a read that fails leaves what was held and does not touch the result.
 					if ( call.write && outcome.ok ) {
 						await Promise.all( [
-							reloadTokens( dispatch ),
-							load(
+							refresh(
+								dispatch,
+								'tokens',
+								() =>
+									everyPage( ( cursor ) =>
+										client.tokenListV1(
+											pageOf( LIST_PAGE, cursor )
+										)
+									),
+								begin( 'tokens' )
+							),
+							refresh(
 								dispatch,
 								'effective',
 								async () =>
 									( await client.capabilityEffectiveV1( {} ) )
-										.capabilities
+										.capabilities,
+								begin( 'effective' )
 							),
 						] );
 					}
@@ -624,7 +688,8 @@ export function createAdminStore( client: AdminApi ) {
 						'effective',
 						async () =>
 							( await client.capabilityEffectiveV1( {} ) )
-								.capabilities
+								.capabilities,
+						begin( 'effective' )
 					),
 			getModules:
 				() =>

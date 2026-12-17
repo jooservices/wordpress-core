@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, test } from 'vitest';
 import { CoreError, type CoreRequest } from '@jooservices/core-client';
+import { App } from '../components/App.tsx';
 import { RunnerScreen } from '../components/RunnerScreen.tsx';
 import { choose, click, type, type Drawn } from './render.tsx';
 import { api, drawWithStore, forbidden } from './support.tsx';
@@ -9,6 +10,8 @@ import { api, drawWithStore, forbidden } from './support.tsx';
 const registered = [
 	{
 		key: 'settings.get@v1',
+		side_effect: 'pure',
+		policy: 'manage_options',
 		paginated: false,
 		input_schema: {
 			type: 'object',
@@ -19,6 +22,8 @@ const registered = [
 	},
 	{
 		key: 'settings.set@v1',
+		side_effect: 'local_write',
+		policy: 'manage_options',
 		paginated: false,
 		input_schema: {
 			type: 'object',
@@ -83,6 +88,18 @@ const run = ( page: HTMLElement ) =>
 	[ ...page.querySelectorAll( 'button' ) ].find(
 		( one ) => one.textContent === 'Execute'
 	) as HTMLButtonElement;
+/**
+ * Runs a write: asks, then confirms the question it is asked.
+ * @param page
+ */
+const confirmed = async ( page: HTMLElement ) => {
+	await click( button( page, 'Execute…' ) );
+	await click(
+		[ ...page.querySelectorAll( '.joos-core-confirm button' ) ].find(
+			( one ) => one.textContent?.startsWith( 'Run ' )
+		) ?? null
+	);
+};
 const button = ( page: HTMLElement, label: string ) =>
 	[ ...page.querySelectorAll( 'button' ) ].find(
 		( one ) => one.textContent === label
@@ -244,7 +261,7 @@ describe( 'executing from the runner', () => {
 			) as HTMLSelectElement,
 			'true'
 		);
-		await click( run( page ) );
+		await confirmed( page );
 
 		expect( text( page, '.joos-core-problem' ) ).toContain(
 			'Validation failed'
@@ -383,7 +400,7 @@ describe( 'executing from the runner', () => {
 		);
 		await click( button( page, 'Use the validator of the last call' ) );
 		await click( button( page, 'Generate a key' ) );
-		await click( run( page ) );
+		await confirmed( page );
 
 		const write = runs.find( ( one ) => one.key === 'settings.set@v1' );
 
@@ -427,7 +444,7 @@ describe( 'executing from the runner', () => {
 			) as HTMLInputElement,
 			'"stale"'
 		);
-		await click( run( page ) );
+		await confirmed( page );
 
 		expect( text( page, '.joos-core-result__status' ) ).toBe( '409' );
 		expect( text( page, '.joos-core-problem' ) ).toContain(
@@ -629,5 +646,36 @@ describe( 'executing from the runner', () => {
 		expect(
 			button( page, 'Use the validator of the last call' )
 		).toBeDefined();
+	} );
+
+	test( 'running a write inside the application does not take the screen away: the form and the result are still there', async () => {
+		window.location.hash = '#/runner';
+		drawn = await drawWithStore(
+			client( [], async () => ( { stored: true } ) ),
+			<App />
+		);
+		const page = drawn.container;
+
+		await choose(
+			page.querySelector( 'select' ) as HTMLSelectElement,
+			'settings.set@v1'
+		);
+		await type(
+			page.querySelector( 'input' ) as HTMLInputElement,
+			'blogname'
+		);
+		await confirmed( page );
+
+		expect(
+			( page.querySelector( 'select' ) as HTMLSelectElement ).value
+		).toBe( 'settings.set@v1' );
+		expect(
+			( page.querySelector( 'input' ) as HTMLInputElement ).value
+		).toBe( 'blogname' );
+		expect( text( page, '.joos-core-answer' ) ).toContain(
+			'"stored": true'
+		);
+
+		window.location.hash = '';
 	} );
 } );

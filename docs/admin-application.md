@@ -114,6 +114,35 @@ A run against a disposable site entered the Runner in a real browser: `settings.
 
 ![A write made with a stale validator, answered 409, with the audit row of that refusal](evidence/admin-runner-stale-write.png)
 
+## Confirming a write, and asking a dry run first
+
+What running a capability does is said from what its contract states, in `risk.ts`, and from nothing else: no list of names is kept, so a capability added tomorrow is treated by what it declares.
+
+| The contract says | The Runner does |
+|---|---|
+| side effect `pure` | a read: it runs when asked, with no question |
+| any other side effect | a write: it asks first, naming the capability, showing the payload exactly as it will be sent, and saying what the call changes |
+| the input has a boolean `dry_run` | the call is first made with `dry_run: true` and its outcome shown; the real call (`dry_run: false`) is offered only after a dry run that was not refused, for the form that dry run was made for |
+| the caller's account lacks the contract's policy | the capability is marked `(unavailable)` in the picker and, when chosen, shows the reason the server would give with no execute, dry run or header control |
+
+The sentence that says what a call changes comes from the side-effect class: `local_write` "changes data on this site"; `external` and `mixed` say it has an effect outside the site and cannot be undone from here, which is Core's own reading of those two classes for the WordPress Abilities API (`AbilityAnnotations`). No contract marks a capability *destructive* beyond that, and none registered today is `external` or `mixed`, so every write is asked about and every write that offers a dry run is asked to make one. The Runner sets `dry_run` itself, true for the dry run and false for the real call, and the form is not offered the member at all, because a control for it would be one more way to run the call for real by accident.
+
+A question is about one payload: changing the form withdraws it, so what is confirmed is what is sent, and a dry run is for the form it was made for, so changing the form asks for another. A dry run the server refused (for example `joos.cache.flush_disabled`, which a shipped site answers) does not offer the real call, because what it would do is not known.
+
+- **Approval is only what the latest dry run said.** Starting a dry run withdraws the approval an earlier one gave, and only a dry run that was answered restores it, for the form it was made for, so a refused repeat cannot leave the real call open on the strength of the one before it.
+- **The two phases are different requests.** The server holds an idempotency key to the input it first saw, so the dry run is sent under the person's key with `:dry-run` appended, stable for a retry of the dry run and never the key of the real call; the result shows the key that was sent.
+- **Focus.** The question takes focus when it opens and gives it back to the button that opened it when it closes, so a keyboard or a screen reader is not left behind.
+- **A right that goes away withdraws the question.** The confirmation is drawn only while the caller may run the capability, so a stale Confirm button cannot be pressed after the rights were read again and the capability became unavailable.
+- **The newest read wins.** Reads of the tokens and of the caller's rights can overlap with the refresh a write starts; each read of a key carries a stamp, and an answer or a failure from one that began before a newer one is dropped, so an older response never replaces a newer list.
+
+**A defect this found.** A write makes the screens read again what they hold (the tokens and the caller's rights). The first version did that through the same `load` as a first read, which marks the read as loading, and the shell shows a spinner in place of the whole application while the caller's rights load, so a write removed the Runner from under the person and lost the form and the result. Only a real browser showed it. The refresh now replaces what is held when the answer arrives and never reports it as loading; `runner-execute.test.tsx` runs a write inside the whole application and fails on the old behaviour.
+
+A run against a disposable site, in a real browser: `settings.get@v1` ran with no question; `settings.set@v1` asked "Run settings.set@v1? It changes data on this site." with the payload; `cache.flush@v1` (flushing switched on for the site) had its real call disabled until a dry run answered 200 with `{"dry_run": true, "groups": [{"group": "joos_module_state", "count": null}]}`, then asked with `dry_run: false` and "The dry run above was made for this payload."; and a subscriber was answered 403 with no menu entry and no application.
+
+![The confirmation of a write names the capability, says what it changes and shows the payload](evidence/admin-runner-confirm-write.png)
+
+![The real call after a dry run asks again, with dry_run false](evidence/admin-runner-dry-run.png)
+
 ## What a caller is offered
 
 The application keeps one list of the policy each capability it uses asks for (`js/admin-ui/availability.ts`), and `tests/Unit/Adapter/WordPress/Admin/CapabilityPoliciesTest.php` compares it with the contracts (it fails when one policy is changed). A screen derives the right it needs from the capability it reads, so the screens and the controls all rest on that one comparison.

@@ -73,6 +73,24 @@ export function availability(
 	mayUse: MayUse,
 	scope: readonly string[] | null
 ): Availability {
+	return availabilityFor( key, policyOf( key ), mayUse, scope );
+}
+
+/**
+ * Whether the caller can run a capability whose policy is known, as a capability the Runner
+ * lists is: its contract says what it asks for, so no list in this file is needed.
+ *
+ * @param key    the capability
+ * @param policy the policy its contract declares
+ * @param mayUse whether the account holds a policy
+ * @param scope  the capabilities a token was issued for, or null when the caller is not a token
+ */
+export function availabilityFor(
+	key: string,
+	policy: string,
+	mayUse: MayUse,
+	scope: readonly string[] | null
+): Availability {
 	if ( scope !== null && ! scope.includes( key ) ) {
 		return {
 			available: false,
@@ -83,8 +101,6 @@ export function availability(
 			),
 		};
 	}
-
-	const policy = policyOf( key );
 
 	return mayUse( policy )
 		? { available: true }
