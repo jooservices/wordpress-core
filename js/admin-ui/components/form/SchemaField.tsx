@@ -4,6 +4,7 @@ import { JsonField } from './JsonField.tsx';
 import { MapField } from './MapField.tsx';
 import { ObjectField } from './ObjectField.tsx';
 import { ScalarField } from './ScalarField.tsx';
+import { FieldErrors } from './fieldErrors.tsx';
 import { VariantField } from './VariantField.tsx';
 
 /** What every field of the form is given. */
@@ -39,6 +40,22 @@ export function descriptionOf( schema: Schema ): string | undefined {
  * @param props the field's name, schema, value and how it changes
  */
 export function SchemaField( props: FieldProps ) {
+	return (
+		<>
+			<FieldBody { ...props } />
+			<FieldErrors />
+		</>
+	);
+}
+
+/**
+ * The control of a field and nothing beside it. A choice between alternatives draws the
+ * one chosen through this, because the errors of the place belong to the choice as a
+ * whole and are shown once.
+ *
+ * @param props the field's name, schema, value and how it changes
+ */
+export function FieldBody( props: FieldProps ) {
 	const field = classify( props.schema );
 
 	switch ( field.kind ) {

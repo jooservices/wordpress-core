@@ -1,4 +1,5 @@
 import type { Member } from '../../form/schema.ts';
+import { Under } from './fieldErrors.tsx';
 import { descriptionOf, SchemaField, type FieldProps } from './SchemaField.tsx';
 
 /**
@@ -49,14 +50,15 @@ export function ObjectField( {
 			<legend>{ required ? `${ name } *` : name }</legend>
 			{ help !== undefined && <p>{ help }</p> }
 			{ members.map( ( member ) => (
-				<SchemaField
-					key={ member.name }
-					name={ member.name }
-					schema={ member.schema }
-					value={ current[ member.name ] }
-					required={ member.required }
-					onChange={ ( next ) => change( member.name, next ) }
-				/>
+				<Under key={ member.name } segment={ member.name }>
+					<SchemaField
+						name={ member.name }
+						schema={ member.schema }
+						value={ current[ member.name ] }
+						required={ member.required }
+						onChange={ ( next ) => change( member.name, next ) }
+					/>
+				</Under>
 			) ) }
 		</fieldset>
 	);
