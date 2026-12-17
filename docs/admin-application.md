@@ -15,7 +15,7 @@ One page of wp-admin, **JOOcore**, carries a React application. It is the shell 
 | Modules | `module.list@v1` | `activate_plugins` | every module with its version and state, and for a failed module the reason the lifecycle recorded |
 | Audit | `audit.list@v1` | `manage_options` | the trail newest first, filtered by actor, capability and request id (which combine), a page at a time with the cursor each page answered, and the recorded context of a row on request |
 | Tokens | `token.list@v1` | `read` | every token with its label, scope, last use, expiry and state; issuing one, which needs `manage_options`; revoking one, which asks for a confirmation that names it |
-| Runner | `capability.list@v1` | `manage_options` | a picker of every registered capability, the form of the one chosen drawn from its `input_schema`, and the payload that form holds, as the request would carry it. Nothing is sent from this screen yet |
+| Runner | `capability.list@v1` | `manage_options` | a picker of every registered capability, the form of the one chosen drawn from its `input_schema`, the payload that form holds as the request would carry it, and where Core would refuse it, at the pointers Core reports. Nothing is sent from this screen yet |
 
 A read is shown one way (`components/LoadedView.tsx`): a spinner while it is on its way, the problem document Core answered when it was refused, and the answer when it is in. A refused read therefore never draws an empty screen. The status is read once and shared by the heading and the Status screen, and the modules are read a page at a time with the cursor each page answered until the last, because the screen lists them all; a refusal on a later page discards what was read, since a list that stopped half way would look complete.
 
@@ -64,6 +64,28 @@ The Runner draws no hand-written form: `js/admin-ui/form/schema.ts` classifies a
 An optional member nobody filled in is absent from the payload, never `null` or an empty string, because sending what the person did not enter would say something they did not. A required one that was emptied is sent as the empty list or object. The schemas of `settings.set`, `meta.set` and `schedule.create` are exercised in `form-fields.test.tsx`, and the page was driven in a real browser against all 35 registered capabilities, choosing four of them: no console error or warning.
 
 ![The Runner with settings.set chosen: a key, a JSON value and the payload they make](evidence/admin-runner-form.png)
+
+## Refusing in the browser what the server refuses
+
+A payload is judged in the browser before it is sent, by the schema the server enforces: the Runner compiles each capability's `input_schema` (the one `capability.list` serves) with Ajv 2020 (`js/admin-ui/validation/validator.ts`). The refusal names each place by an RFC 6901 pointer, and the pointer is the one Core reports, because the caller has to fix the same field whichever side said so. `sendIfAcceptable` (`validation/bridge.ts`) is the one way a payload may reach the server from the UI: a payload it refuses is never sent, and when the validator could not be built (a page that forbids generated code, a schema Ajv does not understand) the payload goes through and the server decides, because refusing what the server would accept is worse than sending what it will refuse.
+
+**What is pinned.** `ajv` is an exact version in `package.json`, and a test fails when the installed version or the lock disagrees. Every input schema declares draft 2020-12, Ajv's `2020` build implements it, and the server's library judges it (`SchemaValidatorTest::testDraft202012PrefixItemsValidates`).
+
+**How "the same" is proved.** `tools/validation-parity-fixture` builds a corpus from each of the 34 registered capabilities' own schemas (2790 payloads: a valid one, then every member and the root replaced by each kind of wrong value, by the edges of its own bounds, removed, or accompanied by an undeclared member) and records what the production `SchemaValidation` stage answers to each, after the payload has been through JSON text and decoded as a request body is. `make validation-parity-check`, part of `make openapi-check` and so of CI, fails when the committed fixture is not what the server answers now. `validation-parity.test.ts` then requires, for every capability, that the browser refuses a payload exactly when the server does and at the same pointers: 0 differences in 2790. With the server's stage-by-stage ordering removed it fails on `cache.flush` and `role.update`.
+
+Three behaviours of the server are mirrored on purpose, each found because the corpus showed a difference:
+
+- **The paging members** `cursor` and `pageSize` are not judged for a paginated capability, as on the server.
+- **An empty object is an empty list.** PHP decodes both to the same empty array, so the server accepts `{}` where a list is declared and refuses it where an object is. The browser takes the same view, so it does not refuse what the server accepts.
+- **The order of the keywords.** The server's library judges the type and the allowed values first, then the keywords of the value's own kind, and only if both passed the keywords that combine schemas (`anyOf` and the like), and reports only the first group that failed. A payload with a wrong `slug` and no member that `anyOf` asks for is refused at `/slug` only. Ajv reports every group, so `validation/staging.ts` keeps what the server would have.
+
+**What the browser does not judge.** A site can declare a value schema for a meta key, which the server applies to `meta.set` after the input schema; the browser cannot know it and never refuses on it.
+
+**Cost.** The bundle grew from 36 KB to 166 KB with the validator.
+
+![The Runner reports the two places Core refuses a role, at the pointers Core reports](evidence/admin-runner-validation.png)
+
+A run in a real browser against a disposable site entered `role.create` with the slug `Bad Slug` and the capability key `bad key`: the Runner named `/slug` and `/capabilities`, and the same payload over REST with the page's own nonce answered 422 with the errors at `/slug` and `/capabilities`. A valid payload was accepted by both.
 
 ## What a caller is offered
 

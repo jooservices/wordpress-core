@@ -1,4 +1,4 @@
-.PHONY: admin-ui-check error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 phase2 vendor-prefix vendor-prefix-check spike-prefixed-tree container-compile container-compile-check openapi openapi-validate openapi-drift openapi-parity openapi-check client client-check client-version client-suite client-consumer-smoke
+.PHONY: admin-ui-check error-catalogue error-catalogue-check precheck verify validate lint boundary test test-integration test-coverage coverage-check assets assets-check smoke phase0 phase2 vendor-prefix vendor-prefix-check spike-prefixed-tree container-compile container-compile-check openapi openapi-validate openapi-drift openapi-parity openapi-check validation-parity validation-parity-check client client-check client-version client-suite client-consumer-smoke
 
 precheck: validate error-catalogue-check lint test openapi-check
 
@@ -184,5 +184,15 @@ client-consumer-smoke:
 client-suite:
 	tools/with-disposable-site tools/client-suite
 
+# The fixture the browser validator is proved against: what the production validation
+# stage answers for a corpus of payloads of every capability. `validation-parity` writes
+# it; `validation-parity-check` fails when it is not what the server answers now, so a
+# schema that changed cannot leave the browser judging against an old answer.
+validation-parity:
+	php tools/validation-parity-fixture --write
+
+validation-parity-check:
+	php tools/validation-parity-fixture
+
 # The checks of the contract, run in CI and by `make precheck`.
-openapi-check: openapi-drift openapi-parity openapi-validate openapi-regenerate-check
+openapi-check: openapi-drift openapi-parity openapi-validate openapi-regenerate-check validation-parity-check

@@ -124,4 +124,77 @@ describe( 'the runner screen', () => {
 		expect( drawn.container.textContent ).toContain( 'joos.forbidden' );
 		expect( drawn.container.querySelector( 'select' ) ).toBeNull();
 	} );
+
+	test( 'says where Core would refuse the payload, at the pointer Core reports, and when it would accept it', async () => {
+		drawn = await drawWithStore( withCapabilities(), <RunnerScreen /> );
+		const page = drawn.container;
+
+		await choose(
+			page.querySelector( 'select' ) as HTMLSelectElement,
+			'settings.set@v1'
+		);
+		expect( page.textContent ).toContain(
+			'Core would refuse this payload at 1 place.'
+		);
+		expect(
+			page.querySelector( '.joos-core-violations code' )?.textContent
+		).toBe( '(whole input)' );
+
+		await type(
+			page.querySelector( 'input' ) as HTMLInputElement,
+			'blogname'
+		);
+		await type(
+			page.querySelector( 'textarea' ) as HTMLTextAreaElement,
+			'"Site"'
+		);
+		expect( page.querySelector( '.joos-core-violations' ) ).toBeNull();
+		expect( page.textContent ).toContain(
+			'Core would accept this payload.'
+		);
+	} );
+
+	test( 'names several places when several are refused', async () => {
+		drawn = await drawWithStore(
+			api( {
+				capabilityListV1: async () =>
+					( {
+						items: [
+							{
+								key: 'two.fields@v1',
+								paginated: false,
+								input_schema: {
+									type: 'object',
+									properties: {
+										a: { type: 'integer', minimum: 5 },
+										b: { type: 'string', minLength: 3 },
+									},
+									additionalProperties: false,
+								},
+							},
+						],
+						next: null,
+					} ) as never,
+			} ),
+			<RunnerScreen />
+		);
+		const page = drawn.container;
+
+		await choose(
+			page.querySelector( 'select' ) as HTMLSelectElement,
+			'two.fields@v1'
+		);
+		const inputs = page.querySelectorAll( 'input' );
+		await type( inputs[ 0 ] as HTMLInputElement, '1' );
+		await type( inputs[ 1 ] as HTMLInputElement, 'x' );
+
+		expect( page.textContent ).toContain(
+			'Core would refuse this payload at 2 places.'
+		);
+		expect(
+			[ ...page.querySelectorAll( '.joos-core-violations code' ) ].map(
+				( one ) => one.textContent
+			)
+		).toEqual( [ '/a', '/b' ] );
+	} );
 } );
