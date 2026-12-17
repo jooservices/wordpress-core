@@ -12,6 +12,8 @@ import type {
 	AuditListV1Output,
 	CapabilityListV1Output,
 	CoreClient,
+	CoreRequest,
+	CoreResponseMeta,
 	ModuleListV1Output,
 	StatusGetV1Output,
 	TokenIssueV1Input,
@@ -19,6 +21,7 @@ import type {
 	TokenListV1Output,
 	TokenRevokeV1Output,
 } from '@jooservices/core-client';
+import type { Execute } from './execute.ts';
 import { describeProblem, type ProblemView } from './problem.ts';
 
 /** The name the store is registered under. */
@@ -35,7 +38,10 @@ export type AdminApi = Pick<
 	| 'capabilityListV1'
 	| 'tokenIssueV1'
 	| 'tokenRevokeV1'
->;
+> & {
+	/** Runs any capability by its key, which is what the Runner does. */
+	readonly execute: Execute;
+};
 
 /** One module as the lifecycle recorded it. */
 export type ModuleRow = ModuleListV1Output[ 'items' ][ number ];
@@ -48,6 +54,36 @@ export type AuditRow = AuditListV1Output[ 'items' ][ number ];
 
 /** One registered capability as the list answers it, with the schema of its input. */
 export type CapabilityRow = CapabilityListV1Output[ 'items' ][ number ];
+
+/** What the Runner asks of one call: the capability, its input and what rides beside it. */
+export interface ExecuteRequest {
+	readonly key: string;
+	readonly input: unknown;
+	/** The validator a conditional write is for, as a read reported it. */
+	readonly ifMatch?: string;
+	/** The key that makes a retry of the write recognisable. */
+	readonly idempotencyKey?: string;
+	/**
+	 * Whether the capability changes something. What it changed may be what a screen holds,
+	 * so a write that succeeded makes the screens read it again.
+	 */
+	readonly write?: boolean;
+}
+
+/**
+ * What one call came to: what the site answered, how long it took, and the id the answer
+ * carried, which is the one the audit row of the call is found by.
+ */
+export interface Execution {
+	readonly key: string;
+	readonly status: number | null;
+	readonly durationMs: number;
+	readonly requestId: string | null;
+	readonly etag: string | null;
+	readonly outcome:
+		| { readonly ok: true; readonly answer: unknown }
+		| { readonly ok: false; readonly problem: ProblemView };
+}
 
 /** What narrows the trail: each member that holds something, and nothing else. */
 export interface AuditFilters {
@@ -438,6 +474,109 @@ export function createAdminStore( client: AdminApi ) {
 						await reloadTokens( dispatch );
 
 						return { ok: true, data };
+					} catch ( failure ) {
+						return {
+							ok: false,
+							problem: describeProblem( failure ),
+						};
+					}
+				},
+			/**
+			 * Runs a capability and says what it came to. The answer and the refusal are both
+			 * an Execution, because the Runner shows both the same way: the status, how long
+			 * it took, the id the answer carried and what it said. Nothing of it is kept in
+			 * the store, since a result belongs to the screen that asked for it.
+			 *
+			 * @param call the capability, its input and the headers that ride beside it
+			 */
+			execute:
+				( call: ExecuteRequest ) =>
+				async ( {
+					dispatch,
+				}: {
+					dispatch: Dispatch;
+				} ): Promise< Execution > => {
+					const meta: CoreResponseMeta = {};
+					const request: CoreRequest = {
+						meta,
+						...( call.ifMatch ? { ifMatch: call.ifMatch } : {} ),
+						...( call.idempotencyKey
+							? { idempotencyKey: call.idempotencyKey }
+							: {} ),
+					};
+					const started = performance.now();
+					let outcome: Execution[ 'outcome' ];
+
+					try {
+						outcome = {
+							ok: true,
+							answer: await client.execute(
+								call.key,
+								call.input,
+								request
+							),
+						};
+					} catch ( failure ) {
+						outcome = {
+							ok: false,
+							problem: describeProblem( failure ),
+						};
+					}
+
+					// A write may have changed what the tokens screen and the caller's rights
+					// hold, which were read once and kept. They are read again, and a read
+					// that fails is recorded where it belongs and does not touch the result.
+					if ( call.write && outcome.ok ) {
+						await Promise.all( [
+							reloadTokens( dispatch ),
+							load(
+								dispatch,
+								'effective',
+								async () =>
+									( await client.capabilityEffectiveV1( {} ) )
+										.capabilities
+							),
+						] );
+					}
+
+					return {
+						key: call.key,
+						// What the answer carried, and for a refusal what the problem
+						// document did, since a refused call has no answer to read it from.
+						status:
+							meta.status ??
+							( outcome.ok ? null : outcome.problem.status ),
+						durationMs: Math.round( performance.now() - started ),
+						requestId:
+							meta.requestId ??
+							( outcome.ok ? null : outcome.problem.requestId ),
+						etag: meta.etag ?? null,
+						outcome,
+					};
+				},
+			/**
+			 * The audit row a call left, found by the request id of its answer, or null when
+			 * the trail holds none. The id is compared, not trusted to have filtered: a row
+			 * of another request is not this call's row.
+			 *
+			 * @param requestId the id the answer carried
+			 */
+			findAuditRow:
+				( requestId: string ) =>
+				async (): Promise< Outcome< AuditRow | null > > => {
+					try {
+						const page = await client.auditListV1( {
+							request_id: requestId,
+							pageSize: 1,
+						} );
+
+						return {
+							ok: true,
+							data:
+								page.items.find(
+									( row ) => row.request_id === requestId
+								) ?? null,
+						};
 					} catch ( failure ) {
 						return {
 							ok: false,

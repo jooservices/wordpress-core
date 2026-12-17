@@ -2,6 +2,7 @@ import { useState } from '@wordpress/element';
 import { Button } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import type { Field } from '../../form/schema.ts';
+import { Under } from './fieldErrors.tsx';
 import { descriptionOf, SchemaField, type FieldProps } from './SchemaField.tsx';
 
 /** One item of the list and the key that tells it apart from the others as they move. */
@@ -73,25 +74,27 @@ export function ArrayField( {
 			{ help !== undefined && <p>{ help }</p> }
 			{ items.map( ( item, index ) => (
 				<div className="joos-core-list__item" key={ item.id }>
-					<SchemaField
-						name={ sprintf(
-							/* translators: %d: the position of an item in a list, from one. */
-							__( 'item %d', 'joos' ),
-							index + 1
-						) }
-						schema={ field.itemSchema }
-						value={ item.value }
-						required
-						onChange={ ( held ) =>
-							update(
-								items.map( ( one ) =>
-									one.id === item.id
-										? { ...one, value: held }
-										: one
+					<Under segment={ String( index ) }>
+						<SchemaField
+							name={ sprintf(
+								/* translators: %d: the position of an item in a list, from one. */
+								__( 'item %d', 'joos' ),
+								index + 1
+							) }
+							schema={ field.itemSchema }
+							value={ item.value }
+							required
+							onChange={ ( held ) =>
+								update(
+									items.map( ( one ) =>
+										one.id === item.id
+											? { ...one, value: held }
+											: one
+									)
 								)
-							)
-						}
-					/>
+							}
+						/>
+					</Under>
 					<Button
 						variant="tertiary"
 						disabled={ index === 0 }

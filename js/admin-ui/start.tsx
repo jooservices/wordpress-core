@@ -4,6 +4,7 @@ import { CoreClient, CoreTransport } from '@jooservices/core-client';
 import { App } from './components/App.tsx';
 import { ProblemNotice } from './components/ProblemNotice.tsx';
 import { ConfigError, readConfig } from './config.ts';
+import { executeWith } from './execute.ts';
 import { createAdminStore } from './store.ts';
 
 /** The element the PHP side leaves for the application. */
@@ -37,7 +38,11 @@ export function start( given: unknown ): void {
 			} )
 		);
 
-		register( createAdminStore( client ) );
+		register(
+			createAdminStore(
+				Object.assign( client, { execute: executeWith( client ) } )
+			)
+		);
 		root.render( <App /> );
 	} catch ( failure ) {
 		if ( ! ( failure instanceof ConfigError ) ) {

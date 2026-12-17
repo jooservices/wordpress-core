@@ -2,6 +2,7 @@ import { useState } from '@wordpress/element';
 import { Button, TextControl } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import type { Schema } from '../../form/schema.ts';
+import { Under } from './fieldErrors.tsx';
 import { descriptionOf, SchemaField, type FieldProps } from './SchemaField.tsx';
 
 /** One row of the editor: a key, the value under it, and a key of its own for React. */
@@ -109,21 +110,23 @@ export function MapField( {
 								)
 							}
 						/>
-						<SchemaField
-							name={ __( 'Value', 'joos' ) }
-							schema={ valueSchema }
-							value={ row.value }
-							required
-							onChange={ ( held ) =>
-								update(
-									rows.map( ( one ) =>
-										one.id === row.id
-											? { ...one, value: held }
-											: one
+						<Under segment={ row.key }>
+							<SchemaField
+								name={ __( 'Value', 'joos' ) }
+								schema={ valueSchema }
+								value={ row.value }
+								required
+								onChange={ ( held ) =>
+									update(
+										rows.map( ( one ) =>
+											one.id === row.id
+												? { ...one, value: held }
+												: one
+										)
 									)
-								)
-							}
-						/>
+								}
+							/>
+						</Under>
 						<Button
 							variant="tertiary"
 							isDestructive

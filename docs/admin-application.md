@@ -15,7 +15,7 @@ One page of wp-admin, **JOOcore**, carries a React application. It is the shell 
 | Modules | `module.list@v1` | `activate_plugins` | every module with its version and state, and for a failed module the reason the lifecycle recorded |
 | Audit | `audit.list@v1` | `manage_options` | the trail newest first, filtered by actor, capability and request id (which combine), a page at a time with the cursor each page answered, and the recorded context of a row on request |
 | Tokens | `token.list@v1` | `read` | every token with its label, scope, last use, expiry and state; issuing one, which needs `manage_options`; revoking one, which asks for a confirmation that names it |
-| Runner | `capability.list@v1` | `manage_options` | a picker of every registered capability, the form of the one chosen drawn from its `input_schema`, the payload that form holds as the request would carry it, and where Core would refuse it, at the pointers Core reports. Nothing is sent from this screen yet |
+| Runner | `capability.list@v1` | `manage_options` | a picker of every registered capability, the form of the one chosen drawn from its `input_schema`, the payload that form holds as the request would carry it, and where Core would refuse it, at the pointers Core reports. Execute runs it, and the result shows the status, duration, request id, answer and audit row |
 
 A read is shown one way (`components/LoadedView.tsx`): a spinner while it is on its way, the problem document Core answered when it was refused, and the answer when it is in. A refused read therefore never draws an empty screen. The status is read once and shared by the heading and the Status screen, and the modules are read a page at a time with the cursor each page answered until the last, because the screen lists them all; a refusal on a later page discards what was read, since a list that stopped half way would look complete.
 
@@ -67,7 +67,7 @@ An optional member nobody filled in is absent from the payload, never `null` or 
 
 ## Refusing in the browser what the server refuses
 
-A payload is judged in the browser before it is sent, by the schema the server enforces: the Runner compiles each capability's `input_schema` (the one `capability.list` serves) with Ajv 2020 (`js/admin-ui/validation/validator.ts`). The refusal names each place by an RFC 6901 pointer, and the pointer is the one Core reports, because the caller has to fix the same field whichever side said so. `sendIfAcceptable` (`validation/bridge.ts`) is how a payload will reach the server from the UI: a payload it refuses is never sent, and when the validator could not be built (a page that forbids generated code, a schema Ajv does not understand) the verdict is *unchecked*, which the Runner says in so many words and which is not the same as accepted, and the payload goes through so the server decides, because refusing what the server would accept is worse than sending what it will refuse. Nothing is sent from the Runner yet; the execute control of JOOWP-207 is the first caller.
+A payload is judged in the browser before it is sent, by the schema the server enforces: the Runner compiles each capability's `input_schema` (the one `capability.list` serves) with Ajv 2020 (`js/admin-ui/validation/validator.ts`). The refusal names each place by an RFC 6901 pointer, and the pointer is the one Core reports, because the caller has to fix the same field whichever side said so. `sendIfAcceptable` (`validation/bridge.ts`) is how a payload will reach the server from the UI: a payload it refuses is never sent, and when the validator could not be built (a page that forbids generated code, a schema Ajv does not understand) the verdict is *unchecked*, which the Runner says in so many words and which is not the same as accepted, and the payload goes through so the server decides, because refusing what the server would accept is worse than sending what it will refuse. The Runner's execute control is its caller.
 
 **What is pinned.** `ajv` is an exact version in `package.json`, and a test fails when the installed version or the lock disagrees. Every input schema declares draft 2020-12, Ajv's `2020` build implements it, and the server's library judges it (`SchemaValidatorTest::testDraft202012PrefixItemsValidates`).
 
@@ -86,6 +86,33 @@ Three behaviours of the server are mirrored on purpose, each found because the c
 ![The Runner reports the two places Core refuses a role, at the pointers Core reports](evidence/admin-runner-validation.png)
 
 A run in a real browser against a disposable site entered `role.create` with the slug `Bad Slug` and the capability key `bad key`: the Runner named `/slug` and `/capabilities`, and the same payload over REST with the page's own nonce answered 422 with the errors at `/slug` and `/capabilities`. A valid payload was accepted by both.
+
+## Executing from the Runner
+
+The Runner runs the capability it drew the form for, through the generated client and through nothing else. `execute.ts` finds the client's method in `CAPABILITY_METHODS`, the exact key-to-method map the generator writes beside the client, so the path, the method and whether the input travels in the query are the generator's decisions and the Runner never works out a route of its own. The method is never rebuilt from the key, because a method name folds the key's punctuation away and a module's `settings_get@v1` would otherwise run Core's `settings.get@v1`; a key the map does not list is refused and nothing is sent. A test requires the map to list exactly the registered capabilities. A payload goes through `sendIfAcceptable`, so the browser validator's refusal is shown and nothing is sent.
+
+What a call came to is shown the same way whatever it was:
+
+| Shown | From |
+|---|---|
+| Status | the status of the answer, or of the problem document when the call was refused |
+| Duration | measured around the call in the browser, in milliseconds |
+| Request | the `X-Request-ID` the answer carried: the id the audit row is found by, and the one a person quotes |
+| ETag | the validator the answer reported, when the capability has one |
+| Answer | the data, or the problem document with its code and each field error |
+| Audit row | `audit.list@v1` asked for that request id; the id is compared, so another request's row is never shown as this call's, and a call that left no row says so |
+
+**If-Match and Idempotency-Key.** Both are headers of the call, typed or generated (a generated key falls back to `crypto.getRandomValues` where `randomUUID` is unavailable, as on a site served over plain HTTP), and the result lists what was sent beside what came back, so an answer is read against what was asked. The validator a call reported is kept, and a later write can be made against it with one click; a call that reports no validator leaves the held one as it is, whichever call finishes last, and a write made with an older validator is answered `409 joos.conflict`, which is shown as it came.
+
+A write that succeeded makes the screens read again what they hold: the tokens list and the caller's rights, so a token issued or revoked here is not shown stale on the Tokens screen. A failed refresh is recorded where it belongs and does not touch the result of the call.
+
+**Field errors against the controls.** What the browser refuses (once a call has been tried) and what Core refuses are both shown under the control their pointer names. Each field knows its own pointer from where it sits (`/tags/1`, `/extra/flag`, with `~` and `/` escaped as RFC 6901 says), and a choice between alternatives shows what is wrong once. What Core refused stays against the controls only while the form holds the payload it refused; changing the form removes it, because those messages are about something else.
+
+A run against a disposable site entered the Runner in a real browser: `settings.get@v1` for `blogname` answered 200 in 59 ms with request `af2147c3…`, and the audit row shown for it is the one the audit read returns for that id (`settings.get@v1`, `cookie:2`, `ok`). `settings.set@v1` made with the validator of that read and a generated key answered 200 and left its own row; the same write made again with the now stale validator answered `409 joos.conflict`, shown with its own audit row, whose result is `joos.conflict`.
+
+![A read: its status, duration, request id, validator, answer and the audit row found by that id](evidence/admin-runner-read.png)
+
+![A write made with a stale validator, answered 409, with the audit row of that refusal](evidence/admin-runner-stale-write.png)
 
 ## What a caller is offered
 

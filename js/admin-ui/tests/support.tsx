@@ -52,6 +52,7 @@ export function api( overrides: Partial< AdminApi > = {} ): AdminApi {
 		capabilityListV1: async () => ( { items: [], next: null } ),
 		tokenIssueV1: async () => issued,
 		tokenRevokeV1: async ( { id } ) => ( { id, revoked: true } ),
+		execute: async () => ( {} ),
 		...overrides,
 	};
 }

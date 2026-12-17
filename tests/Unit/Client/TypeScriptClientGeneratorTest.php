@@ -30,6 +30,20 @@ final class TypeScriptClientGeneratorTest extends TestCase
         self::assertSame(2, substr_count($client, '    async '));
     }
 
+    public function testEveryKeyHasItsMethodByItsExactKeyAndNoOtherKeyDoes(): void
+    {
+        $client = (new TypeScriptClientGenerator($this->document()))->generate();
+
+        // A method name folds the key's punctuation away, so the key is read from the map
+        // and never rebuilt from a name: settings_get@v1 would otherwise run settings.get@v1.
+        self::assertStringContainsString(
+            "export const CAPABILITY_METHODS = {\n    'settings.get@v1': 'settingsGetV1',\n"
+            . "    'role.create@v1': 'roleCreateV1',\n} as const satisfies Record<string, keyof CoreClient>;",
+            $client,
+        );
+        self::assertStringNotContainsString("'settings_get@v1'", $client);
+    }
+
     public function testAC1TheTypesAreTheOnesTheSchemasDescribe(): void
     {
         $client = (new TypeScriptClientGenerator($this->document()))->generate();

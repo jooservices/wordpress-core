@@ -551,3 +551,77 @@ describe( 'what the review of the form found', () => {
 		expect( payload( page ) ).toEqual( { slug: 'editor' } );
 	} );
 } );
+
+describe( 'errors shown against the controls they name', () => {
+	const shown = async (
+		schema: Schema,
+		initial: unknown,
+		errors: Record< string, string[] >
+	) => {
+		drawn = await draw(
+			<Harness schema={ schema } initial={ initial } errors={ errors } />
+		);
+
+		return [
+			...drawn.container.querySelectorAll( '.joos-core-field-error' ),
+		].map( ( one ) => one.textContent );
+	};
+
+	test( 'the whole input is the empty pointer', async () => {
+		expect(
+			await shown(
+				{ type: 'object', properties: {} },
+				{},
+				{ '': [ 'No.' ] }
+			)
+		).toEqual( [ 'No.' ] );
+	} );
+
+	test( 'a member whose name holds a slash or a tilde is found by its escaped pointer', async () => {
+		const schema: Schema = {
+			type: 'object',
+			properties: {
+				'a/b': { type: 'string' },
+				'c~d': { type: 'string' },
+			},
+		};
+
+		expect(
+			await shown(
+				schema,
+				{},
+				{ '/a~1b': [ 'slash' ], '/c~0d': [ 'tilde' ] }
+			)
+		).toEqual( [ 'slash', 'tilde' ] );
+	} );
+
+	test( 'an entry of a map is found by its key', async () => {
+		expect(
+			await shown(
+				{ type: 'object', additionalProperties: { type: 'boolean' } },
+				{ flag: true },
+				{ '/flag': [ 'Not a flag.' ] }
+			)
+		).toEqual( [ 'Not a flag.' ] );
+	} );
+
+	test( 'a choice between alternatives shows what is wrong once, not once for the choice and once for the alternative', async () => {
+		expect(
+			await shown(
+				{ anyOf: [ { type: 'string' }, { type: 'integer' } ] },
+				'x',
+				{ '': [ 'Wrong.' ] }
+			)
+		).toEqual( [ 'Wrong.' ] );
+	} );
+
+	test( 'nothing is drawn for a pointer no control has', async () => {
+		expect(
+			await shown(
+				{ type: 'object', properties: {} },
+				{},
+				{ '/nope': [ 'Lost.' ] }
+			)
+		).toEqual( [] );
+	} );
+} );

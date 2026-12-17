@@ -11,6 +11,7 @@
 
 import Ajv2020, { type ErrorObject } from 'ajv/dist/2020.js';
 import type { Schema } from '../form/schema.ts';
+import { pointerToken } from '../form/pointer.ts';
 import { reportedLikeTheServer } from './staging.ts';
 
 /** One refused place in a payload: an RFC 6901 pointer, and what is wrong there. */
@@ -27,15 +28,6 @@ export type Judge = ( payload: unknown ) => readonly Violation[];
  * judges them and the browser must not either.
  */
 const PAGING_MEMBERS: readonly string[] = [ 'cursor', 'pageSize' ];
-
-/**
- * An RFC 6901 token: the two characters the pointer syntax reserves are escaped.
- *
- * @param name a property name
- */
-function token( name: string ): string {
-	return name.replaceAll( '~', '~0' ).replaceAll( '/', '~1' );
-}
 
 /**
  * A value as the server sees it after decoding the request body. PHP reads a JSON object
@@ -106,7 +98,7 @@ function asJudged( payload: unknown, paginated: boolean ): unknown {
  */
 function pointerOf( error: ErrorObject ): string {
 	if ( error.keyword === 'additionalProperties' ) {
-		return `${ error.instancePath }/${ token(
+		return `${ error.instancePath }/${ pointerToken(
 			String( error.params.additionalProperty )
 		) }`;
 	}
